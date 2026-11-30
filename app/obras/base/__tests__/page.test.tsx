@@ -5,6 +5,7 @@
 
 jest.mock('@/lib/supabase/server', () => ({ createClient: jest.fn() }))
 jest.mock('@/lib/auth/systemAccess', () => ({ hasSystemAccess: jest.fn() }))
+jest.mock('@/lib/auth/roles', () => ({ isAdmin: jest.fn() }))
 jest.mock('../_visao', () => ({
   __esModule: true,
   default: (props: { obras: { id: string }[] }) => {
@@ -16,6 +17,7 @@ jest.mock('../_visao', () => ({
 import { render } from '@testing-library/react'
 import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
+import { isAdmin } from '@/lib/auth/roles'
 import BaseDeObrasPage from '../page'
 
 let visaoProps: { obras: { id: string }[] } | null = null
@@ -59,6 +61,7 @@ beforeEach(() => {
   range.mockClear()
   erroNaPagina = null
   ;(hasSystemAccess as jest.Mock).mockResolvedValue(true)
+  ;(isAdmin as jest.Mock).mockResolvedValue(false)
   mockBanco()
 })
 
@@ -85,4 +88,17 @@ test('erro em qualquer página: tela de erro, nunca lista parcial', async () => 
   const { container } = render(await BaseDeObrasPage())
   expect(visaoProps).toBeNull()
   expect(container.textContent).toContain('Não deu para carregar a base de obras')
+})
+
+test('admin vê o botão para sincronizar com o Field', async () => {
+  banco = [linha(1)]
+  ;(isAdmin as jest.Mock).mockResolvedValue(true)
+  const { getByRole } = render(await BaseDeObrasPage())
+  expect(getByRole('link', { name: 'Sincronizar com o Field' }).getAttribute('href')).toBe('/obras/sincronizar')
+})
+
+test('quem não é admin não vê o botão de sincronizar', async () => {
+  banco = [linha(1)]
+  const { queryByRole } = render(await BaseDeObrasPage())
+  expect(queryByRole('link', { name: 'Sincronizar com o Field' })).toBeNull()
 })
