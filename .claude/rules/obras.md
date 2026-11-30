@@ -54,7 +54,7 @@ A obra nasce no Field Control — **não existe cadastro manual em produção**
    pendente, agendada ou em andamento (critério do cliente, `feedback-20`).
 5. Cron, dois jobs (estado em 20/09/2026, ver armadilha abaixo):
    `obras-field-incremental` em `*/5 * * * *`; `obras-field-completa` em
-   `2 6 * * *` — só ela detecta OS arquivada/sumida no Field, e roda ~3 min.
+   `2 6 * * *` — só ela detecta OS arquivada/sumida no Field, e roda ~18 min (medido em 30/11/2026, ~780 OS Spot; era ~3 min com 185). O botão "Puxar do Field" de `/obras/sincronizar` faz a mesma varredura completa, esperando com a tela aberta; a tela é só de admin e não tem link no menu. Até 30/11 o botão nunca tinha sido usado em produção.
 6. A incremental faz três perguntas ao Field: OS com `updated_at>=` e com `created_at>=`
    (marca d'água) e, desde 30/11/2026, **atividades com `updated_at>=`** (no máximo 15 min
    atrás), relendo as OS Spot delas. Motivo: **o Field não muda o `updatedAt` da OS quando só
