@@ -20,6 +20,12 @@ import { consultarSituacaoDaOrdemField, type ConsultaDaOrdemField } from './cons
 import { consultarSituacaoDaUltimaAtividade } from './situacao-da-os'
 import type { ListaField, OrdemField, OsNormalizada, TipoDeOsField } from './tipos'
 
+/** O que a incremental lê de cada item de `/tasks`: só a OS a que ele pertence. */
+type AtividadeAlteradaField = {
+  id: string
+  order?: { id?: string | null } | null
+}
+
 /** O tipo de OS que interessa ao Controle de Obras. */
 export const NOME_PADRAO_DO_TIPO_DE_OS = 'Atividade Spot'
 
@@ -28,6 +34,14 @@ export const TAMANHO_MAXIMO_DA_PAGINA = 100
 
 /** Teto documentado de `offset`. Além dele a API recusa. */
 export const OFFSET_MAXIMO = 200000
+
+/**
+ * Quanto a incremental volta, no máximo, ao perguntar por atividades alteradas.
+ * O cron roda a cada 5 min: 15 min cobrem duas rodadas perdidas com folga. Além
+ * disso, quem cobre é a varredura completa da madrugada. Ver
+ * `ordensComAtividadeAlterada`.
+ */
+export const JANELA_DAS_ATIVIDADES_MS = 15 * 60 * 1000
 
 export type ConfigDoClienteField = {
   /** Header `X-Api-Key`. Segredo: quem chama é que sabe de onde tirar. */
@@ -141,6 +155,7 @@ function escolherTipoDeOs(candidatos: TipoDeOsField[], nomeProcurado: string): T
 
 export function criarClienteField(config: ConfigDoClienteField): ClienteField {
   const nomeDoTipoDeOs = config.nomeDoTipoDeOs ?? NOME_PADRAO_DO_TIPO_DE_OS
+  const agora = config.agora ?? Date.now
   const ordenacao = config.ordenacao ?? 'id'
   const offsetMaximo = config.offsetMaximo ?? OFFSET_MAXIMO
   const tamanhoDaPagina = Math.min(config.tamanhoDaPagina ?? TAMANHO_MAXIMO_DA_PAGINA, TAMANHO_MAXIMO_DA_PAGINA)
@@ -192,7 +207,7 @@ export function criarClienteField(config: ConfigDoClienteField): ClienteField {
     const doTipo: FiltroQ = { campo: 'service_id', valor: serviceId }
     let ordens: OrdemField[]
     if (opcoes.desde === undefined) {
-      ordens = await varrer(montarQ([doTipo]))
+      ordens = await varrer<OrdemField>('/orders', montarQ([doTipo]))
     } else {
       const desde = opcoes.desde instanceof Date ? opcoes.desde.toISOString() : opcoes.desde
       /**
@@ -202,10 +217,11 @@ export function criarClienteField(config: ConfigDoClienteField): ClienteField {
        * `created_at>=:` foi confirmado na API real no mesmo dia. Mescla por id:
        * OS criada e editada depois da marca aparece nas duas.
        */
-      const porAtualizacao = await varrer(montarQ([doTipo, { campo: 'updated_at', operador: '>=', valor: desde }]))
-      const porCriacao = await varrer(montarQ([doTipo, { campo: 'created_at', operador: '>=', valor: desde }]))
+      const porAtualizacao = await varrer<OrdemField>('/orders', montarQ([doTipo, { campo: 'updated_at', operador: '>=', valor: desde }]))
+      const porCriacao = await varrer<OrdemField>('/orders', montarQ([doTipo, { campo: 'created_at', operador: '>=', valor: desde }]))
       const vistos = new Set(porAtualizacao.map((o) => o.id))
       ordens = [...porAtualizacao, ...porCriacao.filter((o) => !vistos.has(o.id))]
+      ordens.push(...(await ordensComAtividadeAlterada(desde, serviceId, new Set(ordens.map((o) => o.id)))))
     }
 
     /**
@@ -237,34 +253,85 @@ export function criarClienteField(config: ConfigDoClienteField): ClienteField {
     return normalizadas
   }
 
-  /** Pagina `/orders` com um `q` até a página incompleta. O teto de offset vale por consulta. */
-  async function varrer(q: string): Promise<OrdemField[]> {
+  /**
+   * OS cuja ATIVIDADE mudou sem a OS mudar.
+   *
+   * O Field não mexe no `updatedAt` da OS quando só a atividade muda (medido
+   * pelo Cockpit em 10/09/2026: 731 de 1.074 OS com atividade alterada ficaram
+   * fora do filtro de /orders), e é na atividade que mora a situação do
+   * critério de entrada. Sem isto, a OS que passa a pendente só pela atividade
+   * esperava a varredura completa da madrugada (OS 3318426, 30/11/2026).
+   *
+   * JANELA PRÓPRIA, de no máximo `JANELA_DAS_ATIVIDADES_MS`: a marca d'água só
+   * anda com OS Spot e fica horas parada (de domingo 21:36 a segunda 09:04 em
+   * 30/11). Usá-la aqui releria a cada 5 min todas as atividades da conta
+   * alteradas desde então. A marca d'água NÃO anda pelas atividades: a OS volta
+   * com o `updatedAt` dela.
+   *
+   * `/tasks` não filtra por tipo de OS, então cada OS desconhecida é lida para
+   * saber se é Spot. Medido em 30/11/2026: 2,4 atividades alteradas por janela
+   * de 5 min em média (no máximo 27 OS), 0,2 delas de OS Spot.
+   */
+  async function ordensComAtividadeAlterada(
+    desde: string,
+    serviceId: string,
+    jaLidas: Set<string>,
+  ): Promise<OrdemField[]> {
+    const limite = new Date(agora() - JANELA_DAS_ATIVIDADES_MS).toISOString()
+    const inicio = Date.parse(desde) > Date.parse(limite) ? desde : limite
+    const atividades = await varrer<AtividadeAlteradaField>(
+      '/tasks',
+      montarQ([{ campo: 'updated_at', operador: '>=', valor: inicio }]),
+    )
+
+    const ids = new Set<string>()
+    for (const atividade of atividades) {
+      const id = texto(atividade.order?.id)
+      if (id && !jaLidas.has(id)) ids.add(id)
+    }
+
     const ordens: OrdemField[] = []
+    for (const id of ids) {
+      const ordem = await http.get<OrdemField | null>(`/orders/${encodeURIComponent(id)}`)
+      // Arquivada fica de fora: o plano a descartaria, mas antes ela contaria como
+      // "OS antiga na mesma varredura" e travaria a herança da OS reaberta.
+      if (ordem?.service?.id === serviceId && ordem.archived !== true) ordens.push(ordem)
+    }
+    return ordens
+  }
+
+  /**
+   * Pagina `/orders` ou `/tasks` com um `q` até a página incompleta. O teto de
+   * offset vale por consulta. `sort` só em `/orders`: o Cockpit pagina `/tasks`
+   * sem ele, e a doc não diz que `/tasks` aceita.
+   */
+  async function varrer<T extends { id: string }>(caminho: '/orders' | '/tasks', q: string): Promise<T[]> {
+    const lidos: T[] = []
     let offset = 0
     const primeirosIdsVistos = new Set<string>()
 
     for (;;) {
-      const pagina = await http.get<ListaField<OrdemField>>('/orders', {
+      const pagina = await http.get<ListaField<T>>(caminho, {
         q,
         limit: tamanhoDaPagina,
         offset,
-        sort: ordenacao,
+        ...(caminho === '/orders' ? { sort: ordenacao } : {}),
       })
 
       if (!pagina || !Array.isArray(pagina.items)) {
         throw new Error(
-          'Field Control devolveu uma página de /orders sem a lista items. A varredura foi interrompida.',
+          `Field Control devolveu uma página de ${caminho} sem a lista items. A varredura foi interrompida.`,
         )
       }
       const itens = pagina.items
       const primeiroId = itens[0]?.id ?? null
       if (primeiroId && primeirosIdsVistos.has(primeiroId)) {
         throw new Error(
-          `Field Control repetiu a página de /orders no offset ${offset}. A varredura foi interrompida.`,
+          `Field Control repetiu a página de ${caminho} no offset ${offset}. A varredura foi interrompida.`,
         )
       }
       if (primeiroId) primeirosIdsVistos.add(primeiroId)
-      ordens.push(...itens)
+      lidos.push(...itens)
 
       /**
        * Só página incompleta encerra. `totalCount` é informativo e pode estar
@@ -281,7 +348,7 @@ export function criarClienteField(config: ConfigDoClienteField): ClienteField {
         )
       }
     }
-    return ordens
+    return lidos
   }
 
   return {

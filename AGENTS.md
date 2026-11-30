@@ -164,7 +164,7 @@ npm run lint     # eslint
 Node 20 (`.nvmrc`).
 
 > ⚠️ `npm test` na raiz varre também `manfac-site/`, que tem `node_modules` próprio: **7 suites
-> falham por resolução de módulo e não são do hub.** O número que importa são as outras 106 (medido em 14/10/2026, após remover o Conversor).
+> falham por resolução de módulo e não são do hub.** O número que importa são as outras 295 (medido em 30/11/2026, mais 1 suíte marcada como pulada).
 
 ---
 

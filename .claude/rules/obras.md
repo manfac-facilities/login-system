@@ -55,6 +55,11 @@ A obra nasce no Field Control — **não existe cadastro manual em produção**
 5. Cron, dois jobs (estado em 20/09/2026, ver armadilha abaixo):
    `obras-field-incremental` em `*/5 * * * *`; `obras-field-completa` em
    `2 6 * * *` — só ela detecta OS arquivada/sumida no Field, e roda ~3 min.
+6. A incremental faz três perguntas ao Field: OS com `updated_at>=` e com `created_at>=`
+   (marca d'água) e, desde 30/11/2026, **atividades com `updated_at>=`** (no máximo 15 min
+   atrás), relendo as OS Spot delas. Motivo: **o Field não muda o `updatedAt` da OS quando só
+   a atividade muda**, e a situação do critério mora na atividade (OS 3318426 ficou fora do
+   hub por isso). `_lib/field/cliente.ts`, `ordensComAtividadeAlterada`.
 
 ## Armadilhas — só as que já morderam
 

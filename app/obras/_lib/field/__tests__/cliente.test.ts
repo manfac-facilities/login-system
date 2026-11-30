@@ -59,6 +59,8 @@ function rotasCom(ordens: OrdemField[], totalCount = ordens.length) {
       const pagina: ListaField<OrdemField> = { items: ordens.slice(offset, offset + limit), totalCount }
       return pagina
     }
+    // Atividades alteradas (incremental): nenhuma, salvo quando o caso diz o contrário.
+    if (caminho === '/tasks') return { items: [] }
     if (caminho.endsWith("/tasks")) {
       // Toda OS do teste tem uma atividade pendente, salvo quando o caso diz o contrario.
       return { items: [{ id: "t1", position: 1, status: "pending" }] }
@@ -352,7 +354,141 @@ describe('criarClienteField — varredura incremental', () => {
 
     expect(os.map((o) => o.idField)).toEqual(['ord-b', 'ord-a', 'ord-c'])
     // A situação é lida uma vez por OS, não uma por aparição.
-    expect(rede.chamadas.filter((c) => c.caminho.endsWith('/tasks'))).toHaveLength(3)
+    expect(rede.chamadas.filter((c) => c.caminho.startsWith('/orders/') && c.caminho.endsWith('/tasks'))).toHaveLength(3)
+  })
+})
+
+/**
+ * Bug de 30/11/2026 (OS 3318426): o Field não mexe no `updatedAt` da OS quando
+ * só a ATIVIDADE muda, e é na atividade que mora a situação do critério de
+ * entrada. A incremental precisa perguntar também por /tasks alteradas e reler
+ * as OS delas.
+ */
+describe('criarClienteField — incremental relê OS cuja atividade mudou', () => {
+  const AGORA = Date.parse('2026-11-30T14:00:00Z')
+
+  function rotasComAtividades(opcoes: {
+    porOrders?: OrdemField[]
+    atividadesAlteradas: { id: string; order?: { id?: string | null } | null }[]
+    avulsas: Record<string, OrdemField>
+  }) {
+    return (caminho: string, parametros: ParametrosDeBusca): unknown => {
+      if (caminho === '/tasks') {
+        const offset = parametros.offset ?? 0
+        const limit = parametros.limit ?? 100
+        return { items: opcoes.atividadesAlteradas.slice(offset, offset + limit) }
+      }
+      if (caminho.startsWith('/orders/') && !caminho.endsWith('/tasks')) {
+        const id = decodeURIComponent(caminho.slice('/orders/'.length))
+        return opcoes.avulsas[id] ?? null
+      }
+      return rotasCom(opcoes.porOrders ?? [])(caminho, parametros)
+    }
+  }
+
+  it('traz a OS Spot cuja atividade mudou sem a OS mudar', async () => {
+    const parada = ordem({ id: 'ord-9', identifier: '3318426', service: { id: 'MTox' }, updatedAt: '2026-11-30T12:18:02Z' })
+    const rede = httpDeMentira(
+      rotasComAtividades({ atividadesAlteradas: [{ id: 't9', order: { id: 'ord-9' } }], avulsas: { 'ord-9': parada } }),
+    )
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    const os = await cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })
+
+    expect(os.map((o) => o.os)).toEqual(['3318426'])
+    expect(os[0].situacao).toBe('pending')
+    // A marca d'água não pode andar pela atividade: a OS chega com o updatedAt dela.
+    expect(os[0].atualizadoEm).toBe('2026-11-30T12:18:02Z')
+  })
+
+  it('descarta a OS de outro tipo: /tasks não filtra por tipo de OS', async () => {
+    const manutencao = ordem({ id: 'ord-m', identifier: '1126-014587', service: { id: 'OUTRO' } })
+    const rede = httpDeMentira(
+      rotasComAtividades({ atividadesAlteradas: [{ id: 'tm', order: { id: 'ord-m' } }], avulsas: { 'ord-m': manutencao } }),
+    )
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    const os = await cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })
+
+    expect(os).toEqual([])
+    // Descartada antes da normalização: nem a situação dela é lida.
+    expect(rede.chamadas.some((c) => c.caminho === '/orders/ord-m/tasks')).toBe(false)
+  })
+
+  it('descarta a OS arquivada: ela travaria a herança da OS reaberta com o mesmo número', async () => {
+    const arquivada = ordem({ id: 'ord-a', service: { id: 'MTox' }, archived: true })
+    const rede = httpDeMentira(
+      rotasComAtividades({ atividadesAlteradas: [{ id: 'ta', order: { id: 'ord-a' } }], avulsas: { 'ord-a': arquivada } }),
+    )
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    await expect(cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })).resolves.toEqual([])
+  })
+
+  it('erro ao ler a OS da atividade derruba a varredura, como qualquer leitura do Field', async () => {
+    const rede = httpDeMentira((caminho, parametros) => {
+      if (caminho === '/orders/ord-x') throw new ErroDaApiField(422, 'id inválido', caminho)
+      return rotasComAtividades({ atividadesAlteradas: [{ id: 'tx', order: { id: 'ord-x' } }], avulsas: {} })(
+        caminho,
+        parametros,
+      )
+    })
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    await expect(cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })).rejects.toBeInstanceOf(ErroDaApiField)
+  })
+
+  it('não relê a OS que já veio pelo filtro de /orders, nem a mesma OS duas vezes', async () => {
+    const jaVeio = ordem({ id: 'ord-1', service: { id: 'MTox' } })
+    const outra = ordem({ id: 'ord-2', identifier: '1126-018534', service: { id: 'MTox' } })
+    const rede = httpDeMentira(
+      rotasComAtividades({
+        porOrders: [jaVeio],
+        atividadesAlteradas: [
+          { id: 'ta', order: { id: 'ord-1' } },
+          { id: 'tb', order: { id: 'ord-2' } },
+          { id: 'tc', order: { id: 'ord-2' } },
+          { id: 'td', order: null },
+        ],
+        avulsas: { 'ord-2': outra },
+      }),
+    )
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    const os = await cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })
+
+    expect(os.map((o) => o.idField)).toEqual(['ord-1', 'ord-2'])
+    expect(rede.chamadas.filter((c) => c.caminho === '/orders/ord-1')).toHaveLength(0)
+    expect(rede.chamadas.filter((c) => c.caminho === '/orders/ord-2')).toHaveLength(1)
+  })
+
+  it('a janela das atividades volta no máximo 15 minutos, mesmo com a marca d\'água parada há horas', async () => {
+    const rede = httpDeMentira(rotasComAtividades({ atividadesAlteradas: [], avulsas: {} }))
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    await cliente.listarOsNormalizadas({ desde: '2026-11-29T21:26:59Z' })
+
+    const tasks = rede.chamadas.filter((c) => c.caminho === '/tasks')
+    expect(tasks.map((c) => c.parametros.q)).toEqual(['updated_at>=:2026-11-30T13:45:00.000Z'])
+  })
+
+  it('com a marca d\'água recente, a janela das atividades começa nela', async () => {
+    const rede = httpDeMentira(rotasComAtividades({ atividadesAlteradas: [], avulsas: {} }))
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    await cliente.listarOsNormalizadas({ desde: '2026-11-30T13:55:00Z' })
+
+    const tasks = rede.chamadas.filter((c) => c.caminho === '/tasks')
+    expect(tasks.map((c) => c.parametros.q)).toEqual(['updated_at>=:2026-11-30T13:55:00Z'])
+  })
+
+  it('a varredura completa não consulta /tasks: ela já lê todas as OS do tipo', async () => {
+    const rede = httpDeMentira(rotasComAtividades({ porOrders: [ordem()], atividadesAlteradas: [], avulsas: {} }))
+    const cliente = criarClienteField({ chaveApi: CHAVE, http: rede.http, agora: () => AGORA })
+
+    await cliente.listarOsNormalizadas()
+
+    expect(rede.chamadas.some((c) => c.caminho === '/tasks')).toBe(false)
   })
 })
 
