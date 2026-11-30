@@ -697,3 +697,26 @@ O João vai trocar o token do EasyPanel (Configurações → Github) por um toke
 - **Detalhes de tela em `visao-ceo/_tela.tsx`:** cores fixas fora dos tokens; clicar numa exceção não rola até a obra.
   (`aria-controls` e o singular de "Não cumprida" foram corrigidos na revisão final.)
 - **O orçado por obra não existe:** o bloco só mostra o aviso (depende do orçamento/PEF por obra, projeto à parte).
+
+## 30/11/2026 — Obras: incremental relê OS cuja atividade mudou (`fix/obras-sync-atividade-alterada`), deixado de propósito
+
+Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; ver `app/obras/_lib/field/cliente.ts`,
+`ordensComAtividadeAlterada`).
+
+- **A consulta de atividades volta no máximo 15 min** (`JANELA_DAS_ATIVIDADES_MS`): se o cron ficar parado mais que isso,
+  a mudança só de atividade ocorrida no intervalo espera a varredura completa da madrugada, como antes da correção.
+- **`GET /orders/{id}` com erro (404 de OS apagada, 422 de id inválido) derruba a rodada inteira**, como qualquer falha
+  de leitura do Field (há teste fixando isso). A marca d'água não anda e as rodadas voltam sozinhas quando a atividade
+  sai da janela de 15 min; nessa volta, mudanças só de atividade feitas pouco antes da problemática ficam para a
+  madrugada. Improvável (OS apagada leva as atividades junto).
+- **Cada OS de outro tipo com atividade alterada custa uma leitura a mais** (`/tasks` não filtra por tipo de OS). Medido
+  em 30/11: 2,4 por rodada em média, no máximo 27; cada mudança é vista ~3 vezes por causa da janela. Rever se a conta
+  crescer muito.
+- **Rajada sem teto** (achado da revisão): uma reprogramação em massa no Field com centenas de OS na janela vira centenas
+  de leituras a 1 req/s. A rodada longa segura a trava (as incrementais seguintes levam 409; perto de 06:00 UTC pode ser a
+  completa das 06:02) e, passando de ~10 min, uma OS relida que foi editada durante a rodada pode empurrar a marca
+  d'água para além de OS Spot editadas logo depois da consulta a `/orders`, que ficam para a madrugada. O Cockpit tem
+  teto para isso (`MAX_ORDERS_AVULSAS`). Hoje o máximo medido é 27 por janela de 5 min.
+- **Descartado na revisão, com medição:** atividade nova com `updatedAt` nulo escapando de `updated_at>=` (o caso das OS em
+  21/09). Em 30/11, 255 atividades têm `updatedAt` igual ao `createdAt` e as 428 OS abertas pelo Cockpit em 7 dias têm a
+  atividade no espelho dele, que só lê atividades por `updated_at>=`: o Field preenche o campo na criação.
