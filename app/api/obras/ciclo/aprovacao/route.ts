@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ ok: true, etapa: (res as { etapa?: string } | null)?.etapa })
   } catch {
-    await removerProva()
-    return falha(400, 'Não deu para registrar a aprovação.')
+    // Resultado desconhecido (a conexão pode cair depois do commit): não apaga a prova.
+    return falha(400, 'Não deu para confirmar o registro. Confira a OS antes de tentar de novo.')
   }
 }

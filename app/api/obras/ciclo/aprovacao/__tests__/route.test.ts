@@ -112,12 +112,12 @@ describe('POST /api/obras/ciclo/aprovacao', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('RPC que rejeita a promise: remove o arquivo e devolve 400 genérico', async () => {
+  it('RPC que rejeita a promise: resultado desconhecido, NÃO remove o arquivo', async () => {
     rpc.mockRejectedValue(new Error('segredo interno'))
     const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: new File(['x'], 'a.pdf') }))
     expect(r.status).toBe(400)
-    expect((await r.json()).error).toBe('Não deu para registrar a aprovação.')
-    expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]])
+    expect((await r.json()).error).toBe('Não deu para confirmar o registro. Confira a OS antes de tentar de novo.')
+    expect(remove).not.toHaveBeenCalled()
   })
 
   it('obra_id ou data inválidos 400', async () => {
