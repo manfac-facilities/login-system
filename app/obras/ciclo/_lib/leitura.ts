@@ -112,6 +112,7 @@ export async function lerUltimaCobrancaPorObra(sb: SupabaseClient): Promise<Resu
     .from('obras_ciclo_envio')
     .select('enviado_em, itens')
     .eq('tipo', 'extrato')
+    .eq('modo', 'ativo')
     .in('resultado', ['ok', 'parcial'])
     .order('enviado_em', { ascending: false })
     .limit(30)

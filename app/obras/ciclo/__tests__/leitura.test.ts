@@ -15,7 +15,15 @@ function fake(tabelas: Record<string, R>, rpc: R = { data: [], error: null }) {
           return q
         }
       }
-      q.then = (ok: (r: R) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(tabelas[t]).then(ok, ko)
+      q.then = (ok: (r: R) => unknown, ko: (e: unknown) => unknown) => {
+        // aplica os .eq() sobre as linhas que têm o campo, como o banco faria
+        let r = tabelas[t]
+        if (Array.isArray(r.data)) {
+          const eqs = (filtros[t] ?? []).filter((f) => f[0] === 'eq')
+          r = { ...r, data: r.data.filter((l: Record<string, unknown>) => eqs.every(([, c, v]) => !(String(c) in l) || l[String(c)] === v)) }
+        }
+        return Promise.resolve(r).then(ok, ko)
+      }
       return q
     },
     rpc: jest.fn(async () => rpc),
@@ -60,6 +68,21 @@ describe('contatoDaOS', () => {
 })
 
 describe('lerUltimaCobrancaPorObra', () => {
+  it('ignora envio de ensaio, mesmo mais recente que um ativo', async () => {
+    const { sb } = fake({
+      obras_ciclo_envio: {
+        data: [
+          { modo: 'ensaio', enviado_em: '2026-11-28T10:00:00Z', itens: [{ obra_id: 'a' }, { obra_id: 'c' }] },
+          { modo: 'ativo', enviado_em: '2026-11-20T10:00:00Z', itens: [{ obra_id: 'a' }] },
+        ],
+        error: null,
+      },
+    })
+    const r = await lerUltimaCobrancaPorObra(sb)
+    expect('data' in r && r.data.get('a')).toBe('2026-11-20T10:00:00Z')
+    expect('data' in r && r.data.has('c')).toBe(false)
+  })
+
   it('pega a data mais recente por obra', async () => {
     const { sb } = fake({
       obras_ciclo_envio: {
