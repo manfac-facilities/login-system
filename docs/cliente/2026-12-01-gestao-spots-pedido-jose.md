@@ -43,3 +43,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 10 (resposta à divisão hub antigo x hub novo)
 
 > pode seguir com essa divisão, mas essa dor de qual equipe está ociosa agora e de cronograma realmente seria interessante avaliarmos agora uma implantação de algo que mesmo que seja menor...
+
+## Mensagem 11 (resposta à pergunta "as equipes de SPOT também atendem manutenção nos dias sem SPOT?" e à proposta da Agenda das equipes)
+
+> equipe de spot geralmente atende só spot, oq vc pode fazer é cruzar com o field e ver se tem algo agendado pra aquela equipe de manutenção, se tiver alguma os agendada ao inves de mostrar ociosa pode mostrar como "Manutenção - OS XXX", e isso não é dificil porque pra eles encaminharem uma OS de manutenção pra equipe eles precisam atrelar a equipe no field. sobre as 59 grafias diferentes, eu quero validar as equipes antes de vc criar a lista, tem que ter uma lista de equipes e outra de prestador (aqui em prestador tem que trazer o cadastro de contratos talvez, vc pode ate avaliar melhor... mas é justamente pra OS que sao atendidas por prestadores e nao por equipes nao serem preenchidas erradas ou ficarem travadas. de qualquer forma vc nao acha melhor tocar essas etapas em frentes separadas e com subagents ? assim essa questao do cronograma, equipes, agenda etc nao trava as outras etapas que falamos antes
