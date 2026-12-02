@@ -15,3 +15,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 3 (resposta à pergunta "quem decide a agenda das equipes, e onde?")
 
 > quem decide a agenda das equipes é o responsável da obra ou o Matheus (COP - Controle Operacional). Eles programam direto no hub quando coloca data de inicio e tempo de duração da obra, o field nesse caso não é utilizado. ele nao tem planilha no momento, apenas o hub spot. o hub é de fato a ferramenta de planejamento. oq podemos cruzar com o field são esses casos onde a OS nao foi agendada, ou o relatorio foi gerado no field e a os concluida, tem que atualizar no hub e talvez o proprio hub enviar direto o email ao cliente (manter uma aba de comunicação assim como temos no "OBRAS" seria o cenario ideal nesses casos). o field hoje nao é usado pra controlar a agenda da equipe, muitas vezes usamos um usuario operacional só pra conseguir preencher relatorios no field.
+
+## Mensagem 4 (resposta à pergunta "na D1000, onde a equipe fica sabendo que a OS foi aprovada, fechada e liberada para faturar?")
+
+> na d1000 é mais manual, na dpsp tem o excel, mas acho que deveriamos ter um unico padrao para os clientes
