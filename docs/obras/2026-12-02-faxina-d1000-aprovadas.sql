@@ -1,4 +1,5 @@
--- NÃO APLICADO. Só roda com o ok do Jose (spec 2026-12-02, §6.8 e pergunta 4 da §10).
+-- APLICADO em 02/12/2026, com o ok do Jose no chat (spec 2026-12-02, §6.8 e pergunta 4 da §10): 18/18 OS em fecharOS,
+-- R$ 3.614,40, 18 linhas de histórico de etapa (os marcos já estavam preenchidos); conferido no banco em seguida.
 -- Produção: iyytcavcgukfjnjjrerx. Confirme o ref antes de rodar.
 --
 -- Faxina: as 18 OS SPOT da D1000 que estão em "Aprovar OS" (aprovarOS) mas já têm data de aprovação
