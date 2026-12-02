@@ -1,8 +1,10 @@
 /**
  * Decisão do extrato ao cliente (spec §6.5). Na dúvida, nada vai ao cliente:
- * ensaio sem data de fim fica em ensaio, e sem contato que aprova ou libera,
- * ou sem `responder_para`, o extrato continua indo só ao Gabriel.
+ * ensaio sem data de fim fica em ensaio; só `ativo` e `ensaio` contam como ligados
+ * (valor desconhecido = desligado); sem contato que aprova ou libera, ou sem
+ * `responder_para` válido, o extrato continua indo só ao Gabriel.
  */
+import { EMAIL_SIMPLES } from '../../obras/_lib/email-simples'
 import type { ItemExtrato } from './emails'
 import type { Contato } from './leitura'
 import { diasNaEtapa } from './painel'
@@ -32,11 +34,16 @@ function destinatarios(cfg: ConfigCliente, contatos: Contato[]) {
   return { para, copia }
 }
 
+/** Só `ensaio` e `ativo` são ligados; qualquer outro valor é tratado como desligado. */
+export const extratoLigado = (cfg: ConfigCliente) => cfg.extrato === 'ensaio' || cfg.extrato === 'ativo'
+
 /** O que impede o extrato de ir ao cliente (vazio = nada falta). Também listado no resumo do Gabriel. */
 export function faltasDoExtrato(cfg: ConfigCliente, contatos: Contato[]): string[] {
   const faltas: string[] = []
   if (!destinatarios(cfg, contatos).para.length) faltas.push('sem contato que aprova ou libera')
-  if (!cfg.responderPara?.trim()) faltas.push('sem e-mail para as respostas (responder_para)')
+  const resposta = cfg.responderPara?.trim()
+  if (!resposta) faltas.push('sem e-mail para as respostas (responder_para)')
+  else if (!EMAIL_SIMPLES.test(resposta)) faltas.push('responder_para inválido')
   return faltas
 }
 
@@ -46,7 +53,7 @@ export function decidirExtrato(
   emailGabriel: string | null,
   hoje: string,
 ): DecisaoExtrato {
-  if (cfg.extrato === 'desligado') return { modo: 'nao_envia', motivo: 'extrato desligado' }
+  if (!extratoLigado(cfg)) return { modo: 'nao_envia', motivo: 'extrato desligado' }
 
   const { para, copia } = destinatarios(cfg, contatos)
   const emEnsaio = cfg.extrato === 'ensaio' && (cfg.ensaioAte === null || hoje < cfg.ensaioAte)
@@ -73,11 +80,16 @@ export function itemDaOS(o: OsCiclo, hoje: string): ItemExtrato {
   }
 }
 
-/** OS que esperam o cliente: aprovação sempre; liberação só se o cliente cobra liberação. Sem OS pulada. */
+/**
+ * OS que esperam o cliente: aprovação sempre; liberação só se o cliente cobra liberação e há o que faturar
+ * (não pede liberação de R$ 0,00). Sem OS pulada.
+ */
 export function itensDoExtrato(oss: OsCiclo[], cfg: ConfigCliente, hoje: string): ItemExtrato[] {
   return oss
     .filter((o) => chave(o.cliente) === chave(cfg.cliente) && !estaPulada(o))
-    .filter((o) => (o.etapa === 'aprovarOS' && !o.aprovacao) || (o.etapa === 'pendFat' && cfg.incluiLiberacao))
+    .filter(
+      (o) => (o.etapa === 'aprovarOS' && !o.aprovacao) || (o.etapa === 'pendFat' && cfg.incluiLiberacao && naoFaturadoCentavos(o) > 0),
+    )
     .map((o) => itemDaOS(o, hoje))
     .sort((a, b) => (a.dias === b.dias ? 0 : a.dias === null ? 1 : b.dias === null ? -1 : b.dias - a.dias))
 }

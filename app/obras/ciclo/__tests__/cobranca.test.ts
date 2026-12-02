@@ -52,6 +52,28 @@ describe('decidirExtrato', () => {
     expect(soCopia.modo === 'ensaio' && soCopia.aviso).toMatch(/aprova ou libera/)
   })
 
+  it('responder_para inválido não libera o modo ativo', () => {
+    for (const responderPara of ['gabriel@manfac', 'a@x.com; b@y.com']) {
+      for (const c of [cfg({ ensaioAte: '2026-12-01', responderPara }), cfg({ extrato: 'ativo', ensaioAte: null, responderPara })]) {
+        const d = decidirExtrato(c, CONTATOS, GABRIEL, HOJE)
+        expect(d).toMatchObject({ modo: 'ensaio', para: [GABRIEL] })
+        expect(d.modo === 'ensaio' && d.aviso).toContain('responder_para inválido')
+      }
+    }
+    // com espaço em volta continua válido
+    expect(decidirExtrato(cfg({ extrato: 'ativo', responderPara: ' respostas@manfac.test ' }), CONTATOS, GABRIEL, HOJE)).toMatchObject({
+      modo: 'ativo', responderPara: 'respostas@manfac.test',
+    })
+  })
+
+  it('só extrato ativo é ativo; valor desconhecido é desligado', () => {
+    for (const extrato of ['pausado', 'ATIVO', '', null]) {
+      expect(decidirExtrato(cfg({ extrato: extrato as never, ensaioAte: null }), CONTATOS, GABRIEL, HOJE)).toEqual({
+        modo: 'nao_envia', motivo: 'extrato desligado',
+      })
+    }
+  })
+
   it('sem e-mail do Gabriel não envia ensaio', () => {
     for (const email of [null, ' ']) {
       expect(decidirExtrato(cfg(), CONTATOS, email, HOJE)).toEqual({ modo: 'nao_envia', motivo: 'sem e-mail do Gabriel' })
@@ -85,6 +107,16 @@ describe('itensDoExtrato', () => {
     // com a liberação ligada, entra o pendFat pelo não faturado
     const comLib = itensDoExtrato([...oss, os({ id: 'f', os: '1006', etapa: 'pendFat', valor: 300, faturadoCentavos: 10000, desdeEtapa: null })], { ...d1000, incluiLiberacao: true }, HOJE)
     expect(comLib.map((i) => [i.os, i.dias, i.centavos])).toEqual([['1001', 10, 10000], ['1002', 10, 10000], ['1006', null, 20000]])
+  })
+
+  it('pendFat sem nada a faturar fica fora (não pede liberação de R$ 0,00)', () => {
+    const oss = [
+      os({ id: 'a', os: '1001', etapa: 'pendFat', valor: 100, faturadoCentavos: 10000 }),
+      os({ id: 'b', os: '1002', etapa: 'pendFat', valor: 100, faturadoCentavos: 20000 }),
+      os({ id: 'c', os: '1003', etapa: 'pendFat', valor: null }),
+      os({ id: 'd', os: '1004', etapa: 'pendFat', valor: 100, faturadoCentavos: 9999 }),
+    ]
+    expect(itensDoExtrato(oss, cfg({ cliente: 'D1000' }), HOJE).map((i) => [i.os, i.centavos])).toEqual([['1004', 1]])
   })
 
   it('OS pulada fica fora do extrato', () => {

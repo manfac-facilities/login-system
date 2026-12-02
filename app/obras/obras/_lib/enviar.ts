@@ -5,6 +5,7 @@
  * Sem env completa → todos falham, sem tentar enviar.
  */
 import { createTransport } from 'nodemailer'
+import { EMAIL_SIMPLES } from './email-simples'
 
 const TIMEOUT_SMTP_MS = 15_000
 
@@ -55,8 +56,7 @@ export async function enviarEmail(p: {
     socketTimeout: TIMEOUT_SMTP_MS,
   })
   const respostaTrim = p.responderPara?.trim()
-  const replyTo =
-    respostaTrim && /^[^\s,<>@]+@[^\s,<>@]+\.[^\s,<>@]+$/.test(respostaTrim) ? respostaTrim : undefined
+  const replyTo = respostaTrim && EMAIL_SIMPLES.test(respostaTrim) ? respostaTrim : undefined
   const r = smtp.remetente.trim()
   const base = {
     from: r.includes('<') ? r : `"${(p.nomeRemetente ?? 'Manfac').replace(/["\\\r\n]/g, '')}" <${r}>`,

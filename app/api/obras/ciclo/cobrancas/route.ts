@@ -16,7 +16,14 @@ import { autorizacaoDoCronValida } from '@/app/api/obras/sincronizar/route'
 import { enviarEmail } from '@/app/obras/obras/_lib/enviar'
 import { ROTULO_CAMPO, type CampoHistorico } from '@/app/obras/_lib/historico'
 import { lerTodasAsLinhas } from '@/app/obras/_lib/ler-paginas'
-import { decidirExtrato, faltasDoExtrato, itemDaOS, itensDoExtrato, type ConfigCliente } from '@/app/obras/ciclo/_lib/cobranca'
+import {
+  decidirExtrato,
+  extratoLigado,
+  faltasDoExtrato,
+  itemDaOS,
+  itensDoExtrato,
+  type ConfigCliente,
+} from '@/app/obras/ciclo/_lib/cobranca'
 import { montarExtratoCliente, montarResumoDiretoria, montarResumoGabriel, type ItemExtrato } from '@/app/obras/ciclo/_lib/emails'
 import { NOME_ETAPA } from '@/app/obras/ciclo/_lib/formato'
 import { hojeSaoPaulo } from '@/app/obras/ciclo/_lib/hoje'
@@ -267,7 +274,7 @@ async function cobrarExtratos(admin: SupabaseClient, hoje: string, s: Saida) {
     s.erro = true
     return gravar(admin, s, naoEnviado('extrato', null, hoje, 'ativo', clientes.error))
   }
-  const ligados = clientes.data.filter((c) => c.extrato !== 'desligado')
+  const ligados = clientes.data.filter(extratoLigado)
   const modoDoEstado = (c: ConfigCliente) => (c.extrato === 'ensaio' ? 'ensaio' : 'ativo')
   if ('error' in config || 'error' in contatos || 'error' in oss || 'error' in ja) {
     s.erro = true
