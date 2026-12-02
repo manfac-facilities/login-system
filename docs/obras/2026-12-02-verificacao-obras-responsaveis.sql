@@ -37,7 +37,10 @@
 --   8.   só admin cadastra os responsáveis (inclui UPDATE só da coluna nova,
 --        que exige a coluna na lista do trigger) — 72–80;
 --   9.   sessão com e-mail vazio recusada em todas as escritas (RLS) — 81–91;
---   10.  engenheiro continua fazendo tudo — 92–98.
+--   10.  engenheiro continua fazendo tudo — 92–98;
+--   rodada de correção 1: o envio do responsável não validador só aponta o
+--        documento do próprio tipo (ata com rdo_id; diário/semanal/mensal
+--        válidos com outra coluna de documento preenchida) — 99–102.
 --
 -- Fixture (só dentro da transação):
 --   obra A TESTE-VERIF-RESP-A (OBRA; engenheiro eng.teste@teste.invalid;
@@ -307,7 +310,7 @@ begin
   returning percentual, atualizado_por into v_p, v_por;
   raise exception 'ok:%|%', v_p, v_por;
 exception when others then
-  perform pg_temp.reg(11, 'COP (authenticated) insere e atualiza a execução (o %)', 'ok:0.6|cop.teste@teste.invalid', sqlerrm);
+  perform pg_temp.reg(11, 'COP (authenticated) insere e atualiza a execução (o %; percentual é numeric(5,4))', 'ok:0.6000|cop.teste@teste.invalid', sqlerrm);
 end $$;
 
 do $$
@@ -321,7 +324,7 @@ begin
   returning percentual, atualizado_por into v_p, v_por;
   raise exception 'ok:%|%', v_p, v_por;
 exception when others then
-  perform pg_temp.reg(12, 'coordenador (authenticated) insere e atualiza a execução', 'ok:0.6|coord.teste@teste.invalid', sqlerrm);
+  perform pg_temp.reg(12, 'coordenador (authenticated) insere e atualiza a execução (numeric(5,4))', 'ok:0.6000|coord.teste@teste.invalid', sqlerrm);
 end $$;
 
 do $$
@@ -1287,6 +1290,53 @@ exception when others then
 end $$;
 
 -- ============================================================
+-- Rodada de correção 1 — envio do responsável não validador só aponta o
+-- documento do próprio tipo (as outras colunas de documento vazias)
+-- ============================================================
+do $$ begin
+  perform pg_temp.como('authenticated', 'cop.teste@teste.invalid');
+  insert into public.obras_envio (obra_id, tipo, referencia, rdo_id, resultado)
+  values ('00000000-0000-4000-8000-00000000a120', 'ata', current_date, '00000000-0000-4000-8000-0000000b1201', 'ok');
+  raise exception 'NAO_FALHOU';
+exception when others then
+  perform pg_temp.reg(99, 'COP (authenticated) NÃO registra envio de ata apontando rdo_id (RDO em rascunho)',
+    'OBRAS_ENVIO: o envio dos demais responsáveis só aponta o documento do próprio tipo', sqlerrm);
+end $$;
+
+do $$ begin
+  perform pg_temp.como('authenticated', 'cop.teste@teste.invalid');
+  insert into public.obras_envio (obra_id, tipo, referencia, rdo_id, semanal_id, resultado)
+  values ('00000000-0000-4000-8000-00000000a120', 'diario', '2026-11-03', '00000000-0000-4000-8000-0000000b1202',
+          '00000000-0000-4000-8000-0000000a5201', 'ok');
+  raise exception 'NAO_FALHOU';
+exception when others then
+  perform pg_temp.reg(100, 'COP (authenticated) NÃO registra envio diário válido com semanal_id preenchido (semanal em rascunho)',
+    'OBRAS_ENVIO: o envio dos demais responsáveis só aponta o documento do próprio tipo', sqlerrm);
+end $$;
+
+do $$ begin
+  perform pg_temp.jwt('cop.teste@teste.invalid');
+  insert into public.obras_envio (obra_id, tipo, referencia, semanal_id, rdo_id, resultado)
+  values ('00000000-0000-4000-8000-00000000a120', 'semanal', '2026-11-02', '00000000-0000-4000-8000-0000000a5202',
+          '00000000-0000-4000-8000-0000000b1201', 'ok');
+  raise exception 'NAO_FALHOU';
+exception when others then
+  perform pg_temp.reg(101, 'COP NÃO registra envio semanal válido com rdo_id preenchido (RDO em rascunho)',
+    'OBRAS_ENVIO: o envio dos demais responsáveis só aponta o documento do próprio tipo', sqlerrm);
+end $$;
+
+do $$ begin
+  perform pg_temp.jwt('coord.teste@teste.invalid');
+  insert into public.obras_envio (obra_id, tipo, referencia, relatorio_id, semanal_id, resultado)
+  values ('00000000-0000-4000-8000-00000000a120', 'mensal', current_date, '00000000-0000-4000-8000-0000000a7202',
+          '00000000-0000-4000-8000-0000000a5201', 'ok');
+  raise exception 'NAO_FALHOU';
+exception when others then
+  perform pg_temp.reg(102, 'coordenador NÃO registra envio mensal válido com semanal_id preenchido (semanal em rascunho)',
+    'OBRAS_ENVIO: o envio dos demais responsáveis só aponta o documento do próprio tipo', sqlerrm);
+end $$;
+
+-- ============================================================
 -- Relatório (a tabela abaixo; no SQL Editor vale a mensagem do bloco final)
 -- Comparação por strpos (no LIKE o '_' dos nomes é curinga).
 -- ============================================================
@@ -1305,10 +1355,10 @@ begin
            filter (where obtido is null or strpos(obtido, esperado) = 0)
     into v_total, v_ok, v_falhas
     from _v;
-  if v_total <> 98 then
-    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 98 testes rodaram';
+  if v_total <> 102 then
+    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 102 testes rodaram';
   end if;
-  raise exception 'RESUMO: %/98 OK%  (rollback: nada foi gravado)', v_ok,
+  raise exception 'RESUMO: %/102 OK%  (rollback: nada foi gravado)', v_ok,
     case when v_falhas is null then '' else ' — FALHOU: ' || v_falhas end;
 end $$;
 

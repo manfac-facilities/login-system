@@ -37,8 +37,9 @@
 --   7. obras_envio_guarda (sem JWT continua passando): faseamento =
 --      obras_pode_fasear (como antes); validador = qualquer tipo (como antes);
 --      responsável não validador = ata/imediata, ou diário/semanal/mensal/
---      fase/entrega com o documento (da mesma obra) em validado/enviado;
---      o resto, recusa.
+--      fase/entrega com o documento (da mesma obra) em validado/enviado, e
+--      só a coluna de documento do próprio tipo preenchida (rdo_id,
+--      semanal_id, relatorio_id); o resto, recusa.
 --   Todos os corpos partem do retrato de produção de 02/12/2026
 --   (docs/obras/2026-12-02-responsaveis-funcoes-antes.sql); só mudam as linhas
 --   descritas acima. GRANTs: create or replace mantém; o revoke é repetido.
@@ -386,8 +387,8 @@ begin
   -- da obra (engenheiro, coordenador, controle operacional) ou administrador.
   if v_email is not null and old.estado = 'rascunho' and new.estado = 'validado' then
     select o.engenheiro_email into v_eng from public.obras_obra o where o.id = new.obra_id;
-    if not (public.obras_is_admin()
-            or (v_eng is not null and v_email = lower(trim(v_eng)))) then
+    if (public.obras_is_admin()
+        or (v_eng is not null and v_email = lower(trim(v_eng)))) is not true then
       raise exception 'OBRAS_RDO_ESTADO: só o engenheiro da obra ou administrador valida o RDO'
         using errcode = '42501';
     end if;
@@ -651,6 +652,18 @@ begin
     raise exception 'OBRAS_ENVIO: só os responsáveis da obra ou administrador registram envio'
       using errcode = '42501';
   end if;
+  -- Responsável que não valida: só a coluna de documento do próprio tipo pode
+  -- vir preenchida (diario: rdo_id; semanal: semanal_id; mensal/fase/entrega:
+  -- relatorio_id; ata/imediata e tipo nulo: nenhuma das três). As leituras de
+  -- "quem já recebeu" filtram só pelo id do documento; sem isto um envio de
+  -- outro tipo apontando o documento suprimiria o envio de verdade.
+  -- registro_id segue livre; fase_revisao_id já é amarrado ao faseamento.
+  if (new.rdo_id is not null and new.tipo is distinct from 'diario')
+     or (new.semanal_id is not null and new.tipo is distinct from 'semanal')
+     or (new.relatorio_id is not null and (new.tipo in ('mensal', 'fase', 'entrega')) is not true) then
+    raise exception 'OBRAS_ENVIO: o envio dos demais responsáveis só aponta o documento do próprio tipo'
+      using errcode = '42501';
+  end if;
   -- Responsável que não valida (coordenador, controle operacional): ata e
   -- comunicação imediata direto; diário, semanal e relatórios de período só
   -- com o documento da mesma obra já validado (ou enviado). Tipo nulo ou
@@ -723,10 +736,11 @@ from (values
               || (d like '%obras_engenheiro_ou_admin(new.obra_id) is not true%' and d like '%administrador valida o relatório%')::text || '|'
               || (d not like '%obras_engenheiro_ou_admin(old.obra_id)%')::text
          from (select pg_get_functiondef(to_regprocedure('public.obras_relatorio_estado()')) as d) x)),
-  (9, 'obras_envio_guarda: faseamento = obras_pode_fasear; validador = obras_engenheiro_ou_admin; demais = obras_responsavel_ou_admin + documento validado', 'true',
+  (9, 'obras_envio_guarda: faseamento = obras_pode_fasear; validador = obras_engenheiro_ou_admin; demais = obras_responsavel_ou_admin + só o documento do tipo + documento validado', 'true',
       (select (d like '%obras_pode_fasear(new.obra_id) is not true%'
                and d like '%obras_engenheiro_ou_admin(new.obra_id) is true%'
                and d like '%obras_responsavel_ou_admin(new.obra_id) is not true%'
+               and d like '%só aponta o documento do próprio tipo%'
                and d like '%v_estado not in (''validado'', ''enviado'')%')::text
          from (select pg_get_functiondef(to_regprocedure('public.obras_envio_guarda()')) as d) x)),
   (10, 'obras_obra_parametros_guarda cobre controle_operacional_email (função nos 2 ramos | lista do trigger)', 'true|true',
