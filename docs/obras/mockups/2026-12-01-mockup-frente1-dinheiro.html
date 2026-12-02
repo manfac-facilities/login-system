@@ -5,12 +5,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: uma tela do hub, densa e ordenada, para quem cobra o cliente todo dia
-   IDEA o caminho do dinheiro: da OS executada até a nota, cada trecho com um dono da vez
-   PICTURE barra larga de R$ 692 mil dividida por etapa, com a cor do dono da vez
-   COLOUR fundo #0a1628, painéis navy #0d2050, laranja = vez do cliente, azul = COP, verde = Financeiro
+   IDEA o caminho do dinheiro: da OS executada até a nota, cada trecho com quem precisa agir
+   PICTURE barra larga do produzido e não faturado dividida por etapa, com a cor de quem age
+   COLOUR fundo #0a1628, painéis navy #0d2050, laranja = com o Gabriel, azul = COP, ardósia = faturando no hub
    TYPE Inter 700 nos títulos + Inter no texto; JetBrains Mono só no número da OS
-   LAYOUT laptop: título com ação à direita, barra cheia, donos em 3, etapas em 4, 2 painéis; celular: tudo empilhado */
-:root{color-scheme:dark;--bg:#0a1628;--navy:#0d2050;--sunk:#081328;--line:#1e3a5f;--line2:#2d5687;--ink:#e8eef8;--mut:#94a3b8;--or:#f05a28;--or2:#f8a47f;--bl:#5b9bff;--gr:#3ecf8e;--am:#f5c04a;--rd:#ff6b6b}
+   LAYOUT laptop: título com ação à direita, barra cheia, 2 donos, faixa discreta, 3 etapas, 2 painéis; celular: tudo empilhado */
+:root{color-scheme:dark;--bg:#0a1628;--navy:#0d2050;--sunk:#081328;--line:#1e3a5f;--line2:#2d5687;--ink:#e8eef8;--mut:#94a3b8;--or:#f05a28;--or2:#f8a47f;--bl:#5b9bff;--sl:#64748b;--gr:#3ecf8e;--am:#f5c04a;--rd:#ff6b6b}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 html,body{background:var(--bg)}
 body{margin:0;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -30,7 +31,7 @@ h4{font-size:15px;margin:0 0 6px;font-weight:600}
 p{margin:0 0 10px}
 .lead{color:var(--mut);margin:0;max-width:70ch}
 .mut{color:var(--mut)}
-.warn{color:var(--am);font-size:13px;white-space:nowrap}
+.warn{color:var(--am);font-size:13px}
 .note{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:14px 0 0}
 .tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:22px 0 26px;scrollbar-width:none}
 .tab{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font:600 15px Inter,sans-serif;padding:12px 14px;cursor:pointer;white-space:nowrap}
@@ -45,8 +46,8 @@ section{padding-bottom:56px}
 .btn:hover{border-color:var(--line2)}
 .btn.pri{background:var(--or);border-color:var(--or);color:#fff}
 .btn.pri:hover{background:#ff6a38}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.own:focus-visible,.stg:focus-visible,.seg:focus-visible{outline:2px solid var(--or2);outline-offset:2px}
+.btn.sm{min-height:36px;padding:6px 12px}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.own:focus-visible,.stg:focus-visible,.seg:focus-visible,.linkb:focus-visible{outline:2px solid var(--or2);outline-offset:2px}
 .panel{background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:18px}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.92em}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -55,11 +56,11 @@ section{padding-bottom:56px}
 .seg{border:0;padding:0 14px;display:flex;align-items:center;font:600 15px Inter,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;min-width:8px;flex-basis:0}
 .seg:hover{filter:brightness(1.08)}
 .s1{background:var(--or2);color:#2a1206}
-.s2{background:#f47c4a;color:#2a0d02}
+.s2{background:var(--bl);color:#04142e}
 .s3{background:var(--or);color:#fff}
-.s4{background:var(--gr);color:#032015}
+.s4{background:var(--sl);color:#fff;cursor:default}
 .scale{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:6px}
-.owners{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 36px}
+.owners{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 12px}
 .own,.stg{text-align:left;background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px}
 .own:hover,.stg:hover{border-color:var(--line2)}
 .k{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
@@ -67,16 +68,18 @@ section{padding-bottom:56px}
 .big{font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-.02em;line-height:1.1;margin-top:4px}
 .own small,.stg small{color:var(--mut);font-size:14px}
 .go{color:var(--or2);font-size:14px;font-weight:600;margin-top:6px}
-.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.faixa{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--mut);margin-bottom:8px}
+.faixa b{color:var(--ink);font-weight:600}
+.stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
 .sn{font-size:15px;font-weight:600;margin-top:8px;line-height:1.3}
 .mrow{display:grid;grid-template-columns:50px minmax(0,1fr) max-content;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:4px}
 .track{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden;display:block}
 .track i{display:block;height:100%}
 .stg .fim{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
 .vez{display:inline-flex;align-self:flex-start;align-items:center;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid;white-space:nowrap}
-.vez.cliente{color:var(--or2);border-color:color-mix(in srgb,var(--or) 55%,transparent);background:color-mix(in srgb,var(--or) 14%,transparent)}
+.vez.gabriel{color:var(--or2);border-color:color-mix(in srgb,var(--or) 55%,transparent);background:color-mix(in srgb,var(--or) 14%,transparent)}
 .vez.cop{color:#a9c9ff;border-color:color-mix(in srgb,var(--bl) 55%,transparent);background:color-mix(in srgb,var(--bl) 14%,transparent)}
-.vez.fin{color:#86e8bd;border-color:color-mix(in srgb,var(--gr) 55%,transparent);background:color-mix(in srgb,var(--gr) 14%,transparent)}
+.vez.hub{color:#cbd5e1;border-color:var(--sl);background:color-mix(in srgb,var(--sl) 20%,transparent)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .hrow{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:12px 14px;align-items:center;margin-bottom:12px}
 .sbar{display:flex;height:24px;background:var(--sunk);border-radius:5px;overflow:hidden}
@@ -87,7 +90,7 @@ section{padding-bottom:56px}
 .hint{font-size:13px;color:var(--mut);margin:10px 0 0}
 .filters{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 14px}
 .fg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.fg>span{color:var(--mut);font-size:13px;margin-right:2px}
+.fg>span:first-child{color:var(--mut);font-size:13px;margin-right:2px}
 .chip{font:500 14px Inter,sans-serif;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
 .chip:hover{color:var(--ink);border-color:var(--line2)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -96,9 +99,13 @@ section{padding-bottom:56px}
 .tb{width:100%;border-collapse:collapse;font-size:14px}
 .tb th{text-align:left;color:var(--mut);font-weight:500;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tb td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);vertical-align:middle}
+.tb .r,.mail .r{text-align:right}
 .tb tr[data-id]{cursor:pointer}
 .tb tr[data-id]:hover td{background:color-mix(in srgb,var(--navy) 75%,transparent)}
+.tb tr.sel td{background:color-mix(in srgb,var(--or) 11%,transparent)}
+.tb input[type=checkbox],.gsel input{width:18px;height:18px;accent-color:var(--or);cursor:pointer;vertical-align:middle}
 .gh td{background:var(--navy);border-bottom:1px solid var(--line)}
+.gsel{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
 .gh .vez{margin-left:6px}
 .gs{color:var(--mut);font-size:13px;margin-left:8px;white-space:nowrap}
 .empty{color:var(--mut);padding:24px 10px}
@@ -106,19 +113,19 @@ section{padding-bottom:56px}
 .d.a{color:#cbd5e1;background:#1a2b47}
 .d.b{color:#241900;background:var(--am)}
 .d.c{color:#2e0606;background:var(--rd)}
-.cf{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
-.step{margin-bottom:18px}
-.lbl{display:block;font-weight:600;margin-bottom:8px;font-size:15px}
-textarea{width:100%;min-height:230px;background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px;font:15px/1.5 'JetBrains Mono',ui-monospace,monospace;resize:vertical}
-input[type=date],input[type=text],input[type=email],input[type=number],select{background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:16px Inter,sans-serif;min-height:42px;max-width:100%}
+.linkb{background:none;border:0;color:var(--or2);font:600 14px Inter,sans-serif;cursor:pointer;padding:6px 0;white-space:nowrap}
+.linkb:hover{text-decoration:underline}
+#f-paste{margin-bottom:14px}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 22px}
+textarea{width:100%;min-height:170px;margin:10px 0;background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px;font:15px/1.5 'JetBrains Mono',ui-monospace,monospace;resize:vertical}
+input[type=date],input[type=text],input[type=email],select{background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:16px Inter,sans-serif;min-height:42px;max-width:100%}
 textarea:focus,input:focus,select:focus{outline:2px solid var(--or2);outline-offset:1px}
 .small{font-size:13px;color:var(--mut);margin:6px 0 0}
-.att{display:inline-flex;align-items:center;gap:8px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;font-size:14px;overflow-wrap:anywhere}
+.att{display:inline-flex;align-items:center;gap:8px;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:4px 6px 4px 10px;font-size:14px;overflow-wrap:anywhere}
 .att button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px;width:30px;height:30px;border-radius:6px}
 .att button:hover{color:var(--ink);background:var(--navy)}
-.pick input{position:absolute;width:1px;height:1px;opacity:0}
 .pick{position:relative}
-.rhead{font-size:14px;color:var(--mut)}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
 .sum4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .sbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--sunk)}
 .sbox b{display:block;font-size:28px;line-height:1.1}
@@ -127,15 +134,18 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--or2);outline-off
 .sbox.ja b{color:var(--mut)}
 .sbox.nao b{color:var(--am)}
 .sbox.fora b{color:var(--rd)}
-.grp{margin-top:16px}
+.grp{margin-top:14px}
 .grp h4 .mut{font-weight:500}
-.li{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:2px 12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:14px}
+.li{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:2px 12px;padding:7px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:14px}
 .li .why{grid-column:2/4;color:var(--mut);font-size:13px}
-.actbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
-.okmsg{border:1px solid color-mix(in srgb,var(--gr) 50%,transparent);background:color-mix(in srgb,var(--gr) 9%,transparent);border-radius:10px;padding:16px}
+.okmsg{border:1px solid color-mix(in srgb,var(--gr) 50%,transparent);background:color-mix(in srgb,var(--gr) 9%,transparent);border-radius:12px;padding:16px;margin-bottom:14px}
+.okmsg h3{margin-bottom:6px}
+.selbar{position:sticky;bottom:0;z-index:4;margin-top:12px;background:#10265a;border:1px solid var(--or);border-radius:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.selbar input[type=date]{min-height:36px;padding:4px 8px;font-size:15px}
+.bsum{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .ensaio{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px 24px;align-items:center;border:1px solid color-mix(in srgb,var(--am) 55%,transparent);background:color-mix(in srgb,var(--am) 9%,transparent);border-radius:12px;padding:14px 18px;margin-bottom:18px}
 .prog{display:grid;gap:6px;font-size:13px;color:var(--mut)}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:28px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:28px}
 .cob{display:flex;flex-direction:column}
 .cob .btn{align-self:flex-start;margin-top:auto}
 .ch{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
@@ -143,11 +153,11 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--or2);outline-off
 .tg{font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .tg.am{background:var(--am);color:#241900}
 .tg.on{background:color-mix(in srgb,var(--gr) 18%,transparent);color:#86e8bd}
+.tg.sp{background:color-mix(in srgb,var(--am) 16%,transparent);color:var(--am)}
 .cob p{color:var(--mut);font-size:15px;margin:10px 0 0}
 .cob dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:12px 0 14px;font-size:14px}
 dt{color:var(--mut)}
 dd{margin:0}
-#c-x{width:76px;min-height:34px;padding:4px 8px}
 .pvwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px;align-items:start;margin-bottom:30px}
 .mail{background:#fff;color:#1b2433;border-radius:10px;overflow:hidden;font:15px/1.5 Arial,Helvetica,sans-serif}
 .tagE{background:#fff1cc;color:#4d3900;padding:9px 18px;font-size:14px;border-bottom:1px solid #f1dd9e}
@@ -155,14 +165,29 @@ dd{margin:0}
 .mhead b{color:#1b2433}
 .mbody{padding:18px 20px}
 .mail table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 16px;color:#1b2433}
-.tb .r,.mail .r{text-align:right}
 .mail th{text-align:left;color:#5b6576;font-weight:400;border-bottom:1px solid #dfe3eb;padding:6px 8px;white-space:nowrap}
 .mail td{padding:7px 8px;border-bottom:1px solid #eef1f5}
 .mail tfoot td{font-weight:700;border-bottom:0}
 .mail .mono{color:#334}
 .mail ul{margin:4px 0 14px;padding-left:20px}
-.mail h5{font-size:15px;margin:14px 0 4px}
+.mail h5{font-size:15px;margin:14px 0 6px}
+.kp4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.kt{border:1px solid #e2e6ee;border-radius:8px;padding:10px 12px;display:grid;gap:2px}
+.kt span{font-size:13px;color:#5b6576}
+.kt b{font-size:22px;line-height:1.15;color:#1b2433}
+.kt i{font-style:normal;font-size:13px;color:#5b6576}
+.kt i.up{color:#0f7a4f}
+.m2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 22px}
+.eb{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:5px 10px;align-items:center;font-size:13px;color:#4a5568}
+.eb i{display:block;height:12px;border-radius:3px;background:#c9d3e3}
+.eb i.now{background:#f05a28}
+.stk{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:6px 0}
+.stk i{display:block;height:100%}
+.elg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#4a5568}
+.elg span{display:inline-flex;align-items:center;gap:5px}
 .side p{font-size:14px}
+.side .tb th{white-space:normal}
+.side .tb td{padding:8px 6px}
 .ct td input[type=email]{width:100%;min-width:180px;min-height:36px;font-size:15px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .sw input{width:18px;height:18px;accent-color:var(--or)}
@@ -182,10 +207,9 @@ details summary{cursor:pointer;color:var(--or2);font-weight:600;font-size:14px;p
 .st.wait{color:var(--or2)}
 .ck{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--gr);color:#032015}
 .mc h4{font-size:18px;margin:2px 0 4px}
-.mc dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}
+.mc dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px;align-items:center}
 .mc .btn{align-self:flex-start;margin-top:6px}
-.mc .lbl{font-size:13px;margin:6px 0 2px;color:var(--mut);font-weight:500}
-.linkb{background:none;border:0;color:var(--or2);font:600 13px Inter,sans-serif;cursor:pointer;padding:4px 0;align-self:flex-start}
+.mc .lbl{font-size:13px;margin:6px 0 2px;color:var(--mut)}
 .fgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px;align-items:start}
 .tl{list-style:none;margin:0;padding:0}
 .tl li{display:grid;grid-template-columns:52px 18px minmax(0,1fr);gap:0 10px;padding-bottom:16px;position:relative}
@@ -195,9 +219,10 @@ details summary{cursor:pointer;color:var(--or2);font-weight:600;font-size:14px;p
 .pt{width:14px;height:14px;border-radius:50%;margin-top:4px;border:3px solid;justify-self:center;background:var(--navy)}
 .tl b{font-weight:600}
 .tl p{color:var(--mut);font-size:14px;margin:2px 0 0;overflow-wrap:anywhere}
-@media(max-width:1000px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.cf{grid-template-columns:minmax(0,1fr)}.pvwrap{grid-template-columns:minmax(0,1fr)}.fgrid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:680px){.owners,.two,.cards,.marcos{grid-template-columns:minmax(0,1fr)}.sum4{grid-template-columns:repeat(2,minmax(0,1fr))}.ensaio{grid-template-columns:minmax(0,1fr)}.bar{height:60px}}
-@media(max-width:600px){.stages{grid-template-columns:minmax(0,1fr)}.tb{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font:13px Inter,sans-serif;text-align:left}.stack .gh{padding:0}.stack .gh td{display:block;text-align:left;padding:10px}.stack .gh td::before{content:none}.crumb{order:3;width:100%}}
+@media(max-width:1000px){.pgrid,.pvwrap,.fgrid{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.stages{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.owners,.two,.marcos,.m2{grid-template-columns:minmax(0,1fr)}.sum4,.kp4{grid-template-columns:repeat(2,minmax(0,1fr))}.ensaio{grid-template-columns:minmax(0,1fr)}.bar{height:60px}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:3px 4px;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font:13px Inter,sans-serif;text-align:left}.stack .gh{padding:0}.stack .gh td{display:block;text-align:left;padding:10px}.stack .gh td::before{content:none}.crumb{order:3;width:100%}.selbar{gap:8px 12px}}
 @media(prefers-reduced-motion:no-preference){.seg,.track i,.sbar i{transition:flex-grow .4s,width .4s}}
 </style>
 
@@ -209,93 +234,69 @@ details summary{cursor:pointer;color:var(--or2);font-weight:600;font-size:14px;p
 
 <main class="g"><div class="in">
   <h1>Do executado ao faturado</h1>
-  <p class="lead">Frente 1: dinheiro. Em que etapa cada OS de SPOT está, de quem é a vez, quanto está parado e o que o agente já cobrou.</p>
+  <p class="lead">Frente 1: dinheiro. Em que etapa cada OS de SPOT está, quem precisa agir, quanto está parado e o que o agente já cobrou.</p>
   <p class="note">Mockup. Totais reais medidos em 01/12/2026; lojas, números de OS e contatos são fictícios. Cenário simulado: agente de cobrança em ensaio desde 23/11.</p>
 
   <nav class="tabs" role="tablist" aria-label="Telas">
     <button class="tab" role="tab" data-t="produzido">Produzido e não faturado</button>
     <button class="tab" role="tab" data-t="fila">Fila do Gabriel<em id="b-fila">317</em></button>
-    <button class="tab" role="tab" data-t="conferir">Conferir lista</button>
     <button class="tab" role="tab" data-t="cobrancas">Cobranças do agente</button>
     <button class="tab" role="tab" data-t="ficha">Ficha da OS</button>
   </nav>
 
   <section data-tab="produzido">
     <div class="headrow">
-      <div><h2 id="p-h">R$ 692 mil produzidos e não faturados</h2><p class="sub" id="p-sub"></p></div>
-      <div class="row"><span class="mut" style="font-size:13px">Base SPOT · 01/12, 08:00</span><button class="btn pri" data-tabgo="conferir">Conferir lista</button></div>
+      <div><h2 id="p-h">R$ 690 mil produzidos e não faturados</h2><p class="sub" id="p-sub"></p></div>
+      <div class="row"><span class="mut" style="font-size:13px">Base SPOT · 01/12, 08:00</span><button class="btn pri" id="go-lista">Registrar resposta do cliente</button></div>
     </div>
     <div class="bar" id="p-bar"></div>
-    <div class="scale"><span>R$ 0</span><span id="p-max">R$ 692 mil</span></div>
+    <div class="scale"><span>R$ 0</span><span id="p-max"></span></div>
     <div class="owners" id="p-own"></div>
+    <div class="faixa" id="p-fx"></div>
+    <p class="hint" style="margin:0 0 30px">Fora desta conta: 1 OS (R$ 2 mil) esperando o relatório de entrega da COP, que entra na Frente 2. Com ela, o total é R$ 692 mil em 325 OS.</p>
     <h3>Onde está parado, etapa por etapa</h3>
     <div class="stages" id="p-stg"></div>
     <div class="two">
       <div class="panel"><h3>Por cliente</h3><div id="p-cli"></div></div>
       <div class="panel"><h3>Pendente faturamento: 38 OS já passam de 30 dias</h3><div id="p-age"></div>
-        <p class="foot">33 + 166 + 38 = 237 OS com data; as outras 12 não têm data de referência na base. Os 38 casos entram na cobrança semanal à Diretoria.</p></div>
+        <p class="foot">33 + 166 + 38 = 237 OS com data; as outras 12 não têm data de referência na base. As mais antigas aparecem no resumo semanal da Diretoria.</p></div>
     </div>
-    <p class="hint">Clique na barra, num dono da vez ou numa etapa para abrir a lista na Fila do Gabriel.</p>
+    <p class="hint">Clique na barra, em quem age ou numa etapa para abrir a lista na Fila do Gabriel.</p>
   </section>
 
   <section data-tab="fila" hidden>
     <div class="headrow">
-      <div><h2>Fila do Gabriel</h2><p class="sub">OS por cliente e etapa, da que espera há mais tempo para a mais recente. A cor da espera muda em 8 e em 31 dias.</p></div>
-      <button class="btn" data-tabgo="conferir">Registrar resposta do cliente</button>
+      <div><h2>Fila do Gabriel</h2><p class="sub">As OS que dependem do cliente, da que espera há mais tempo para a mais recente. Marque uma a uma, ou várias de uma vez pela lista que o cliente mandou.</p></div>
+      <button class="btn" id="p-open">Selecionar pela lista do cliente</button>
     </div>
+    <div id="f-done" hidden></div>
+    <div class="panel" id="f-paste" hidden></div>
     <div class="filters" id="f-filt"></div>
     <p class="fsum" id="f-sum"></p>
     <div class="scroll"><table class="tb stack">
-      <thead><tr><th>Loja</th><th>OS</th><th class="r">Valor</th><th class="r">Espera</th><th>Contato do cliente</th><th>Última cobrança</th></tr></thead>
+      <thead><tr><th><span class="mut" style="font-size:13px">Sel.</span></th><th>Loja</th><th>OS</th><th class="r">Valor</th><th class="r">Espera</th><th>Contato do cliente</th><th>Última cobrança</th><th class="r">Ação</th></tr></thead>
       <tbody id="f-body"></tbody>
     </table></div>
-  </section>
-
-  <section data-tab="conferir" hidden>
-    <div class="headrow"><div><h2>Conferir lista</h2><p class="sub">Cole o que o cliente respondeu, de um Excel, de um e-mail ou digitado. O hub separa o que achou e marca todas de uma vez.</p></div></div>
-    <div class="cf">
-      <div class="panel">
-        <div class="step"><label class="lbl" for="c-ta">1. Números de OS</label>
-          <textarea id="c-ta" spellcheck="false"></textarea>
-          <p class="small">Pode colar o e-mail inteiro: o hub pega só os números de 3 a 6 dígitos e completa os zeros.</p>
-          <div class="row" style="margin-top:8px"><button class="chip" id="c-ex1">Exemplo: e-mail da DPSP</button><button class="chip" id="c-ex2">Exemplo: planilha da D1000</button></div>
-        </div>
-        <div class="step"><span class="lbl">2. Marco</span>
-          <div class="row" role="group" aria-label="Marco">
-            <button class="chip" data-mk="aprovada">OS aprovada</button>
-            <button class="chip" data-mk="fechada">OS fechada no cliente</button>
-            <button class="chip" data-mk="liberada">Liberada para faturar</button>
-          </div></div>
-        <div class="step"><label class="lbl" for="c-data">3. Data da resposta do cliente</label><input type="date" id="c-data" value="2026-12-01"></div>
-        <div class="step"><span class="lbl">4. Prova</span>
-          <div class="row"><span id="c-prova"></span><label class="btn pick">Anexar arquivo, print ou e-mail<input type="file" id="c-file"></label></div></div>
-        <button class="btn pri" id="c-run">Conferir</button>
-      </div>
-      <div class="panel" id="c-res" aria-live="polite"></div>
-    </div>
+    <div class="selbar" id="f-bar" hidden></div>
   </section>
 
   <section data-tab="cobrancas" hidden>
-    <div class="headrow"><div><h2>Cobranças do agente</h2><p class="sub">Quatro e-mails automáticos. O agente cobra; o Gabriel acompanha pelo resumo diário. WhatsApp entra numa próxima etapa.</p></div></div>
+    <div class="headrow"><div><h2>Cobranças do agente</h2><p class="sub">Três e-mails automáticos: o agente cobra o cliente, avisa o Gabriel e resume a semana para a Diretoria. WhatsApp entra numa próxima etapa.</p></div></div>
     <div class="ensaio">
       <div><b>Modo ensaio até 06/12.</b> Até lá, os extratos que iriam aos clientes vão só para o Gabriel conferir. A partir de segunda, 07/12, o envio ao cliente fica automático, sem clique.</div>
       <div class="prog"><span>Dia 9 de 14</span><span class="track"><i style="width:64%;background:var(--am)"></i></span></div>
     </div>
     <div class="cards">
       <article class="panel cob"><div class="ch"><h3>Extrato semanal ao cliente</h3><span class="tg am">Em ensaio</span></div>
-        <p>Um por cliente: o que espera aprovação, fechamento ou liberação, com dias e valor de cada OS. Sem margem nem custo interno.</p>
-        <dl><dt>Para</dt><dd>Contatos com "Recebe extrato" de cada cliente (no ensaio, só o Gabriel)</dd><dt>Quando</dt><dd>Segunda, 8h</dd><dt>Próximo</dt><dd>07/12, o primeiro que vai ao cliente</dd></dl>
+        <p>Um por cliente: o que espera aprovação ou liberação para faturar, com dias e valor de cada OS. Sem margem nem custo interno.</p>
+        <dl><dt>Para</dt><dd>Contatos com "Recebe extrato" (no ensaio, só o Gabriel)</dd><dt>Quando</dt><dd>Segunda, 8h</dd><dt>Próximo</dt><dd>07/12, o primeiro que vai ao cliente</dd></dl>
         <button class="btn" data-pv="extrato">Ver prévia</button></article>
       <article class="panel cob"><div class="ch"><h3>Resumo diário ao Gabriel</h3><span class="tg on">Ativo</span></div>
         <p>O que mudou desde ontem, o que passou de 30 dias e quem não respondeu.</p>
         <dl><dt>Para</dt><dd>Gabriel</dd><dt>Quando</dt><dd>Dias úteis, 7h30</dd><dt>Próximo</dt><dd>02/12</dd></dl>
         <button class="btn" data-pv="diario">Ver prévia</button></article>
-      <article class="panel cob"><div class="ch"><h3>Liberadas sem nota, ao Financeiro</h3><span class="tg on">Ativo</span></div>
-        <p>O que o cliente já liberou e ainda está sem nota. Sai só quando houver OS na lista.</p>
-        <dl><dt>Para</dt><dd>Equipe do Financeiro</dd><dt>Quando</dt><dd>Dias úteis, 9h</dd><dt>Critério</dt><dd>sem nota há mais de <input type="number" id="c-x" min="1" max="60" value="5" aria-label="Dias sem nota"> dias</dd></dl>
-        <button class="btn" data-pv="fin">Ver prévia</button></article>
-      <article class="panel cob"><div class="ch"><h3>Parados há mais de 30 dias, à Diretoria</h3><span class="tg on">Ativo</span></div>
-        <p>Cada caso com o dono da vez, para a Diretoria perguntar "como posso ajudar?".</p>
+      <article class="panel cob"><div class="ch"><h3>Resumo executivo à Diretoria</h3><span class="tg on">Ativo</span></div>
+        <p>Numa tela: o que foi cobrado, aprovado e faturado na semana, a evolução do produzido e não faturado, o tempo até faturar e as 5 OS paradas há mais tempo.</p>
         <dl><dt>Para</dt><dd>Diretoria</dd><dt>Quando</dt><dd>Sexta, 16h</dd><dt>Próximo</dt><dd>04/12</dd></dl>
         <button class="btn" data-pv="dir">Ver prévia</button></article>
     </div>
@@ -315,7 +316,7 @@ details summary{cursor:pointer;color:var(--or2);font-weight:600;font-size:14px;p
       <form class="addct" id="ct-add">
         <label>Nome<input type="text" id="ct-n" required placeholder="Analista DPSP 4"></label>
         <label>E-mail<input type="email" id="ct-e" placeholder="analista4@dpsp.exemplo"></label>
-        <label>Papel<select id="ct-p"><option value="aprova">Aprova OS</option><option value="fecha">Recebe relatório e fecha OS</option><option value="libera">Libera para faturar</option><option value="copia">Cópia</option></select></label>
+        <label>Papel<select id="ct-p"><option value="aprova">Aprova OS</option><option value="libera">Libera para faturar</option><option value="copia">Cópia</option></select></label>
         <button class="btn" type="submit">Adicionar contato</button>
       </form>
     </div>
@@ -348,18 +349,19 @@ const brl=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
 const mil=(v,c=0)=>v?'R$ '+(v/1000).toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c})+' mil':'R$ 0';
 const clip='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9"/></svg>';
 const ck='<span class="ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></span>';
-const ST=['Em execução','Aguardando aprovar OS','Fechar OS no cliente','Pendente faturamento','Liberada, sem nota','Faturada'];
-const SHORT={1:'Aprovar OS',2:'Fechar OS',3:'Pendente faturamento',4:'Liberada sem nota'};
-const VEZ=[null,'cliente','cliente','cliente','fin',null];
-const VEZT={cliente:'com o Gabriel',cop:'vez da COP',fin:'vez do Financeiro'};
-const COR={1:'var(--or2)',2:'#f47c4a',3:'var(--or)',4:'var(--gr)'};
+const ST=['Em execução','Aguardando aprovar OS','Fechar OS no sistema do cliente','Pendente faturamento','Liberada, faturando no hub','Faturada'];
+const SHORT={1:'Aprovar OS',2:'Fechar OS',3:'Pendente faturamento',4:'Faturando no hub'};
+const VEZ=[null,'gabriel','cop','gabriel',null,null];
+const VEZT={gabriel:'com o Gabriel',cop:'com a COP'};
+const COR={1:'var(--or2)',2:'var(--bl)',3:'var(--or)',4:'var(--sl)'};
 const MARCOS=[{k:'aprovada',n:'OS aprovada',req:1},{k:'fechada',n:'OS fechada no cliente',req:2},{k:'liberada',n:'Liberada para faturar',req:3}];
-/* totais reais de 01/12/2026. O relatório de entrega (1 OS, R$ 2 mil, vez da COP) fica fora: chega com a Frente 2 */
+const ACT={1:'aprovada',2:'fechada',3:'liberada'};
+/* totais reais de 01/12/2026. O relatório de entrega (1 OS, R$ 2 mil, COP) fica fora: chega com a Frente 2 */
 const BASE=[
- {st:1,n:'Executado, aguardando aprovar OS',fim:'OS aprovada',vez:'cliente',dias:22,c:{DPSP:[40,70800],D1000:[28,6000]}},
- {st:2,n:'Fechar OS no sistema do cliente',fim:'OS fechada no cliente',vez:'cliente',dias:3,c:{DPSP:[6,12800],D1000:[1,14100]}},
- {st:3,n:'Pendente faturamento',fim:'Liberada para faturar',vez:'cliente',dias:20,c:{DPSP:[206,504900],D1000:[43,81400]}},
- {st:4,n:'Liberada, sem nota',fim:'Nota emitida',vez:'fin',dias:null,c:{DPSP:[0,0],D1000:[0,0]}}];
+ {st:1,n:'Executado, aguardando aprovar OS',fim:'OS aprovada',vez:'gabriel',dias:22,c:{DPSP:[40,70800],D1000:[28,6000]}},
+ {st:2,n:'Fechar OS no sistema do cliente',fim:'OS fechada no cliente',vez:'cop',dias:3,c:{DPSP:[6,12800],D1000:[1,14100]}},
+ {st:3,n:'Pendente faturamento',fim:'Liberada para faturar',vez:'gabriel',dias:20,c:{DPSP:[206,504900],D1000:[43,81400]}},
+ {st:4,n:'Liberadas, faturando no hub',fim:'Nota emitida',vez:null,dias:null,c:{DPSP:[0,0],D1000:[0,0]}}];
 const RAW=[
  ['000123','DPSP','Loja Centro',3,4380,13],['000131','DPSP','Loja Vila Nova',3,2950,9],['000158','DPSP','Loja Parque das Flores',3,1820,15],['000162','DPSP','Loja Boa Vista',3,3640,21],
  ['000177','DPSP','Loja Jardim América',3,2210,6],['000184','DPSP','Loja Santa Luzia',3,5120,27],['000139','DPSP','Loja Bela Vista',3,1480,34],['000141','DPSP','Loja Alto da Serra',3,2760,41],
@@ -377,23 +379,23 @@ const ROWS=RAW.map(([id,cli,loja,st,v,d])=>{
   const r={id,cli,loja,st,v,m:{},exec:null,nota:null},sl=cli.toLowerCase();let a,f,l;
   if(st===2)a=add(T,-d);
   if(st===3){f=add(T,-d);a=add(f,-4)}
-  if(st===5){l=add(T,-9);f=add(l,-6);a=add(f,-5)}
+  if(st===5){l=add(T,-2);f=add(l,-14);a=add(f,-5)}
   if(st===1)r.exec=add(T,-d);else if(a)r.exec=add(a,-6);
-  if(a)r.m.aprovada={data:a,por:'Gabriel',via:'Conferir lista',prova:'planilha-aprovadas-'+sl+'-'+dd(a).replace('/','-')+'.xlsx',lista:18};
-  if(f)r.m.fechada={data:f,por:'Gabriel',via:'Ficha da OS',prova:'email-relatorio-os'+id+'.eml'};
-  if(l){r.m.liberada={data:l,por:'Gabriel',via:'Conferir lista',prova:'email-liberacao-'+sl+'.eml',lista:24};r.nota={data:add(T,-3),nf:'NF 00'+(4500+Number(id.slice(-2)))}}
+  if(a)r.m.aprovada={data:a,por:'Gabriel',via:'Fila do Gabriel',prova:cli==='DPSP'?'planilha-aprovadas-dpsp-'+dd(a).replace('/','-')+'.xlsx':'',lista:18};
+  if(f)r.m.fechada={data:f,por:'COP',via:'Ficha da OS',prova:'print-portal-fechamento-os'+id+'.png'};
+  if(l){r.m.liberada={data:l,por:'Gabriel',via:'Fila do Gabriel',prova:'email-liberacao-'+sl+'.eml',lista:24};r.nota={data:l,nf:'NF 00'+(4500+Number(id.slice(-2)))}}
   return r});
-const CT={DPSP:[{n:'Analista DPSP 1',e:'analista1@dpsp.exemplo',p:['aprova'],x:true},{n:'Analista DPSP 2',e:'analista2@dpsp.exemplo',p:['fecha'],x:true},{n:'Analista DPSP 3',e:'analista3@dpsp.exemplo',p:['libera'],x:true},{n:'Coordenação DPSP',e:'',p:['copia'],x:false}],
- D1000:[{n:'Analista D1000 1',e:'analista1@d1000.exemplo',p:['aprova','fecha'],x:true},{n:'Analista D1000 2',e:'',p:['libera'],x:false}]};
-const PAP={aprova:'Aprova OS',fecha:'Recebe relatório e fecha OS',libera:'Libera para faturar',copia:'Cópia'};
-const ROLE={1:'aprova',2:'fecha',3:'libera'};
+const CT={DPSP:[{n:'Analista DPSP 1',e:'analista1@dpsp.exemplo',p:['aprova'],x:true},{n:'Analista DPSP 2',e:'analista2@dpsp.exemplo',p:['aprova'],x:true},{n:'Analista DPSP 3',e:'analista3@dpsp.exemplo',p:['libera'],x:true},{n:'Coordenação DPSP',e:'',p:['copia'],x:false}],
+ D1000:[{n:'Analista D1000 1',e:'analista1@d1000.exemplo',p:['aprova'],x:true},{n:'Analista D1000 2',e:'',p:['libera'],x:false}]};
+const PAP={aprova:'Aprova OS',libera:'Libera para faturar',copia:'Cópia'};
+const ROLE={1:'aprova',3:'libera'};
 const LOG=[];
+const MK=k=>MARCOS.find(m=>m.k===k);
 const contato=r=>ROLE[r.st]?CT[r.cli].find(c=>c.p.includes(ROLE[r.st]))||null:null;
 const inicio=r=>r.st===1?r.exec:r.st===2?r.m.aprovada.data:r.st===3?r.m.fechada.data:r.st===4?r.m.liberada.data:null;
 const diasDe=r=>{const i=inicio(r);return i?Math.max(0,Math.round((T-i)/DAY)):0};
 const faixa=d=>d<=7?'a':d<=30?'b':'c';
 const chipD=d=>`<span class="d ${faixa(d)}">${d} d</span>`;
-
 function tot(){
   const s=BASE.map(b=>({...b,c:{DPSP:[...b.c.DPSP],D1000:[...b.c.D1000]}}));
   LOG.forEach(m=>{const f=s.find(x=>x.st===m.from),t=s.find(x=>x.st===m.to);if(f){f.c[m.cli][0]--;f.c[m.cli][1]-=m.v}if(t){t.c[m.cli][0]++;t.c[m.cli][1]+=m.v}});
@@ -403,20 +405,23 @@ function tot(){
 /* 1. Produzido e não faturado */
 function rProd(){
   const s=tot(),N=s.reduce((a,x)=>a+x.qt,0),V=s.reduce((a,x)=>a+x.v,0);
-  const own={cliente:{q:0,v:0},cop:{q:0,v:0},fin:{q:0,v:0}};
-  s.forEach(x=>{own[x.vez].q+=x.qt;own[x.vez].v+=x.v});
+  const own={gabriel:{q:0,v:0},cop:{q:0,v:0}};
+  s.forEach(x=>{if(x.vez){own[x.vez].q+=x.qt;own[x.vez].v+=x.v}});
+  const lib=s.find(x=>x.st===4);
   $('#p-h').textContent=`${mil(V)} produzidos e não faturados, em ${N} OS`;
-  $('#p-sub').textContent=`${Math.round(own.cliente.v/V*100)}% do valor está na vez do cliente, com o Gabriel cobrando. `+(own.fin.q?`${own.fin.q} OS já liberadas esperam nota (${mil(own.fin.v,1)}).`:'Nenhuma OS tem a liberação para faturar registrada, por isso a vez do Financeiro aparece zerada.')+(LOG.length?` Inclui ${LOG.length} marcações feitas neste mockup.`:'');
+  $('#p-sub').textContent=`${Math.round(own.gabriel.v/V*100)}% do valor espera o cliente, com o Gabriel cobrando aprovação e liberação. A COP tem ${own.cop.q} OS para fechar no sistema do cliente.`+(LOG.length?` Inclui ${LOG.length} marcações feitas neste mockup.`:'');
   $('#p-max').textContent=mil(V);
-  $('#b-fila').textContent=own.cliente.q;
-  $('#p-bar').innerHTML=s.filter(x=>x.v>0).map(x=>`<button class="seg s${x.st}" style="flex-grow:${x.v}" data-go="et:${x.st}" title="${x.n}: ${mil(x.v,1)}, ${x.qt} OS"><span data-a="${SHORT[x.st]} · ${mil(x.v)}" data-b="${mil(x.v)}"></span></button>`).join('');
-  const OWN=[['cliente','Ciclo com o cliente (Gabriel)','aprovar, fechar e liberar para faturar','var(--or)'],['cop','Vez da COP','relatório de entrega (chega com a Frente 2)','var(--bl)'],['fin','Vez do Financeiro','liberadas, sem nota','var(--gr)']];
-  $('#p-own').innerHTML=OWN.map(([k,t,d,c])=>`<button class="own" data-go="vez:${k}"><span class="k"><i class="dot" style="background:${c}"></i>${t}</span><span class="big num">${mil(own[k].v)}</span><small>${own[k].q} OS · ${d}</small><span class="go">Abrir lista →</span></button>`).join('');
-  $('#p-stg').innerHTML=s.map(x=>`<button class="stg" data-go="et:${x.st}"><span class="vez ${x.vez}">${VEZT[x.vez]}</span><span class="sn">${x.n}</span><span class="big num">${mil(x.v,x.v&&x.v<100000?1:0)}</span><small>${x.qt} OS${x.dias?` · espera média ~${x.dias} dias`:''}</small>${x.qt?['DPSP','D1000'].map(c=>`<span class="mrow"><span>${c}</span><span class="track"><i style="width:${x.c[c][1]/x.v*100}%;background:${COR[x.st]}"></i></span><span class="num">${x.c[c][0]} · ${mil(x.c[c][1],1)}</span></span>`).join(''):'<small>Nenhuma liberação registrada ainda. Enche quando o Gabriel marcar pela Conferir lista.</small>'}<small class="fim">Sai daqui com: <b style="color:var(--ink)">${x.fim}</b></small></button>`).join('');
+  $('#b-fila').textContent=own.gabriel.q;
+  $('#p-bar').innerHTML=s.filter(x=>x.v>0).map(x=>{const lb=`<span data-a="${SHORT[x.st]} · ${mil(x.v)}" data-b="${mil(x.v)}"></span>`,t=`${x.n}: ${mil(x.v,1)}, ${x.qt} OS`;
+    return x.st===4?`<span class="seg s4" style="flex-grow:${x.v}" title="${t}">${lb}</span>`:`<button class="seg s${x.st}" style="flex-grow:${x.v}" data-go="et:${x.st}" title="${t}">${lb}</button>`}).join('');
+  const OWN=[['gabriel','Com o Gabriel','aprovar OS e liberar para faturar','var(--or)'],['cop','Com a COP','fechar OS no cliente','var(--bl)']];
+  $('#p-own').innerHTML=OWN.map(([k,t,d,c])=>`<button class="own" data-go="vez:${k}"><span class="k"><i class="dot" style="background:${c}"></i>${t}</span><span class="big num">${mil(own[k].v,own[k].v<100000?1:0)}</span><small>${own[k].q} OS · ${d}</small><span class="go">Abrir lista →</span></button>`).join('');
+  $('#p-fx').innerHTML=`<i class="dot" style="background:var(--sl)"></i><span>Liberadas, faturando no hub: <b class="num">${lib.qt} OS · ${brl(lib.v)}</b></span><span>${lib.qt?'Saem daqui sozinhas quando a nota é emitida.':'Nenhuma agora. Quando o Gabriel marca Liberada para faturar, a OS passa por aqui até a nota sair.'}</span>`;
+  $('#p-stg').innerHTML=s.filter(x=>x.vez).map(x=>`<button class="stg" data-go="et:${x.st}"><span class="vez ${x.vez}">${VEZT[x.vez]}</span><span class="sn">${x.n}</span><span class="big num">${mil(x.v,x.v<100000?1:0)}</span><small>${x.qt} OS · espera média ~${x.dias} dias</small>${['DPSP','D1000'].map(c=>`<span class="mrow"><span>${c}</span><span class="track"><i style="width:${x.v?x.c[c][1]/x.v*100:0}%;background:${COR[x.st]}"></i></span><span class="num">${x.c[c][0]} · ${mil(x.c[c][1],1)}</span></span>`).join('')}<small class="fim">Sai daqui com: <b style="color:var(--ink)">${x.fim}</b></small></button>`).join('');
   const cl=['DPSP','D1000'].map(c=>({c,v:s.reduce((a,x)=>a+x.c[c][1],0),q:s.reduce((a,x)=>a+x.c[c][0],0),parts:s.map(x=>[x.st,x.c[c][1]])}));
   const mx=Math.max(...cl.map(x=>x.v)),ap=s[0].c.D1000;
   $('#p-cli').innerHTML=`<div class="hrow">${cl.map(x=>`<b>${x.c}</b><span class="sbar">${x.parts.filter(p=>p[1]>0).map(p=>`<i style="width:${p[1]/mx*100}%;background:${COR[p[0]]}"></i>`).join('')}</span><span class="num r"><b>${mil(x.v)}</b> <span class="mut">· ${x.q} OS</span></span>`).join('')}</div>
-   <div class="legend">${[1,2,3,4].map(k=>`<span><i class="dot" style="background:${COR[k]}"></i>${SHORT[k]}</span>`).join('')}</div>
+   <div class="legend">${[1,2,3].concat(lib.qt?[4]:[]).map(k=>`<span><i class="dot" style="background:${COR[k]}"></i>${SHORT[k]}</span>`).join('')}</div>
    <p class="foot">A D1000 tem ${ap[0]} OS esperando aprovação que somam só ${mil(ap[1],1)}: média de ${brl(ap[1]/ap[0])} por OS. Pouco dinheiro, muita OS para o cliente olhar.</p>`;
   const AGE=[['até 7 dias',33,'#3b5578'],['8 a 30 dias',166,'var(--am)'],['mais de 30 dias',38,'var(--rd)'],['sem data',12,'var(--line)']];
   $('#p-age').innerHTML=`<div class="hrow">${AGE.map(([t,q,c])=>`<span style="font-size:14px">${t}</span><span class="sbar" style="height:18px"><i style="width:${q/166*100}%;background:${c}"></i></span><span class="num r"><b>${q}</b> OS</span>`).join('')}</div>`;
@@ -424,185 +429,224 @@ function rProd(){
 function fitBar(){document.querySelectorAll('.seg').forEach(b=>{const sp=b.firstElementChild;sp.hidden=false;sp.textContent=sp.dataset.a;if(sp.scrollWidth>b.clientWidth-20)sp.textContent=sp.dataset.b;if(sp.scrollWidth>b.clientWidth-20)sp.hidden=true})}
 const roBar=new ResizeObserver(fitBar);roBar.observe($('#p-bar'));
 
-/* 2. Fila do Gabriel */
-const F={cli:'todos',vez:'todas',et:'todas',esp:'todas'};
-const FG=[['cli','Cliente',[['todos','Todos'],['DPSP','DPSP'],['D1000','D1000']]],['vez','Vez',[['todas','Todas'],['cliente','Gabriel'],['cop','COP'],['fin','Financeiro']]],['et','Etapa',[['todas','Todas'],['1','Aprovar OS'],['2','Fechar OS'],['3','Liberar para faturar'],['4','Liberada sem nota']]],['esp','Espera',[['todas','Todas'],['a','até 7 d'],['b','8 a 30 d'],['c','mais de 30 d']]]];
-function ultima(r){
-  if(r.st===4)return `<span class="mut">liberada em ${dd(r.m.liberada.data)}</span>`;
-  return r.exec&&r.exec<=add(T,-1)?'Extrato 30/11 <span class="mut">· ensaio</span>':'<span class="mut">entra no extrato de 07/12</span>'}
-function rFila(){
-  $('#f-filt').innerHTML=FG.map(([k,l,o])=>`<div class="fg" role="group" aria-label="${l}"><span>${l}</span>${o.map(([v,t])=>`<button class="chip" data-f="${k}" data-v="${v}" aria-pressed="${F[k]===v}">${t}</button>`).join('')}</div>`).join('');
-  const all=ROWS.filter(r=>r.st>=1&&r.st<=4);
-  const rs=all.filter(r=>(F.cli==='todos'||r.cli===F.cli)&&(F.vez==='todas'||VEZ[r.st]===F.vez)&&(F.et==='todas'||String(r.st)===F.et)&&(F.esp==='todas'||faixa(diasDe(r))===F.esp));
-  $('#f-sum').innerHTML=`<b>${rs.length} OS</b> · <b class="num">${brl(rs.reduce((a,r)=>a+r.v,0))}</b> nesta seleção <span class="mut">· amostra fictícia de ${all.length} das 325 OS. Clique numa linha para abrir a ficha.</span>`;
-  let h='';
-  ['DPSP','D1000'].forEach(c=>[1,2,3,4].forEach(st=>{
-    const g=rs.filter(r=>r.cli===c&&r.st===st).sort((a,b)=>diasDe(b)-diasDe(a));if(!g.length)return;
-    const gm=Math.round(g.reduce((a,r)=>a+diasDe(r),0)/g.length);
-    h+=`<tr class="gh"><td colspan="6"><b>${c}</b> · ${ST[st]}<span class="vez ${VEZ[st]}">${VEZT[VEZ[st]]}</span><span class="gs">${g.length} OS · ${brl(g.reduce((a,r)=>a+r.v,0))} · espera média ${gm} d</span></td></tr>`;
-    g.forEach(r=>{const ct=contato(r);h+=`<tr data-id="${r.id}"><td data-l="Loja">${r.loja}</td><td data-l="OS" class="mono">${r.id}</td><td data-l="Valor" class="r num">${brl(r.v)}</td><td data-l="Espera" class="r">${chipD(diasDe(r))}</td><td data-l="Contato do cliente"><span>${ct?esc(ct.n)+(ct.e?'':' <span class="warn">sem e-mail</span>'):'<span class="mut">Financeiro emite a nota</span>'}</span></td><td data-l="Última cobrança"><span>${ultima(r)}</span></td></tr>`})}));
-  $('#f-body').innerHTML=h||`<tr><td colspan="6" class="empty">Nenhuma OS nesta seleção. ${F.vez==='fin'||F.et==='4'?'Ainda não há liberação registrada: marque pela Conferir lista e a OS aparece aqui, na vez do Financeiro.':'Tente outro filtro.'}</td></tr>`}
-
-/* 3. Conferir lista */
+/* 2. Fila do Gabriel, com seleção e lista do cliente */
+const F={cli:'todos',vez:'gabriel',et:'todas',esp:'todas'};
+const FG=[['cli','Cliente',[['todos','Todos'],['DPSP','DPSP'],['D1000','D1000']]],['vez','Quem age',[['gabriel','Gabriel'],['cop','COP'],['todas','Todos']]],['et','Etapa',[['todas','Todas'],['1','Aprovar OS'],['3','Liberar para faturar'],['2','Fechar OS no cliente']]],['esp','Espera',[['todas','Todas'],['a','até 7 d'],['b','8 a 30 d'],['c','mais de 30 d']]]];
+const SEL=new Set(),BAR={mk:null,data:'2026-12-01',prova:'',lista:0};
 const EX1='Bom dia, Gabriel.\nSeguem as OS liberadas para faturamento:\n\n000123 - Loja Centro\n000131\n000158, 000162\n000177\n000184\n000102\n000115\n000096\n000999\n4410\n000158\n\nAtt.,\nAnalista DPSP 3';
 const EX2='OS\tLoja\tSituação\n302\tLoja Estrela\tAprovada\n000305\tLoja Sol Nascente\tAprovada\n000308\tLoja Vale\tAprovada\n000315\tLoja Marajó\tAprovada\n000318\tLoja Mirante\tAprovada\n000352\tLoja Jacarandá\tAprovada\n000355\tLoja Ventura\tAprovada\n000377\tLoja Pomar\tAprovada';
-const CF={marco:'liberada',data:'2026-12-01',prova:'print-email-dpsp-liberacao.png',res:null,done:null};
-function conferir(){
+const PASTE={open:true,mk:'liberada',text:EX1,res:null};
+let DONE=null;
+function ultima(r){
+  if(r.st===2)return '<span class="mut">não entra no extrato</span>';
+  return r.exec&&r.exec<=add(T,-1)?'Extrato 30/11 <span class="mut">· ensaio</span>':'<span class="mut">entra no extrato de 07/12</span>'}
+function filaRows(){return ROWS.filter(r=>r.st>=1&&r.st<=3&&(F.cli==='todos'||r.cli===F.cli)&&(F.vez==='todas'||VEZ[r.st]===F.vez)&&(F.et==='todas'||String(r.st)===F.et)&&(F.esp==='todas'||faixa(diasDe(r))===F.esp))}
+function rFila(){
+  $('#f-filt').innerHTML=FG.map(([k,l,o])=>`<div class="fg" role="group" aria-label="${l}"><span>${l}</span>${o.map(([v,t])=>`<button class="chip" data-f="${k}" data-v="${v}" aria-pressed="${F[k]===v}">${t}</button>`).join('')}</div>`).join('');
+  const all=ROWS.filter(r=>r.st>=1&&r.st<=3),rs=filaRows();
+  $('#f-sum').innerHTML=`<b>${rs.length} OS</b> · <b class="num">${brl(rs.reduce((a,r)=>a+r.v,0))}</b> nesta seleção <span class="mut">· amostra fictícia de ${all.length} das 324 OS. Clique numa linha para abrir a ficha.</span>`;
+  let h='';
+  ['DPSP','D1000'].forEach(c=>[1,3,2].forEach(st=>{
+    const g=rs.filter(r=>r.cli===c&&r.st===st).sort((a,b)=>(SEL.has(b.id)-SEL.has(a.id))||diasDe(b)-diasDe(a));if(!g.length)return;
+    const gm=Math.round(g.reduce((a,r)=>a+diasDe(r),0)/g.length),allSel=g.every(r=>SEL.has(r.id));
+    h+=`<tr class="gh"><td colspan="8"><label class="gsel"><input type="checkbox" data-gsel="${c}:${st}" ${allSel?'checked':''} aria-label="Selecionar todas de ${c}, ${ST[st]}"><b>${c}</b> · ${ST[st]}</label><span class="vez ${VEZ[st]}">${VEZT[VEZ[st]]}</span><span class="gs">${g.length} OS · ${brl(g.reduce((a,r)=>a+r.v,0))} · espera média ${gm} d</span></td></tr>`;
+    g.forEach(r=>{const ct=contato(r),on=SEL.has(r.id);h+=`<tr data-id="${r.id}" class="${on?'sel':''}"><td data-l="Selecionar"><input type="checkbox" data-sel="${r.id}" ${on?'checked':''} aria-label="Selecionar OS ${r.id}"></td><td data-l="Loja">${r.loja}</td><td data-l="OS" class="mono">${r.id}</td><td data-l="Valor" class="r num">${brl(r.v)}</td><td data-l="Espera" class="r">${chipD(diasDe(r))}</td><td data-l="Contato do cliente"><span>${ct?esc(ct.n)+(ct.e?'':' <span class="warn">sem e-mail</span>'):'<span class="mut">COP fecha no sistema do cliente</span>'}</span></td><td data-l="Última cobrança"><span>${ultima(r)}</span></td><td data-l="Ação" class="r"><button class="linkb" data-one="${r.id}">Marcar ${ACT[r.st]}</button></td></tr>`})}));
+  $('#f-body').innerHTML=h||'<tr><td colspan="8" class="empty">Nenhuma OS nesta seleção. Tente outro filtro.</td></tr>';
+  rBar()}
+function rBar(){
+  const b=$('#f-bar'),rs=ROWS.filter(r=>SEL.has(r.id));
+  if(!rs.length){b.hidden=true;return}
+  const opts=MARCOS.map(m=>({m,q:rs.filter(r=>r.st===m.req)})).filter(o=>o.q.length);
+  if(!opts.some(o=>o.m.k===BAR.mk))BAR.mk=opts.slice().sort((x,y)=>y.q.length-x.q.length)[0].m.k;
+  const cur=opts.find(o=>o.m.k===BAR.mk),fora=rs.length-cur.q.length;
+  b.hidden=false;
+  b.innerHTML=`<div class="bsum"><b>${rs.length} selecionada${rs.length>1?'s':''}</b><span class="mut num">${brl(rs.reduce((a,r)=>a+r.v,0))}</span><button class="linkb" id="b-clear">Limpar</button></div>
+   ${opts.length>1?`<div class="fg" role="group" aria-label="Marco"><span>Marco</span>${opts.map(o=>`<button class="chip" data-bm="${o.m.k}" aria-pressed="${o.m.k===BAR.mk}">${o.m.n} (${o.q.length})</button>`).join('')}</div>`:''}
+   <label class="fg"><span>Data</span><input type="date" id="b-data" value="${BAR.data}"></label>
+   <span class="fg"><span>Prova</span>${BAR.prova?`<span class="att">${clip}<span>${esc(BAR.prova)}</span><button type="button" id="b-rm" aria-label="Remover prova">×</button></span>`:'<label class="btn sm pick">Anexar (opcional)<input type="file" id="b-file"></label>'}</span>
+   <button class="btn pri" id="b-mark">Marcar ${cur.q.length} como ${cur.m.n}</button>${fora?`<span class="warn">${fora} em outra etapa ${fora>1?'ficam':'fica'} de fora</span>`:''}`}
+function selecionar(){
   const seen=new Set(),ids=[];let rep=0;
-  ($('#c-ta').value.match(/\b\d{3,6}\b/g)||[]).forEach(x=>{const id=x.padStart(6,'0');if(seen.has(id))rep++;else{seen.add(id);ids.push(id)}});
-  const mk=MARCOS.find(m=>m.k===CF.marco),g={ok:[],ja:[],nao:[],fora:[]};
+  (PASTE.text.match(/\b\d{3,6}\b/g)||[]).forEach(x=>{const id=x.padStart(6,'0');if(seen.has(id))rep++;else{seen.add(id);ids.push(id)}});
+  const mk=MK(PASTE.mk),g={ok:[],ja:[],nao:[],fora:[]};
   ids.forEach(id=>{const r=ROWS.find(x=>x.id===id);if(!r)g.fora.push(id);else if(r.st===mk.req)g.ok.push(r);else if(r.st>mk.req)g.ja.push(r);else g.nao.push(r)});
-  CF.res={g,rep,mk,n:ids.length};CF.done=null;rConf()}
+  SEL.clear();g.ok.forEach(r=>SEL.add(r.id));
+  BAR.mk=mk.k;BAR.lista=ids.length;DONE=null;
+  Object.assign(F,{cli:'todos',vez:'gabriel',et:String(mk.req),esp:'todas'});
+  PASTE.res={g,rep,mk,n:ids.length}}
 const grp=(t,list,why)=>list.length?`<div class="grp"><h4>${t} <span class="mut">${list.length}</span></h4>${list.map(r=>`<div class="li"><span class="mono">${r.id}</span><span>${r.loja} <span class="mut">· ${r.cli}</span></span><span class="num">${brl(r.v)}</span><span class="why">${why(r)}</span></div>`).join('')}</div>`:'';
-function rConf(){
-  document.querySelectorAll('[data-mk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mk===CF.marco));
-  $('#c-prova').innerHTML=CF.prova?`<span class="att">${clip}<span>${esc(CF.prova)}</span><button type="button" id="c-rm" aria-label="Remover prova">×</button></span>`:'<span class="warn">Nenhuma prova anexada</span>';
-  const R=$('#c-res');
-  if(CF.done){const x=CF.done;R.innerHTML=`<div class="okmsg"><h3>${x.n} OS marcadas como ${x.mk.n}</h3><p>Data ${ddy(x.d)} · por Gabriel · prova ${esc(x.prova)}. ${brl(x.v)} ${x.mk.k==='liberada'?'passaram para a vez do Financeiro.':'andaram uma etapa.'}</p><div class="row"><button class="btn" id="c-undo">Desfazer</button><button class="btn" data-go="et:${x.mk.req+1}">Ver na fila</button><button class="btn" id="c-again">Conferir a mesma lista de novo</button></div></div>`;return}
-  if(!CF.res){R.innerHTML='<h3>Resultado</h3><p class="mut">Cole os números, escolha o marco e clique em Conferir.</p>';return}
-  const {g,rep,mk,n}=CF.res,okv=g.ok.reduce((a,r)=>a+r.v,0);
-  const box=(c,q,t)=>`<div class="sbox ${c}"><b>${q}</b><span>${t}</span></div>`;
-  R.innerHTML=`<h3>Resultado</h3><p class="rhead">${n} números lidos${rep?`, ${rep} repetido${rep>1?'s':''} ignorado${rep>1?'s':''}`:''} · marco <b style="color:var(--ink)">${mk.n}</b></p>
-   <div class="sum4">${box('ok',g.ok.length,'achadas, prontas para marcar')}${box('ja',g.ja.length,'já estavam nessa etapa')}${box('nao',g.nao.length,'em etapa que não combina')}${box('fora',g.fora.length,'não achadas')}</div>
-   ${grp('Achadas, prontas para marcar',g.ok,r=>`${ST[r.st]} há ${diasDe(r)} dias`)}
-   ${grp('Já estavam nessa etapa',g.ja,r=>{const x=r.m[mk.k];return x?`${mk.n} marcada em ${dd(x.data)} por ${esc(x.por)}${r.st===5?' · já faturada':''}`:ST[r.st]})}
-   ${grp('Em etapa que não combina',g.nao,r=>`Está em ${ST[r.st]}. ${r.st===0?'Ainda não foi executada.':`Falta marcar ${MARCOS[r.st-1].n} antes.`} Não será marcada.`)}
-   ${g.fora.length?`<div class="grp"><h4>Não achadas no hub <span class="mut">${g.fora.length}</span></h4>${g.fora.map(id=>`<div class="li"><span class="mono">${id}</span><span class="mut" style="grid-column:2/4">Confira o número: pode ser de outro cliente ou ainda não estar na Base SPOT.</span></div>`).join('')}</div>`:''}
-   <div class="actbar"><button class="btn pri" id="c-mark" ${g.ok.length&&CF.prova?'':'disabled'}>Marcar ${g.ok.length} como ${mk.n}</button><span class="mut">${g.ok.length?`${brl(okv)} · data ${ddy(new Date(CF.data+'T12:00'))}`:'Nada para marcar.'}${CF.prova?'':' Anexe a prova para liberar o botão.'}</span></div>`}
-function marcar(){
-  const {g,mk,n}=CF.res,b=Date.now(),d=new Date(CF.data+'T12:00');
-  g.ok.forEach(r=>{LOG.push({b,id:r.id,from:r.st,to:r.st+1,v:r.v,cli:r.cli,k:mk.k});r.m[mk.k]={data:d,por:'Gabriel',via:'Conferir lista',prova:CF.prova,lista:n};r.st++});
-  CF.done={b,n:g.ok.length,v:g.ok.reduce((a,r)=>a+r.v,0),mk,d,prova:CF.prova};CF.res=null;all()}
+function rPaste(){
+  const P=$('#f-paste');P.hidden=!PASTE.open;$('#p-open').hidden=PASTE.open;
+  if(!PASTE.open)return;
+  const R=PASTE.res,box=(c,q,t)=>`<div class="sbox ${c}"><b>${q}</b><span>${t}</span></div>`;
+  P.innerHTML=`<div class="pgrid"><div>
+    <h3>Selecionar pela lista do cliente</h3>
+    <p class="small" style="margin:0 0 12px">O cliente mandou a lista das OS aprovadas ou liberadas? Cole aqui, de uma coluna do Excel, do e-mail ou digitada. O hub marca as caixas das que achou; você confere e marca todas de uma vez, em vez de abrir OS por OS.</p>
+    <div class="fg" role="group" aria-label="O que o cliente mandou"><span>O cliente mandou</span><button class="chip" data-pm="aprovada" aria-pressed="${PASTE.mk==='aprovada'}">OS aprovadas</button><button class="chip" data-pm="liberada" aria-pressed="${PASTE.mk==='liberada'}">Liberadas para faturar</button></div>
+    <textarea id="f-ta" spellcheck="false" aria-label="Números de OS">${esc(PASTE.text)}</textarea>
+    <div class="row"><button class="btn pri" id="p-run">Selecionar na fila</button><button class="chip" id="p-ex1">Exemplo: e-mail da DPSP</button><button class="chip" id="p-ex2">Exemplo: planilha da D1000</button><button class="linkb" id="p-close">Fechar</button></div>
+    <p class="small">O hub pega só os números de 3 a 6 dígitos e completa os zeros.</p></div>
+   <div>${R?`<h3>${R.g.ok.length} de ${R.n} números viraram seleção na fila</h3><p class="small" style="margin:-6px 0 10px">Lista de ${R.mk.k==='aprovada'?'OS aprovadas':'liberadas para faturar'}${R.rep?` · ${R.rep} repetido${R.rep>1?'s':''} ignorado${R.rep>1?'s':''}`:''}. Confira as linhas marcadas abaixo e use a barra de ação.</p>
+     <div class="sum4">${box('ok',R.g.ok.length,'selecionadas')}${box('ja',R.g.ja.length,'já estavam nessa etapa')}${box('nao',R.g.nao.length,'em outra etapa')}${box('fora',R.g.fora.length,'não achadas')}</div>
+     ${grp('Já estavam nessa etapa',R.g.ja,r=>{const x=r.m[R.mk.k];return x?`${R.mk.n} marcada em ${dd(x.data)}${r.st===5?' · já faturada':''}`:ST[r.st]})}
+     ${grp('Em outra etapa, ficam de fora',R.g.nao,r=>`Está em ${ST[r.st]}.${r.st===0?' Ainda não foi executada.':` Falta ${MARCOS[r.st-1].n}${r.st===2?' (COP)':''}.`}`)}
+     ${R.g.fora.length?`<div class="grp"><h4>Não achadas no hub <span class="mut">${R.g.fora.length}</span></h4>${R.g.fora.map(id=>`<div class="li"><span class="mono">${id}</span><span class="mut" style="grid-column:2/4">Confira o número: pode ser de outro cliente ou ainda não estar na Base SPOT.</span></div>`).join('')}</div>`:''}`:'<h3>Resultado</h3><p class="mut">Cole os números, diga o que o cliente mandou e clique em Selecionar na fila.</p>'}</div></div>`}
+function rDone(){
+  const D=$('#f-done');if(!DONE){D.hidden=true;return}
+  const x=DONE,u=x.n===1,msg=x.mk.k==='liberada'?`${u?'Saiu':'Saíram'} da sua fila e ${u?'está':'estão'} faturando no hub (${brl(x.v)}).`:x.mk.k==='aprovada'?`Agora ${u?'está':'estão'} com a COP para fechar no sistema do cliente.`:`${u?'Voltou':'Voltaram'} para a sua fila, esperando a liberação do cliente.`;
+  D.hidden=false;
+  D.innerHTML=`<div class="okmsg"><h3>${x.n} OS ${u?'marcada':'marcadas'} como ${x.mk.n}</h3><p>Data ${ddy(x.d)} · por Gabriel · ${x.prova?'prova '+esc(x.prova):'sem prova'}. ${msg}</p><div class="row"><button class="btn" id="d-undo">Desfazer</button>${x.mk.k==='liberada'?'<button class="btn pri" id="d-fin">Faturar no Financeiro</button>':''}<button class="linkb" id="d-x">Fechar aviso</button></div><p class="small" id="d-note" hidden>No hub, este botão abre o Financeiro já filtrado nestas ${x.n} OS.</p></div>`}
+function marcarSel(){
+  const mk=MK(BAR.mk),rs=ROWS.filter(r=>SEL.has(r.id)&&r.st===mk.req),b=Date.now(),d=new Date(BAR.data+'T12:00');
+  rs.forEach(r=>{LOG.push({b,id:r.id,from:r.st,to:r.st+1,v:r.v,cli:r.cli,k:mk.k});r.m[mk.k]={data:d,por:'Gabriel',via:'Fila do Gabriel',prova:BAR.prova,lista:BAR.lista};r.st++});
+  DONE={b,n:rs.length,v:rs.reduce((a,r)=>a+r.v,0),mk,d,prova:BAR.prova};
+  SEL.clear();BAR.prova='';BAR.lista=0;PASTE.open=false;PASTE.res=null;all();$('.tabs').scrollIntoView({block:'start'})}
 function desfazer(pred){for(let i=LOG.length-1;i>=0;i--){const m=LOG[i];if(!pred(m))continue;const r=ROWS.find(x=>x.id===m.id);r.st=m.from;delete r.m[m.k];LOG.splice(i,1)}}
 
-/* 4. Cobranças do agente */
-const PV={k:'extrato',cli:'DPSP'};let FX=5,CC='DPSP';
-const FALTA={1:'Aprovar a OS',2:'Fechar a OS',3:'Liberar para faturar'};
+/* 3. Cobranças do agente */
+const PV={k:'extrato',cli:'DPSP'};let CC='DPSP';
+const FALTA={1:'Aprovar a OS',3:'Liberar para faturar'};
+const proximo=r=>{const ct=contato(r);if(r.st===2)return 'COP fechar no sistema do cliente';return ct&&ct.e?`Cobrar ${r.st===1?'aprovação':'liberação'} de ${esc(ct.n)}`:`Ligar para ${ct?esc(ct.n):'o cliente'} (sem e-mail)`};
 function mail(){
-  const s=tot();
+  const s=tot(),S=st=>s.find(x=>x.st===st);
   if(PV.k==='extrato'){
     const c=PV.cli,vai=CT[c].filter(x=>x.x&&x.e),sem=CT[c].filter(x=>!x.e);
-    const L=[1,2,3].map(st=>{const x=s.find(y=>y.st===st);return [FALTA[st],x.c[c][0],x.c[c][1],x.dias]});
-    const old=ROWS.filter(r=>r.cli===c&&r.st>=1&&r.st<=3).sort((a,b)=>diasDe(b)-diasDe(a)).slice(0,6);
-    $('#pv-cap').textContent='O e-mail ao cliente mostra só o valor da OS. Margem e custo interno nunca entram.';
+    const L=[1,3].map(st=>[FALTA[st],S(st).c[c][0],S(st).c[c][1],S(st).dias]);
+    const old=ROWS.filter(r=>r.cli===c&&(r.st===1||r.st===3)).sort((a,b)=>diasDe(b)-diasDe(a)).slice(0,6);
+    $('#pv-cap').textContent='O e-mail ao cliente mostra só o valor da OS. Margem e custo interno nunca entram. Fechar OS é da Manfac e não aparece aqui.';
     return `<div class="tagE">Ensaio até 06/12: iria para ${vai.map(x=>esc(x.n)).join(', ')||'ninguém'}. Nesta semana vai só para o Gabriel.${sem.length?` ${sem.map(x=>esc(x.n)).join(', ')}: sem e-mail, não receberia.`:''}</div>
      <div class="mhead"><span><b>Assunto:</b> OS de SPOT aguardando ação da ${c} · semana de 07/12</span><span><b>De:</b> Gabriel, Manfac Facilities · <b>Para:</b> Gabriel (ensaio)</span><span><b>Anexo:</b> extrato-${c.toLowerCase()}-07-12.xlsx</span></div>
      <div class="mbody"><p>Olá, equipe ${c}.</p><p>Este é o resumo semanal das OS de SPOT já executadas pela Manfac que dependem de uma ação de vocês.</p>
      <div class="scroll"><table><thead><tr><th>O que falta</th><th class="r">OS</th><th class="r">Valor</th><th class="r">Espera média</th></tr></thead><tbody>${L.map(l=>`<tr><td>${l[0]}</td><td class="r">${l[1]}</td><td class="r num">${mil(l[2],1)}</td><td class="r num">${l[3]} dias</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="r">${L.reduce((a,l)=>a+l[1],0)}</td><td class="r num">${mil(L.reduce((a,l)=>a+l[2],0),1)}</td><td></td></tr></tfoot></table></div>
      <h5>As que esperam há mais tempo</h5>
      <div class="scroll"><table><thead><tr><th>Loja</th><th>OS</th><th>O que falta</th><th class="r">Dias</th><th class="r">Valor</th></tr></thead><tbody>${old.map(r=>`<tr><td>${r.loja}</td><td class="mono">${r.id}</td><td>${FALTA[r.st]}</td><td class="r">${diasDe(r)}</td><td class="r num">${brl(r.v)}</td></tr>`).join('')}</tbody></table></div>
-     <p>Para responder, basta devolver este e-mail com os números das OS aprovadas, fechadas ou liberadas. Pode colar direto da planilha. A lista completa vai no anexo.</p><p>Obrigado,<br>Gabriel<br>Manfac Facilities</p></div>`}
+     <p>Para responder, basta devolver este e-mail com os números das OS aprovadas ou liberadas. Pode colar direto da planilha. A lista completa vai no anexo.</p><p>Obrigado,<br>Gabriel<br>Manfac Facilities</p></div>`}
   if(PV.k==='diario'){
-    const venc=ROWS.filter(r=>[1,2,3].includes(r.st)&&diasDe(r)>30&&diasDe(r)<=35).sort((a,b)=>diasDe(a)-diasDe(b));
+    const venc=ROWS.filter(r=>(r.st===1||r.st===3)&&diasDe(r)>30&&diasDe(r)<=35).sort((a,b)=>diasDe(a)-diasDe(b));
     const semE=Object.entries(CT).flatMap(([c,l])=>l.filter(x=>!x.e&&x.p.some(p=>p!=='copia')).map(x=>[c,x]));
     $('#pv-cap').textContent='Vai só para o Gabriel. Pode mostrar tudo o que for interno.';
     return `<div class="mhead"><span><b>Assunto:</b> Resumo de SPOTs · terça, 01/12</span><span><b>De:</b> Agente de cobranças do hub · <b>Para:</b> Gabriel</span></div>
      <div class="mbody"><p>Bom dia, Gabriel.</p>
-     <h5>Mudou desde ontem</h5>${LOG.length?`<ul>${LOG.map(m=>{const r=ROWS.find(x=>x.id===m.id);return `<li><span class="mono">${r.id}</span> ${r.loja} (${r.cli}): ${MARCOS.find(k=>k.k===m.k).n}, marcado por você</li>`}).join('')}</ul>`:'<p>Nenhuma OS mudou de etapa ontem.</p>'}
+     <h5>Mudou desde ontem</h5>${LOG.length?`<ul>${LOG.map(m=>{const r=ROWS.find(x=>x.id===m.id);return `<li><span class="mono">${r.id}</span> ${r.loja} (${r.cli}): ${MK(m.k).n}, marcado por você</li>`}).join('')}</ul>`:'<p>Nenhuma OS mudou de etapa ontem.</p>'}
      <h5>Passaram de 30 dias esta semana</h5><ul>${venc.map(r=>`<li><span class="mono">${r.id}</span> ${r.loja} (${r.cli}): ${ST[r.st]}, ${diasDe(r)} dias, ${brl(r.v)}</li>`).join('')}</ul>
      <h5>Quem não respondeu</h5><p>Começa a contar em 07/12, quando o extrato passa a ir ao cliente.</p>
-     ${semE.length?`<h5>Contatos que não vão receber</h5><ul>${semE.map(([c,x])=>`<li>${esc(x.n)} (${c}, ${x.p.map(p=>PAP[p].toLowerCase()).join(', ')}): sem e-mail. ${x.p.includes('libera')?`As ${s[2].c[c][0]} OS da ${c} pendentes de faturamento ficariam sem cobrança.`:''}</li>`).join('')}</ul>`:''}
+     ${semE.length?`<h5>Contatos que não vão receber</h5><ul>${semE.map(([c,x])=>`<li>${esc(x.n)} (${c}, ${x.p.map(p=>PAP[p].toLowerCase()).join(', ')}): sem e-mail. ${x.p.includes('libera')?`As ${S(3).c[c][0]} OS da ${c} pendentes de faturamento ficariam sem cobrança.`:''}</li>`).join('')}</ul>`:''}
      <h5>Para conferir hoje</h5><p>Os extratos de segunda (ensaio) da DPSP e da D1000. Se estiverem certos, não precisa fazer nada.</p></div>`}
-  if(PV.k==='fin'){
-    const lib=ROWS.filter(r=>r.st===4),atr=lib.filter(r=>diasDe(r)>=FX),ok=lib.filter(r=>diasDe(r)<FX);
-    const tb=l=>`<div class="scroll"><table><thead><tr><th>Loja</th><th>OS</th><th>Cliente</th><th>Liberada em</th><th class="r">Valor</th></tr></thead><tbody>${l.map(r=>`<tr><td>${r.loja}</td><td class="mono">${r.id}</td><td>${r.cli}</td><td>${dd(r.m.liberada.data)}</td><td class="r num">${brl(r.v)}</td></tr>`).join('')}</tbody></table></div>`;
-    $('#pv-cap').textContent=lib.length?'As OS que você marcou como liberadas neste mockup aparecem aqui.':'Hoje nenhuma OS tem a liberação registrada. Marque algumas pela Conferir lista para ver a lista se encher.';
-    return `<div class="mhead"><span><b>Assunto:</b> Liberadas para faturar e ainda sem nota · 01/12</span><span><b>De:</b> Agente de cobranças do hub · <b>Para:</b> Equipe do Financeiro · <b>Cópia:</b> Gabriel</span></div>
-     <div class="mbody"><p>Bom dia.</p><h5>Sem nota há mais de ${FX} dias</h5>${atr.length?tb(atr):`<p>Nenhuma OS hoje. ${lib.length?'':'Quando houver, o agente manda este e-mail; dia sem OS não tem envio.'}</p>`}
-     ${ok.length?`<h5>Liberadas há menos de ${FX} dias (ainda no prazo)</h5>${tb(ok)}`:''}<p>Qualquer dúvida sobre a liberação, a prova está na ficha de cada OS no hub.</p></div>`}
-  const par=ROWS.filter(r=>r.st>=1&&r.st<=4&&diasDe(r)>30).sort((a,b)=>diasDe(b)-diasDe(a));
-  const dono=r=>{const v=VEZ[r.st],ct=contato(r);return v==='cliente'?`Gabriel${ct?', com '+esc(ct.n):''}`:v==='cop'?'COP':'Financeiro'};
-  $('#pv-cap').textContent='Interno: valor da OS aparece; margem e custo continuam fora.';
-  return `<div class="mhead"><span><b>Assunto:</b> SPOTs parados há mais de 30 dias · semana de 30/11</span><span><b>De:</b> Agente de cobranças do hub · <b>Para:</b> Diretoria</span></div>
-   <div class="mbody"><p>Boa tarde.</p><p>Na base inteira, <b>38 OS em Pendente faturamento passam de 30 dias</b>. Os casos mais antigos, com o dono de cada um:</p>
-   <div class="scroll"><table><thead><tr><th>Loja</th><th>OS</th><th>Cliente</th><th>Etapa</th><th class="r">Dias</th><th class="r">Valor</th><th>Dono</th></tr></thead><tbody>${par.map(r=>`<tr><td>${r.loja}</td><td class="mono">${r.id}</td><td>${r.cli}</td><td>${ST[r.st]}</td><td class="r">${diasDe(r)}</td><td class="r num">${brl(r.v)}</td><td>${dono(r)}</td></tr>`).join('')}</tbody></table></div>
-   <p>Sugestão para esta semana: perguntar a cada dono "como posso ajudar?".</p></div>`}
-const HIST=[['01/12 07:30','Resumo diário','Gabriel','Entregue'],['30/11 09:00','Liberadas sem nota','Financeiro','Sem envio: lista vazia'],['30/11 08:00','Extrato DPSP','Gabriel (ensaio)','Conferido'],['30/11 08:00','Extrato D1000','Gabriel (ensaio)','Conferido; contato sem e-mail'],['30/11 07:30','Resumo diário','Gabriel','Entregue'],['27/11 16:00','Parados há mais de 30 dias','Diretoria','Entregue'],
- ['27/11 07:30','Resumo diário','Gabriel','Entregue'],['26/11 07:30','Resumo diário','Gabriel','Entregue'],['25/11 07:30','Resumo diário','Gabriel','Entregue'],['24/11 07:30','Resumo diário','Gabriel','Entregue'],['23/11 08:00','Extrato DPSP','Gabriel (ensaio)','Conferido'],['23/11 08:00','Extrato D1000','Gabriel (ensaio)','Conferido'],['23/11 07:30','Resumo diário','Gabriel','Entregue']];
+  const V=s.reduce((a,x)=>a+x.v,0)+2000;
+  const WK=[['30/10',742],['06/11',731],['13/11',726],['20/11',718],['27/11',710],['04/12',Math.round(V/1000)]],wmx=Math.max(...WK.map(w=>w[1]));
+  const TM=[['Aprovar',22,'#f8a47f'],['Fechar',4,'#5b9bff'],['Liberar',20,'#f05a28'],['Faturar',1,'#64748b']],tt=TM.reduce((a,x)=>a+x[1],0);
+  const par=ROWS.filter(r=>r.st>=1&&r.st<=3).sort((a,b)=>diasDe(b)-diasDe(a)).slice(0,5);
+  const dif=WK[4][1]-WK[5][1];
+  $('#pv-cap').textContent='Números de exemplo, para mostrar o formato; só o produzido e não faturado é o real de hoje. Interno: valor aparece, margem e custo não.';
+  return `<div class="tagE">Exemplo: números ilustrativos, menos o produzido e não faturado.</div>
+   <div class="mhead"><span><b>Assunto:</b> SPOTs · resumo executivo da semana de 30/11 a 04/12</span><span><b>De:</b> Agente de cobranças do hub · <b>Para:</b> Diretoria</span></div>
+   <div class="mbody">
+   <div class="kp4"><div class="kt"><span>Produzido e não faturado</span><b class="num">R$ ${WK[5][1]} mil</b><i class="${dif>0?'up':''}">${dif>0?'−':'+'}R$ ${Math.abs(dif)} mil na semana</i></div><div class="kt"><span>Faturado na semana</span><b class="num">R$ 91,2 mil</b><i>39 OS</i></div><div class="kt"><span>Aprovadas na semana</span><b class="num">52 OS</b><i>R$ 88,1 mil</i></div><div class="kt"><span>Executar até faturar</span><b class="num">${tt} dias</b><i class="up">eram 51</i></div></div>
+   <h5>Movimento da semana</h5>
+   <div class="scroll"><table><thead><tr><th>O que aconteceu</th><th class="r">Qtde.</th><th>Detalhe</th></tr></thead><tbody>
+    <tr><td>Cobranças enviadas</td><td class="r">2</td><td>Extratos à DPSP (3 contatos) e à D1000 (1 contato)</td></tr>
+    <tr><td>Respostas dos clientes</td><td class="r">3</td><td>DPSP 2, D1000 1</td></tr>
+    <tr><td>OS aprovadas</td><td class="r">52</td><td class="num">R$ 88,1 mil</td></tr>
+    <tr><td>OS liberadas para faturar</td><td class="r">41</td><td class="num">R$ 96,4 mil</td></tr>
+    <tr><td>OS faturadas</td><td class="r">39</td><td>R$ 91,2 mil; 2 ainda faturando no hub</td></tr></tbody></table></div>
+   <div class="m2"><div><h5>Produzido e não faturado, 6 semanas</h5><div class="eb">${WK.map((w,i)=>`<span>${w[0]}</span><i class="${i===5?'now':''}" style="width:${w[1]/wmx*100}%"></i><span class="num">R$ ${w[1]} mil</span>`).join('')}</div></div>
+    <div><h5>Tempo médio de executar a faturar: ${tt} dias</h5><div class="stk">${TM.map(x=>`<i style="width:${x[1]/tt*100}%;background:${x[2]}"></i>`).join('')}</div><div class="elg">${TM.map(x=>`<span><i class="dot" style="background:${x[2]}"></i>${x[0]} ${x[1]} d</span>`).join('')}</div><p style="font-size:13px;color:#4a5568;margin-top:8px">O tempo está na espera pelo cliente: aprovar e liberar somam ${TM[0][1]+TM[2][1]} dos ${tt} dias.</p></div></div>
+   <h5>As 5 paradas há mais tempo</h5>
+   <div class="scroll"><table><thead><tr><th>Loja · OS</th><th>Cliente</th><th>Etapa</th><th class="r">Dias</th><th>Dono</th><th>Próximo passo</th></tr></thead><tbody>${par.map(r=>`<tr><td>${r.loja} <span class="mono">${r.id}</span></td><td>${r.cli}</td><td>${ST[r.st]}</td><td class="r">${diasDe(r)}</td><td>${r.st===2?'COP':'Gabriel'}</td><td>${proximo(r)}</td></tr>`).join('')}</tbody></table></div></div>`}
+const HIST=[['01/12 07:30','Resumo diário','Gabriel','Entregue'],['30/11 08:00','Extrato DPSP','Gabriel (ensaio)','Conferido'],['30/11 08:00','Extrato D1000','Gabriel (ensaio)','Conferido; contato sem e-mail'],['30/11 07:30','Resumo diário','Gabriel','Entregue'],['27/11 16:00','Resumo executivo','Diretoria','Entregue'],['27/11 07:30','Resumo diário','Gabriel','Entregue'],
+ ['26/11 07:30','Resumo diário','Gabriel','Entregue'],['25/11 07:30','Resumo diário','Gabriel','Entregue'],['24/11 07:30','Resumo diário','Gabriel','Entregue'],['23/11 08:00','Extrato DPSP','Gabriel (ensaio)','Conferido'],['23/11 08:00','Extrato D1000','Gabriel (ensaio)','Conferido'],['23/11 07:30','Resumo diário','Gabriel','Entregue']];
 const htb=l=>`<div class="scroll"><table class="tb"><thead><tr><th>Quando</th><th>Cobrança e para quem</th></tr></thead><tbody>${l.map(h=>`<tr><td class="num">${h[0]}</td><td>${h[1]} → ${h[2]}<br><span class="mut" style="font-size:13px">${h[3]}</span></td></tr>`).join('')}</tbody></table></div>`;
 $('#hist').innerHTML=htb(HIST.slice(0,6))+`<details><summary>Envios anteriores (${HIST.length-6})</summary>${htb(HIST.slice(6))}</details>`;
 function rPrev(){
-  const K=[['extrato','Extrato semanal'],['diario','Resumo diário'],['fin','Financeiro'],['dir','Diretoria']];
+  const K=[['extrato','Extrato semanal'],['diario','Resumo diário'],['dir','Diretoria']];
   $('#pv-chips').innerHTML=`<div class="fg" role="group" aria-label="Cobrança"><span>Cobrança</span>${K.map(([k,t])=>`<button class="chip" data-pk="${k}" aria-pressed="${PV.k===k}">${t}</button>`).join('')}</div>`+(PV.k==='extrato'?`<div class="fg" role="group" aria-label="Cliente"><span>Cliente</span>${['DPSP','D1000'].map(c=>`<button class="chip" data-pc="${c}" aria-pressed="${PV.cli===c}">${c}</button>`).join('')}</div>`:'');
   $('#pv-mail').innerHTML=mail()}
 function rCT(){
   $('#ct-chips').innerHTML=['DPSP','D1000'].map(c=>`<button class="chip" data-cc="${c}" aria-pressed="${CC===c}">${c} · ${CT[c].length} contatos</button>`).join('');
   $('#ct-body').innerHTML=CT[CC].map((x,i)=>`<tr><td data-l="Nome">${esc(x.n)}</td><td data-l="Papel">${x.p.map(p=>PAP[p]).join(', ')}</td><td data-l="E-mail"><input type="email" data-ce="${i}" value="${esc(x.e)}" placeholder="sem e-mail" aria-label="E-mail de ${esc(x.n)}"></td><td data-l="Recebe extrato"><label class="sw"><input type="checkbox" data-cx="${i}" ${x.x&&x.e?'checked':''} ${x.e?'':'disabled'}><span>${x.x&&x.e?'Sim':x.e?'Não':'Não, falta e-mail'}</span></label></td></tr>`).join('')}
 
-/* 5. Ficha da OS */
+/* 4. Ficha da OS */
 let FID='000123',FP='';
 function eventos(r){
-  const ev=[];
-  if(r.exec)ev.push({d:r.exec,t:'Executada',s:'Serviço concluído em campo pela COP. Começa a espera pela aprovação da OS.',c:'var(--bl)'});
-  [add(T,-8),add(T,-1)].forEach(M=>{if(r.exec&&r.exec<=M&&!(r.m.liberada&&r.m.liberada.data<=M))ev.push({d:M,t:'Entrou no extrato semanal',s:'Ensaio: o extrato foi só para o Gabriel conferir.',c:'var(--mut)'})});
-  MARCOS.forEach(mk=>{const x=r.m[mk.k];if(x)ev.push({d:x.data,t:mk.n,s:`Marcado por ${esc(x.por)} pela ${x.via}${x.lista?` (lista com ${x.lista} OS)`:''}. Prova: ${esc(x.prova)}`,c:'var(--gr)'})});
-  if(r.nota)ev.push({d:r.nota.data,t:'Nota emitida',s:`${r.nota.nf}, pelo Financeiro.`,c:'var(--gr)'});
+  const ev=[],m=r.m,cli=M=>r.exec&&r.exec<=M&&!(m.liberada&&m.liberada.data<=M)&&!(m.aprovada&&m.aprovada.data<=M&&!(m.fechada&&m.fechada.data<=M));
+  if(r.exec)ev.push({d:r.exec,t:'Executada',s:'Serviço concluído em campo pela COP. Começa a espera pela aprovação do cliente.',c:'var(--bl)'});
+  [add(T,-8),add(T,-1)].forEach(M=>{if(cli(M))ev.push({d:M,t:'Entrou no extrato semanal',s:'Ensaio: o extrato foi só para o Gabriel conferir.',c:'var(--mut)'})});
+  MARCOS.forEach(mk=>{const x=m[mk.k];if(x)ev.push({d:x.data,t:mk.n,s:`Marcado por ${esc(x.por)} pela ${x.via}${x.lista?` (lista do cliente com ${x.lista} OS)`:''}. ${x.prova?'Prova: '+esc(x.prova):'Sem prova.'}`,c:'var(--gr)'})});
+  if(r.nota)ev.push({d:r.nota.data,t:'Nota emitida',s:`${r.nota.nf}, faturada no hub.`,c:'var(--gr)'});
   return ev.sort((a,b)=>b.d-a.d)}
 function rFicha(){
   const r=ROWS.find(x=>x.id===FID),vz=VEZ[r.st],last=LOG.filter(m=>m.id===r.id).pop();
   $('#fi-sel').innerHTML=ROWS.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(x=>`<option value="${x.id}" ${x.id===FID?'selected':''}>${x.id} · ${x.loja} · ${x.cli}</option>`).join('');
   $('#fi-h').textContent=`OS ${r.id} · ${r.loja}`;
-  $('#fi-meta').innerHTML=`<span class="pill">${r.cli}</span><span class="pill num">${brl(r.v)}</span><span class="pill">${ST[r.st]}</span>${vz?`<span class="vez ${vz}">${VEZT[vz]}</span>`:''}`;
+  $('#fi-meta').innerHTML=`<span class="pill">${r.cli}</span><span class="pill num">${brl(r.v)}</span><span class="pill">${ST[r.st]}</span>${vz?`<span class="vez ${vz}">${VEZT[vz]}</span>`:r.st===4?'<span class="vez hub">faturando no hub</span>':''}`;
   $('#fi-m').innerHTML=MARCOS.map(mk=>{const x=r.m[mk.k];
-    if(x)return `<div class="mc done"><span class="st ok">${ck} Registrado</span><h4>${mk.n}</h4><dl><dt>Data</dt><dd>${ddy(x.data)}</dd><dt>Quem marcou</dt><dd>${esc(x.por)}, pela ${x.via}</dd><dt>Prova</dt><dd><span class="att">${clip}<span>${esc(x.prova)}</span></span></dd></dl>${last&&last.k===mk.k?`<button class="linkb" data-undo="${mk.k}">Desfazer esta marcação</button>`:''}</div>`;
-    if(r.st===mk.req)return `<div class="mc now"><span class="st wait">Aguardando há ${diasDe(r)} dias · ${VEZT[vz]}</span><h4>${mk.n}</h4><label class="lbl" for="fi-d">Data</label><input type="date" id="fi-d" value="2026-12-01"><span class="lbl">Prova</span><span class="row"><label class="btn pick">Anexar<input type="file" id="fi-f"></label><span id="fi-fn" class="mut" style="font-size:14px;overflow-wrap:anywhere">${FP?esc(FP):'nenhum arquivo'}</span></span><button class="btn pri" id="fi-mark" ${FP?'':'disabled'}>Marcar ${mk.n}</button></div>`;
+    if(x)return `<div class="mc done"><span class="st ok">${ck} Registrado</span><h4>${mk.n}</h4><dl><dt>Data</dt><dd>${ddy(x.data)}</dd><dt>Quem marcou</dt><dd>${esc(x.por)}, pela ${x.via}</dd><dt>Prova</dt><dd>${x.prova?`<span class="att">${clip}<span>${esc(x.prova)}</span></span>`:'<span class="tg sp">sem prova</span>'}</dd></dl>${last&&last.k===mk.k?`<button class="linkb" data-undo="${mk.k}">Desfazer esta marcação</button>`:''}</div>`;
+    if(r.st===mk.req)return `<div class="mc now"><span class="st wait">Aguardando há ${diasDe(r)} dias · ${VEZT[vz]}</span><h4>${mk.n}</h4><label class="lbl" for="fi-d">Data</label><input type="date" id="fi-d" value="2026-12-01"><span class="lbl">Prova (opcional)</span><span class="row"><label class="btn sm pick">Anexar<input type="file" id="fi-f"></label><span id="fi-fn" class="mut" style="font-size:14px;overflow-wrap:anywhere">${FP?esc(FP):'nenhum arquivo'}</span></span><button class="btn pri" id="fi-mark">Marcar ${mk.n}</button></div>`;
     return `<div class="mc fut"><span class="st mut">Ainda não</span><h4 class="mut">${mk.n}</h4><p class="mut" style="font-size:14px">${r.st===0?'A OS ainda não foi executada.':`Vem depois de ${mk.req>1?MARCOS[mk.req-2].n:'a execução'}.`}</p></div>`}).join('');
-  const now=r.st>=1&&r.st<=4?`<li><span class="when">hoje</span><span class="pt" style="border-color:var(--or)"></span><div><b>${r.st===4?'Aguardando a nota do Financeiro':'Aguardando '+MARCOS[r.st-1].n}</b><p>${diasDe(r)} dias nesta etapa · ${VEZT[vz]}</p></div></li>`:'';
+  const now=r.st>=1&&r.st<=3?`<li><span class="when">hoje</span><span class="pt" style="border-color:var(--or)"></span><div><b>Aguardando ${MARCOS[r.st-1].n}</b><p>${diasDe(r)} dias nesta etapa · ${VEZT[vz]}</p></div></li>`:r.st===4?'<li><span class="when">hoje</span><span class="pt" style="border-color:var(--sl)"></span><div><b>Faturando no hub</b><p>Sai do painel quando a nota for emitida.</p></div></li>':'';
   const ev=eventos(r);
   $('#fi-tl').innerHTML=now+ev.map(e=>`<li><span class="when">${dd(e.d)}</span><span class="pt" style="border-color:${e.c}"></span><div><b>${e.t}</b><p>${e.s}</p></div></li>`).join('')||'<li><span class="when">—</span><span></span><div><p>Nada registrado ainda.</p></div></li>';
   const ct=contato(r),nx=ev.filter(e=>e.t==='Entrou no extrato semanal').length;
-  $('#fi-side').innerHTML=`<h3>Com quem está</h3>${ct?`<p><b>${esc(ct.n)}</b><br><span class="mut">${ct.p.map(p=>PAP[p]).join(', ')} · ${r.cli}</span><br>${ct.e?`<span class="mono">${esc(ct.e)}</span>`:'<span class="warn">sem e-mail: o extrato não chega</span>'}</p>`:`<p class="mut">${r.st===4?'Equipe do Financeiro, para emitir a nota.':r.st===5?'Ciclo encerrado: nota emitida.':'Ainda em execução, com a COP.'}</p>`}
-   <h3>Cobranças desta OS</h3><p>${nx?`Entrou em ${nx} extrato${nx>1?'s':''} semanal${nx>1?'is':''}, em ensaio.`:'Ainda não entrou em extrato.'}<br>${r.st>=1&&r.st<=3?'Próxima: extrato de segunda, 07/12, já indo ao cliente.':r.st===4?`Entra na lista do Financeiro se passar de ${FX} dias sem nota.`:'Sem cobrança prevista.'}</p>
+  $('#fi-side').innerHTML=`<h3>Com quem está</h3>${ct?`<p><b>${esc(ct.n)}</b><br><span class="mut">${ct.p.map(p=>PAP[p]).join(', ')} · ${r.cli}</span><br>${ct.e?`<span class="mono">${esc(ct.e)}</span>`:'<span class="warn">sem e-mail: o extrato não chega</span>'}</p>`:`<p class="mut">${r.st===2?'COP, para fechar a OS no sistema do cliente.':r.st===4?'Liberada: a Manfac fatura no hub.':r.st===5?'Ciclo encerrado: nota emitida.':'Ainda em execução, com a COP.'}</p>`}
+   <h3>Cobranças desta OS</h3><p>${nx?`Entrou em ${nx} extrato${nx>1?'s':''} semanal${nx>1?'is':''}, em ensaio.`:'Ainda não entrou em extrato.'}<br>${r.st===1||r.st===3?'Próxima: extrato de segunda, 07/12, já indo ao cliente.':'Sem cobrança ao cliente nesta etapa.'}</p>
    <h3>Valor</h3><p><span class="num">${brl(r.v)}</span> <span class="mut">· valor da OS, o mesmo que vai no extrato ao cliente</span></p>`}
 function marcarFicha(){
   const r=ROWS.find(x=>x.id===FID),mk=MARCOS[r.st-1],d=new Date(($('#fi-d').value||'2026-12-01')+'T12:00');
   LOG.push({b:Date.now(),id:r.id,from:r.st,to:r.st+1,v:r.v,cli:r.cli,k:mk.k});
-  r.m[mk.k]={data:d,por:'Gabriel',via:'Ficha da OS',prova:FP};r.st++;FP='';all()}
+  r.m[mk.k]={data:d,por:'Gabriel',via:'Ficha da OS',prova:FP};r.st++;FP='';SEL.delete(r.id);all()}
 
 /* navegação e eventos */
-const TABS=['produzido','fila','conferir','cobrancas','ficha'];
+const TABS=['produzido','fila','cobrancas','ficha'];
 function show(t){
+  if(t==='conferir')t='fila';
   if(!TABS.includes(t))t='produzido';
   document.querySelectorAll('section[data-tab]').forEach(s=>s.hidden=s.dataset.tab!==t);
   document.querySelectorAll('.tab').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===t);if(b.dataset.t===t){const nv=b.parentElement;nv.scrollLeft=b.offsetLeft-nv.offsetLeft-16}});
   try{if(location.hash.slice(1)!==t)history.replaceState(null,'','#'+t)}catch(e){}
   if(t==='produzido')fitBar()}
-function all(){rProd();rFila();rConf();rPrev();rCT();rFicha()}
+function all(){rProd();rPaste();rDone();rFila();rPrev();rCT();rFicha()}
+const toTop=()=>$('.tabs').scrollIntoView({block:'start'});
 document.addEventListener('click',e=>{
+  if(e.target.closest('input,select,textarea,label'))return;
   const el=e.target.closest('button,tr[data-id]');if(!el)return;
-  const ds=el.dataset;
+  const ds=el.dataset,id=el.id;
   if(ds.t){show(ds.t);return}
-  if(ds.tabgo){show(ds.tabgo);return}
-  if(ds.go){const [k,v]=ds.go.split(':');Object.assign(F,{cli:'todos',vez:'todas',et:'todas',esp:'todas'});if(k==='et')F.et=v;else F.vez=v;rFila();show('fila');$('.tabs').scrollIntoView({block:'start'});return}
-  if(ds.f){F[ds.f]=ds.v;rFila();return}
-  if(ds.id&&el.tagName==='TR'){FID=ds.id;FP='';rFicha();show('ficha');$('.tabs').scrollIntoView({block:'start'});return}
-  if(ds.mk){CF.marco=ds.mk;if(CF.res)conferir();else rConf();return}
+  if(ds.go){const [k,v]=ds.go.split(':');Object.assign(F,{cli:'todos',vez:'gabriel',et:'todas',esp:'todas'});if(k==='et'){F.et=v;F.vez=VEZ[+v]}else F.vez=v;rFila();show('fila');toTop();return}
+  if(ds.f){F[ds.f]=ds.v;if(ds.f==='et'){if(ds.v==='2'&&F.vez==='gabriel')F.vez='cop';if((ds.v==='1'||ds.v==='3')&&F.vez==='cop')F.vez='gabriel'}if(ds.f==='vez'){if(ds.v==='cop'&&F.et!=='2')F.et='todas';if(ds.v==='gabriel'&&F.et==='2')F.et='todas'}rFila();return}
+  if(ds.one){SEL.clear();SEL.add(ds.one);BAR.mk=ACT[ROWS.find(r=>r.id===ds.one).st];BAR.lista=0;rFila();return}
+  if(ds.bm){BAR.mk=ds.bm;rBar();return}
+  if(ds.pm){PASTE.mk=ds.pm;PASTE.text=$('#f-ta').value;rPaste();return}
   if(ds.pv){PV.k=ds.pv;rPrev();$('#pv-top').scrollIntoView({block:'start',behavior:'smooth'});return}
   if(ds.pk){PV.k=ds.pk;rPrev();return}
   if(ds.pc){PV.cli=ds.pc;rPrev();return}
   if(ds.cc){CC=ds.cc;rCT();return}
-  if(ds.undo){desfazer(m=>m.id===FID&&m.k===ds.undo);CF.done=null;all();return}
-  const id=el.id;
-  if(id==='c-run'){conferir();if(innerWidth<1000)$('#c-res').scrollIntoView({block:'start',behavior:'smooth'})}
-  else if(id==='c-mark')marcar();
-  else if(id==='c-undo'){desfazer(m=>m.b===CF.done.b);CF.done=null;conferir();all()}
-  else if(id==='c-again')conferir();
-  else if(id==='c-rm'){CF.prova='';const f=$('#c-file');f.value='';rConf()}
-  else if(id==='c-ex1'){$('#c-ta').value=EX1;CF.marco='liberada';CF.prova='print-email-dpsp-liberacao.png';conferir()}
-  else if(id==='c-ex2'){$('#c-ta').value=EX2;CF.marco='aprovada';CF.prova='planilha-d1000-aprovadas.xlsx';conferir()}
+  if(ds.undo){desfazer(m=>m.id===FID&&m.k===ds.undo);DONE=null;all();return}
+  if(ds.id&&el.tagName==='TR'){FID=ds.id;FP='';rFicha();show('ficha');toTop();return}
+  if(id==='go-lista'||id==='p-open'){PASTE.open=true;rPaste();show('fila');if(id==='go-lista')toTop()}
+  else if(id==='p-close'){PASTE.open=false;PASTE.text=$('#f-ta').value;rPaste()}
+  else if(id==='p-run'){PASTE.text=$('#f-ta').value;selecionar();rPaste();rDone();rFila()}
+  else if(id==='p-ex1'){PASTE.text=EX1;PASTE.mk='liberada';selecionar();rPaste();rDone();rFila()}
+  else if(id==='p-ex2'){PASTE.text=EX2;PASTE.mk='aprovada';selecionar();rPaste();rDone();rFila()}
+  else if(id==='b-clear'){SEL.clear();rFila()}
+  else if(id==='b-rm'){BAR.prova='';rBar()}
+  else if(id==='b-mark')marcarSel();
+  else if(id==='d-undo'){desfazer(m=>m.b===DONE.b);DONE=null;all()}
+  else if(id==='d-fin'){$('#d-note').hidden=false}
+  else if(id==='d-x'){DONE=null;rDone()}
   else if(id==='fi-mark')marcarFicha()});
 document.addEventListener('change',e=>{
   const t=e.target,ds=t.dataset;
-  if(t.id==='c-file'){CF.prova=t.files[0]?t.files[0].name:'';rConf()}
-  else if(t.id==='c-data'){CF.data=t.value||'2026-12-01';if(CF.res)rConf()}
+  if(ds.sel){if(t.checked)SEL.add(ds.sel);else SEL.delete(ds.sel);rFila()}
+  else if(ds.gsel){const [c,st]=ds.gsel.split(':');filaRows().filter(r=>r.cli===c&&r.st===+st).forEach(r=>t.checked?SEL.add(r.id):SEL.delete(r.id));rFila()}
+  else if(t.id==='b-data'){BAR.data=t.value||'2026-12-01'}
+  else if(t.id==='b-file'){BAR.prova=t.files[0]?t.files[0].name:'';rBar()}
   else if(t.id==='fi-sel'){FID=t.value;FP='';rFicha()}
-  else if(t.id==='fi-f'){FP=t.files[0]?t.files[0].name:'';$('#fi-fn').textContent=FP||'nenhum arquivo';$('#fi-mark').disabled=!FP}
-  else if(t.id==='c-x'){FX=Math.max(1,Number(t.value)||5);rPrev()}
+  else if(t.id==='fi-f'){FP=t.files[0]?t.files[0].name:'';$('#fi-fn').textContent=FP||'nenhum arquivo'}
   else if(ds.ce!==undefined){const c=CT[CC][ds.ce],was=c.e;c.e=t.value.trim();if(!was&&c.e)c.x=true;if(!c.e)c.x=false;rCT();rPrev();rFila();rFicha()}
   else if(ds.cx!==undefined){CT[CC][ds.cx].x=t.checked;rCT();rPrev()}});
 $('#ct-add').addEventListener('submit',e=>{e.preventDefault();const n=$('#ct-n').value.trim();if(!n)return;const em=$('#ct-e').value.trim();CT[CC].push({n,e:em,p:[$('#ct-p').value],x:!!em});e.target.reset();rCT();rPrev();rFila();rFicha()});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
-$('#c-ta').value=EX1;conferir();
+selecionar();
 all();show(location.hash.slice(1));
 }
 </script>
