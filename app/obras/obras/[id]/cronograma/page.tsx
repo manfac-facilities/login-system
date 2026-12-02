@@ -6,6 +6,7 @@ import { isAdmin } from '@/lib/auth/roles'
 import { hojeISO } from '../../../_lib/tipos'
 import { impedimentosCalcDe, planoDe } from '../../_lib/leitura'
 import { calcularCronograma } from '../../_lib/cronograma'
+import { papelNaObra } from '../../_lib/responsaveis'
 import { lerObraDaRequisicao } from '../_obra-da-requisicao'
 import TelaCronograma from './_tela'
 import CriarCronograma from './_criar-cronograma'
@@ -47,8 +48,7 @@ export default async function CronogramaPage({
   if (!r.ok) return <Aviso>{r.erro}</Aviso>
   const { obra, calc, versaoVigente, rascunho, exec, impedimentos, feriados } = r.dados
 
-  const engenheiro = obra.engenheiro_email?.trim().toLowerCase() ?? ''
-  const podeEditar = admin || (!!engenheiro && engenheiro === email)
+  const podeEditar = papelNaObra(obra, email, admin).responsavel
 
   if (!calc) {
     return (

@@ -135,7 +135,7 @@ describe('atualizarStatusAction', () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'outro@manfac.com.br' } } })
     expect(await atualizarStatusAction(OBRA, DIA, [lin(6, { percentual: 0.8 })])).toEqual({
       ok: false,
-      erro: 'Só o engenheiro da obra ou um administrador altera o cronograma',
+      erro: 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador altera o cronograma',
     })
     expect(execDe(6).percentual).toBe(0.5)
     expect(db.obras_atividade_status_hist).toHaveLength(0)
