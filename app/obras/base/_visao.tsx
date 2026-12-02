@@ -14,6 +14,7 @@
 import { useMemo, useState } from 'react'
 import { EstadoVazio } from '../_ui/primitivos'
 import { hojeISO, type Obra } from '../_lib/tipos'
+import type { MapaResp } from '../_lib/responsavel'
 import FiltrosBase from './_filtros'
 import TabelaBase from './_table'
 import KanbanBase from './_kanban'
@@ -30,7 +31,7 @@ import {
   type Ordem,
 } from './_regras'
 
-export default function VisaoBase({ obras }: { obras: Obra[] }) {
+export default function VisaoBase({ obras, pessoas }: { obras: Obra[]; pessoas?: MapaResp }) {
   const [vis, setVis] = useState<'tabela' | 'kanban'>('tabela')
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO)
   const [ordem, setOrdem] = useState<Ordem>(ORDEM_PADRAO)
@@ -92,7 +93,7 @@ export default function VisaoBase({ obras }: { obras: Obra[] }) {
             </button>
           </div>
         </div>
-        <FiltrosBase filtros={filtros} responsaveis={responsaveis} onChange={setFiltros} />
+        <FiltrosBase filtros={filtros} responsaveis={responsaveis} pessoas={pessoas} onChange={setFiltros} />
       </div>
 
       {lista.length === 0 && filtros.q.trim() !== '' ? (
@@ -114,9 +115,10 @@ export default function VisaoBase({ obras }: { obras: Obra[] }) {
           obras={listaOrdenada}
           ordem={ordem}
           onOrdenar={(col) => setOrdem((a) => alternarOrdem(a, col))}
+          pessoas={pessoas}
         />
       ) : (
-        <KanbanBase obras={listaOrdenada} />
+        <KanbanBase obras={listaOrdenada} pessoas={pessoas} />
       )}
 
       {/* Canceladas (spec do cancelamento §7.3): fora de "Todas", com o caminho para vê-las. */}

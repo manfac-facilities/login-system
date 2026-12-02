@@ -65,7 +65,7 @@ export default async function DiarioPage({ searchParams }: Props) {
   const semFiltroGarantido = analista === 'todos' || (admin && !analista)
   const [minhaChave, { data: linhasPessoa }, { data: todosPcm }] = await Promise.all([
     resolverChave(supabase, email),
-    supabase.from('obras_pessoa').select('chave, nome, area, email'),
+    supabase.from('obras_pessoa').select('chave, nome, iniciais, area, email'),
     semFiltroGarantido
       ? Promise.resolve({ data: null, error: null })
       : lerTodasAsLinhas<{ pcm: string | null }>((de, ate, estavel) => {
@@ -97,9 +97,9 @@ export default async function DiarioPage({ searchParams }: Props) {
   const ids = obras.map((o) => o.id)
 
   const nomes = new Map<string, Pessoa>(
-    ((linhasPessoa ?? []) as { chave: string; nome: string; area: string | null }[]).map((p) => [
+    ((linhasPessoa ?? []) as { chave: string; nome: string; area: string | null; iniciais?: string | null }[]).map((p) => [
       p.chave,
-      { nome: p.nome, area: p.area },
+      { nome: p.nome, area: p.area, iniciais: p.iniciais },
     ])
   )
   const pessoas: Record<string, Pessoa> = Object.fromEntries(nomes)

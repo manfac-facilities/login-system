@@ -17,6 +17,7 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { Responsavel } from '../_ui/responsavel'
 import {
   BLOQUEIOS,
   COR_SEV,
@@ -40,7 +41,7 @@ import BotaoFoto from './_foto'
 import DialogoAgendar from './_dialogo-agendar'
 import { agendarDiarioAction, salvarDiarioAction } from './_actions'
 
-export type Pessoa = { nome: string; area: string | null }
+export type Pessoa = { nome: string; area: string | null; iniciais?: string | null }
 
 type Resposta = { andou: 'Sim' | 'Não' | null; item: string; motivo: string | null }
 
@@ -231,7 +232,7 @@ export default function Cartao({
               </span>
               {mostrarResponsavel ? (
                 <span>
-                  Responsável <b className="text-[#e8eef7]">{obra.pcm || 'a definir'}</b>
+                  Responsável <b className="text-[#e8eef7]">{obra.pcm ? <Responsavel chave={obra.pcm} mapa={pessoas} /> : 'a definir'}</b>
                 </span>
               ) : null}
               <span>

@@ -24,6 +24,7 @@ import { br, hojeISO, NAO_FALTOU, pedeFoto, type Obra } from '../_lib/tipos'
 import { agendamentoVoltou, ddmm, nomeDeQuemAgendou, textoAgendadas } from '../_lib/agendamento'
 import { EstadoVazio } from '../_ui/primitivos'
 import Cartao, { type Pessoa } from './_cartao'
+import { nomeDoResponsavel } from '../_lib/responsavel'
 import { desfazerDiarioAction, encerrarAgendamentoAction, obterUrlFotoAction } from './_actions'
 
 export type RespostaDeHoje = {
@@ -113,7 +114,7 @@ export default function Cartoes({
         </p>
       </div>
 
-      <SeletorAnalista responsaveis={responsaveis} selecionado={analistaSelecionado} admin={admin} />
+      <SeletorAnalista responsaveis={responsaveis} pessoas={pessoas} selecionado={analistaSelecionado} admin={admin} />
 
       {aviso ? (
         <p role="status" className="mb-3 rounded-md border border-[#35c98a] bg-[#35c98a14] px-3 py-2 text-sm text-[#35c98a]">
@@ -184,10 +185,12 @@ export default function Cartoes({
  */
 function SeletorAnalista({
   responsaveis,
+  pessoas,
   selecionado,
   admin,
 }: {
   responsaveis: string[]
+  pessoas: Record<string, Pessoa>
   selecionado: string
   admin: boolean
 }) {
@@ -206,7 +209,7 @@ function SeletorAnalista({
         <option value="todos">Todos os responsáveis</option>
         {responsaveis.map((r) => (
           <option key={r} value={r}>
-            {r}
+            {nomeDoResponsavel(r, pessoas)}
           </option>
         ))}
       </select>

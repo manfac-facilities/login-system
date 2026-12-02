@@ -13,6 +13,8 @@
  */
 
 import Link from 'next/link'
+import { Responsavel } from '../_ui/responsavel'
+import type { MapaResp } from '../_lib/responsavel'
 import {
   br,
   encalhada,
@@ -71,10 +73,12 @@ export default function TabelaBase({
   obras,
   ordem,
   onOrdenar,
+  pessoas,
 }: {
   obras: Obra[]
   ordem: Ordem
   onOrdenar: (col: string) => void
+  pessoas?: MapaResp
 }) {
   return (
     <>
@@ -111,7 +115,7 @@ export default function TabelaBase({
               <EtiquetaAusenciaField obra={o} />
             </div>
             <div className="mt-2 text-[11px] text-[#94a3b8]">
-              {o.pcm ? `Responsável ${o.pcm}` : (
+              {o.pcm ? <>Responsável <Responsavel chave={o.pcm} mapa={pessoas} /></> : (
                 <span className="text-[#f05a28]">sem responsável</span>
               )}
               {o.equipe ? ` · ${o.equipe}` : ''}
@@ -169,7 +173,7 @@ export default function TabelaBase({
                 <td className="px-2 py-2 text-[#94a3b8]">{o.tipo ?? '—'}</td>
                 <td className="px-2 py-2">
                   {o.pcm ? (
-                    <span className="text-[#e8eef7]">{o.pcm}</span>
+                    <span className="text-[#e8eef7]"><Responsavel chave={o.pcm} mapa={pessoas} /></span>
                   ) : (
                     <span className="text-[#f05a28]">a definir</span>
                   )}

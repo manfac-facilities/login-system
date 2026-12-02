@@ -12,6 +12,8 @@
  */
 
 import Link from 'next/link'
+import { Responsavel } from '../_ui/responsavel'
+import type { MapaResp } from '../_lib/responsavel'
 import {
   CICLO,
   COR_SEV,
@@ -34,7 +36,7 @@ import {
 } from './_etiquetas'
 import { COR_ETAPA, COR_FASE, temAlertaDeAusenciaField } from './_regras'
 
-function Cartao({ obra }: { obra: Obra }) {
+function Cartao({ obra, pessoas }: { obra: Obra; pessoas?: MapaResp }) {
   const corCom = critico(obra) ? '#ff4d6d' : encalhada(obra) ? '#f4b73f' : '#94a3b8'
   return (
     <Link
@@ -51,7 +53,7 @@ function Cartao({ obra }: { obra: Obra }) {
         <span>{obra.tipo ?? '—'}</span>
         <span>
           {obra.pcm ? (
-            `Responsável ${obra.pcm}`
+            <>Responsável <Responsavel chave={obra.pcm} mapa={pessoas} /></>
           ) : (
             <span className="text-[#f05a28]">sem responsável</span>
           )}
@@ -83,7 +85,7 @@ function Cartao({ obra }: { obra: Obra }) {
   )
 }
 
-export default function KanbanBase({ obras }: { obras: Obra[] }) {
+export default function KanbanBase({ obras, pessoas }: { obras: Obra[]; pessoas?: MapaResp }) {
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
       {FASES.map((f) => {
@@ -119,7 +121,7 @@ export default function KanbanBase({ obras }: { obras: Obra[] }) {
                         <b className="text-[#94a3b8]">{dela.length}</b>
                       </div>
                       {dela.map((o) => (
-                        <Cartao key={o.id} obra={o} />
+                        <Cartao key={o.id} obra={o} pessoas={pessoas} />
                       ))}
                     </div>
                   )

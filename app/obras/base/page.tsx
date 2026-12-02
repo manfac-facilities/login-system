@@ -40,12 +40,13 @@ export default async function BaseDeObrasPage() {
   // contariam só as primeiras.
   // `admin` só mostra o atalho para /obras/sincronizar; quem barra é a própria
   // tela de sincronizar e a Server Action dela, não este botão.
-  const [{ data, error }, admin] = await Promise.all([
+  const [{ data, error }, admin, { data: linhasPessoa }] = await Promise.all([
     lerTodasAsLinhas<ObraRow>((de, ate, estavel) => {
       const q = supabase.from('obras_obra').select('*').eq('modalidade', 'spot')
       return (estavel ? q.order('id', { ascending: true }) : q).range(de, ate)
     }),
     isAdmin(supabase, user.email),
+    supabase.from('obras_pessoa').select('chave, nome, iniciais').eq('area', 'Obras'),
   ])
 
   const hoje = hojeISO()
@@ -90,7 +91,7 @@ export default async function BaseDeObrasPage() {
           Nenhuma obra cadastrada ainda. A carga inicial vem da importação da planilha.
         </EstadoVazio>
       ) : (
-        <VisaoBase obras={obras} />
+        <VisaoBase obras={obras} pessoas={Object.fromEntries((linhasPessoa ?? []).map((p) => [p.chave, p]))} />
       )}
     </div>
   )

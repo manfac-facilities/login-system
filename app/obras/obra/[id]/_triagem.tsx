@@ -31,6 +31,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
+import { nomeDoResponsavel, type MapaResp } from '../../_lib/responsavel'
 import { Box, BoxB, BoxH, Botao, Campo, Campos, Placeholder } from '../../_ui/primitivos'
 import {
   ORIGENS,
@@ -159,12 +160,14 @@ function CampoOpcional({
 export default function Triagem({
   obra,
   responsaveis,
+  pessoas,
   equipes,
   analistasCliente,
   hoje,
 }: {
   obra: Obra
   responsaveis: readonly string[]
+  pessoas?: MapaResp
   equipes: readonly string[]
   analistasCliente: readonly string[]
   /** `AAAA-MM-DD` vindo do servidor — a tela não inventa "hoje". */
@@ -472,7 +475,7 @@ export default function Triagem({
                   <option value="">— escolher —</option>
                   {responsaveis.map((r) => (
                     <option key={r} value={r}>
-                      {r}
+                      {nomeDoResponsavel(r, pessoas)}
                     </option>
                   ))}
                 </select>
@@ -571,7 +574,7 @@ export default function Triagem({
               loja={obra.loja}
               os={obra.os}
               etapaNome={nomeEtapa(obra.etapa)}
-              responsavel={obra.pcm}
+              responsavel={obra.pcm && nomeDoResponsavel(obra.pcm, pessoas)}
               variante="triagem"
               cancelar={cancelarObraAction}
             />

@@ -244,3 +244,12 @@ test('resposta antiga, sem autoria: sem rótulo', () => {
   montar([obra('1')], [], { respostas: respondida('1', null) })
   expect(screen.queryByText(/Respondido por/)).toBeNull()
 })
+
+test('cartão e seletor mostram o nome do responsável; o value do seletor segue a chave', () => {
+  montar([obra('1')], [], {
+    pessoas: { YURI: { nome: 'Yuri Moreira', area: 'Obras', iniciais: 'YM' } },
+    responsaveis: ['YURI'],
+  })
+  expect(screen.getAllByText('Yuri Moreira').length).toBeGreaterThan(0)
+  expect((screen.getByRole('option', { name: 'Yuri Moreira' }) as HTMLOptionElement).value).toBe('YURI')
+})
