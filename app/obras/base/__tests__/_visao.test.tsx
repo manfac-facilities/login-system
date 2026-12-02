@@ -166,3 +166,25 @@ describe('exportar para Excel', () => {
     expect(screen.getByRole('button', { name: 'Exportar Excel' })).toBeDisabled()
   })
 })
+
+describe('nomes dos responsáveis (02/12/2026)', () => {
+  const pessoas = { YURI: { nome: 'Yuri Moreira', iniciais: 'YM' } }
+
+  test('a linha da tabela mostra nome e iniciais quando o mapa vem', () => {
+    render(<VisaoBase obras={[ativa('LOJA N1')]} pessoas={pessoas} />)
+    expect(screen.getAllByText('Yuri Moreira').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('YM').length).toBeGreaterThan(0)
+  })
+
+  test('sem o mapa, a chave aparece como antes e sem círculo', () => {
+    render(<VisaoBase obras={[ativa('LOJA N2')]} />)
+    expect(screen.getAllByText('YURI').length).toBeGreaterThan(0)
+    expect(screen.queryByText('YM')).not.toBeInTheDocument()
+  })
+
+  test('o filtro mostra o nome e guarda a chave no value', () => {
+    render(<VisaoBase obras={[ativa('LOJA N3')]} pessoas={pessoas} />)
+    const opcao = screen.getByRole('option', { name: 'Yuri Moreira' }) as HTMLOptionElement
+    expect(opcao.value).toBe('YURI')
+  })
+})

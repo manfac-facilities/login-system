@@ -30,6 +30,8 @@
 
 import { useState, useTransition } from 'react'
 import { Campo, Campos } from '../../_ui/primitivos'
+import { Responsavel } from '../../_ui/responsavel'
+import { nomeDoResponsavel, type MapaResp } from '../../_lib/responsavel'
 import { PRIORIDADES, br, somaDias } from '../../_lib/tipos'
 import {
   ehMotivoOutro,
@@ -81,6 +83,7 @@ export default function BlocoCronograma({
   versao,
   valores,
   responsaveis,
+  pessoas,
   equipes,
   motivos,
   rodape,
@@ -94,6 +97,7 @@ export default function BlocoCronograma({
   /** O que está gravado hoje. `valores.inicio` é o que define a remarcação. */
   valores: DadosCronograma
   responsaveis: readonly string[]
+  pessoas?: MapaResp
   equipes: readonly string[]
   /** A lista padronizada, de `obras_motivo_remarcacao`, ordenada pelo servidor. */
   motivos: readonly string[]
@@ -200,7 +204,7 @@ export default function BlocoCronograma({
   const leitura = (
     <>
       <Campos cols={3}>
-        <Campo rotulo="Responsável da obra">{valores.resp}</Campo>
+        <Campo rotulo="Responsável da obra">{valores.resp ? <Responsavel chave={valores.resp} mapa={pessoas} /> : valores.resp}</Campo>
         <Campo rotulo="Equipe / prestador">{valores.equipe}</Campo>
         <Campo rotulo="Prioridade">{valores.prioridade}</Campo>
         <Campo rotulo="Início planejado">
@@ -240,6 +244,7 @@ export default function BlocoCronograma({
         <Selecao
           id="b-cro-resp"
           opcoes={responsaveis}
+          rotulos={Object.fromEntries(responsaveis.map((r) => [r, nomeDoResponsavel(r, pessoas)]))}
           valor={rascunho.resp}
           vazio="— escolher —"
           desabilitado={salvando}

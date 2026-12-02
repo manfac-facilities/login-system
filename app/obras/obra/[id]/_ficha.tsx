@@ -57,6 +57,7 @@ import {
   type RemarcacaoRow,
   type TarefaRow,
 } from '../../_lib/tipos'
+import { nomeDoResponsavel, type MapaResp } from '../../_lib/responsavel'
 import { moedaParaTexto, versaoDoBloco } from '../../_lib/ficha-campos'
 import { Box, BoxB, BoxH, Campo, Campos, EstadoVazio, Placeholder } from '../../_ui/primitivos'
 import {
@@ -288,12 +289,14 @@ function Esteira({
   corrigir,
   historico,
   provas,
+  pessoas,
 }: {
   obra: Obra
   hoje: string
   corrigir: CorrigirDataFechamento
   historico: LinhaHistorico[]
   provas: ProvaDoMarco[] | null
+  pessoas?: MapaResp
 }) {
   /* Obra cancelada (spec-cancelamento §6.3): a esteira congela. O passo zero
      diz onde ela parou e quando; os passos da ESTEIRA não se aplicam. */
@@ -394,7 +397,7 @@ function Esteira({
             dono={
               c.dono === 'Responsável da obra'
                 ? obra.pcm
-                  ? `Responsável ${obra.pcm}`
+                  ? `Responsável ${nomeDoResponsavel(obra.pcm, pessoas)}`
                   : 'Responsável a definir'
                 : c.dono
             }
@@ -707,7 +710,7 @@ export default function Ficha({
           em={obra.cancelado_em ?? ''}
           quem={obra.cancelado_quem ?? ''}
           etapaAnterior={obra.cancelado_etapa_anterior ?? 'definir'}
-          responsavel={obra.pcm}
+          responsavel={obra.pcm && nomeDoResponsavel(obra.pcm, pessoas)}
           desfazer={desfazerCancelamentoAction}
         />
       ) : null}
@@ -789,7 +792,7 @@ export default function Ficha({
           </Campos>
 
           <div className="mt-3 border-t border-[#1e3a5f] pt-1">
-            <Esteira obra={obra} hoje={hoje} corrigir={corrigirDataFechamentoAction} historico={historico} provas={provas} />
+            <Esteira obra={obra} pessoas={pessoas} hoje={hoje} corrigir={corrigirDataFechamentoAction} historico={historico} provas={provas} />
           </div>
 
           <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
@@ -839,7 +842,7 @@ export default function Ficha({
                   loja={obra.loja}
                   os={obra.os}
                   etapaNome={nomeEtapa(obra.etapa)}
-                  responsavel={obra.pcm}
+                  responsavel={obra.pcm && nomeDoResponsavel(obra.pcm, pessoas)}
                   variante="ficha"
                   cancelar={cancelarObraAction}
                 />
@@ -877,7 +880,7 @@ export default function Ficha({
             hoje={hoje}
             diasSemOS={cancelada(obra) ? null : dSemOS}
             etapa={obra.etapa as Etapa}
-            responsavel={obra.pcm}
+            responsavel={obra.pcm && nomeDoResponsavel(obra.pcm, pessoas)}
             rodape={<Rodape edicao={edicoes['Autorização']} entrada={entrada} />}
             salvar={salvarAutorizacaoAction}
             somenteLeitura={cancelada(obra)}
@@ -914,6 +917,7 @@ export default function Ficha({
               duracao: obra.duracao !== null ? String(obra.duracao) : '',
             }}
             responsaveis={responsaveis}
+            pessoas={pessoas}
             equipes={equipes}
             motivos={motivos}
             rodape={<Rodape edicao={edicoes['Cronograma']} entrada={entrada} />}

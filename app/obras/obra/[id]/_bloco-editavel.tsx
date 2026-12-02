@@ -101,6 +101,7 @@ export function GradeForm({ children }: { children: ReactNode }) {
 export function Selecao({
   id,
   opcoes,
+  rotulos,
   valor,
   vazio,
   desabilitado,
@@ -109,6 +110,8 @@ export function Selecao({
 }: {
   id: string
   opcoes: readonly string[]
+  /** Texto exibido por valor; sem ele, o próprio valor. */
+  rotulos?: Readonly<Record<string, string>>
   valor: string
   /** O texto da opção vazia: "— não sei ainda —". */
   vazio: string
@@ -129,7 +132,7 @@ export function Selecao({
       <option value="">{vazio}</option>
       {lista.map((o) => (
         <option key={o} value={o}>
-          {o}
+          {rotulos?.[o] ?? o}
         </option>
       ))}
     </select>

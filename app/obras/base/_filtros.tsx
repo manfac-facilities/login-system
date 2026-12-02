@@ -9,6 +9,7 @@
  * `_visao.tsx`, para que a mesma seleção sirva à Tabela e ao Kanban.
  */
 
+import { nomeDoResponsavel, type MapaResp } from '../_lib/responsavel'
 import {
   OPCOES_MAU,
   OPCOES_FIELD,
@@ -26,10 +27,12 @@ const SELECT =
 export default function FiltrosBase({
   filtros,
   responsaveis,
+  pessoas,
   onChange,
 }: {
   filtros: Filtros
   responsaveis: string[]
+  pessoas?: MapaResp
   onChange: (f: Filtros) => void
 }) {
   const etapas = opcoesEtapa()
@@ -89,7 +92,7 @@ export default function FiltrosBase({
             <option value="todos">Todos</option>
             {responsaveis.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {nomeDoResponsavel(r, pessoas)}
               </option>
             ))}
             <option value="__sem">Ainda sem responsável</option>
