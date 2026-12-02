@@ -350,3 +350,23 @@ pergunta "precisa de material?" antes de o prazo de pedir passar; "precisa" vira
   andamento por etapa é o do painel (`ResumoEtapa.percentual` + `previstoDaEtapa`), desvio é `atraso.total`; leitura que
   falha vira "indisponível"/"Não foi possível ler", **nunca zero**.
 - **Sem SQL novo.** Dívidas em `docs/DIVIDAS.md` (04/11).
+
+### Ciclo do cliente (SPOT) — branch `feat/spots-ciclo-cliente`, 02/12/2026
+
+- **Spec:** `docs/superpowers/specs/2026-12-02-spots-frente1-ciclo-cliente-design.md` (§9 escolhas sem o Jose, §10
+  perguntas). Resumo para o Jose: `docs/obras/2026-12-02-resumo-da-madrugada-ciclo.md`.
+- **Rotas:** `/obras/ciclo` (painel "Produzido e não faturado"), `/obras/ciclo/fila` (Fila do Gabriel),
+  `/obras/ciclo/conferencia` (DPSP pelo desk, D1000 pelo consolidado; dois passos: ler e aplicar), `/obras/ciclo/cobrancas`
+  (ensaio e envio; só admin liga o envio e edita e-mails). APIs: `app/api/obras/ciclo/{conferencia,aprovacao,cobrancas}`.
+  Cada página confere o acesso (o layout não confere).
+- **Código:** regras puras em `app/obras/ciclo/_lib/` (`vez`, `painel`, `desk-dpsp`, `regras-dpsp`, `consolidado-d1000`,
+  `cobranca`, `emails`, `leitura`, `marcos`). "Hoje" é sempre a data de São Paulo, calculada por quem chama.
+- **Banco (`sdd-sql-obras-ciclo-cliente.sql`):** tabelas `obras_ciclo_{conferencia,conferencia_item,operador,contato,envio,config,cliente,prova}`;
+  funções `obras_ciclo_{gravar_conferencia,aplicar_conferencia,ignorar_item,registrar_aprovacao,faturado_lote}`, todas com
+  guarda `is not true`. Gravação do ciclo passa por RPC com histórico; **não grave `etapa`/marcos por update direto**.
+- **Regras que mordem:** uma divergência segura a OS inteira na conferência (nada é aplicado nela); OS faturada em
+  partes soma o valor; divergência já ignorada não volta com o mesmo texto; D1000 começa sem cobrar liberação no extrato;
+  o ensaio manda só ao Gabriel e não conta como cobrança; leitura que falha nunca vira zero nem "enviado".
+- **Estado: NADA APLICADO nem no ar.** Ordem: SQL principal → `docs/obras/2026-12-02-verificacao-ciclo-cliente.sql`
+  (rollback forçado) → deploy → e-mails e contatos → `sdd-sql-obras-ciclo-cliente-cron.sql` → iniciar o ensaio. A faxina
+  `docs/obras/2026-12-02-faxina-d1000-aprovadas.sql` é separada e só com o ok do Jose.

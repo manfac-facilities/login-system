@@ -733,3 +733,21 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   `net._http_response` sai como timeout; não foi conferido se o servidor segue até gravar a linha depois do corte).
 - **"O que mudou" do resumo do Gabriel cobre só as últimas 24 h** (como o brief da Task 10 pede): na segunda-feira,
   o que mudou no sábado não aparece.
+
+## 02/12/2026 — Obras: ciclo do cliente, fechamento (`feat/spots-ciclo-cliente`, Task 13), deixado de propósito
+
+- **A policy `obras access` em `obras_obra` é `ALL` e há grant de UPDATE em todas as colunas** (mapa
+  `docs/obras/2026-12-02-mapa-tecnico-frente1-spots.md` §1.4): qualquer usuário do Obras, pelo navegador, grava `etapa`,
+  `fat_nfse`, `fat_pedido` ou marcos **sem histórico**. O código novo grava por RPC, mas a brecha existe desde antes.
+  Fechar exige trocar a policy por leitura + RPC (muda schema e quebra telas que gravam direto): **decisão do Jose.**
+  Território de exceção (RLS/dinheiro): é dívida **conhecida e aberta**, não adiada por conveniência.
+- **Nota pulada não volta a ser tentada** (mapa §2.1): `obras_marcar_faturada` pula a OS que não está em `pendFat` e o
+  Financeiro não repete. A Frente 1 só avisa (pergunta 6 da §10); corrigir exige voltar a baixar a nota.
+- **`item.obra_id` da conferência não tem FK** (`obras_ciclo_conferencia_item`): se a OS for apagada, o item fica com id
+  solto. Rara; o painel não depende disso.
+- **Contatos do extrato sem `atualizado_por`/`atualizado_em`:** não há trilha de quem trocou um e-mail. `obras_ciclo_operador`
+  não tem tela de edição (só por SQL), embora a spec diga que o administrador edita.
+- **Detalhes menores dos reviews** (cada um com data no `progress.md` do ramo, `.superpowers/sdd/2026-12-02-spots-frente1-ciclo-cliente/`):
+  prova sem checagem de prefixo `provas/<obra>/`; motivo do histórico sem o nome do arquivo da conferência; data da conferência
+  tomada em UTC perto da meia-noite; título "Fila do Gabriel" fixo; "Dia X de 14" não acompanha o adiamento; rota de upload sem
+  `try/catch` no storage; regex de e-mail aceita domínio com ponto duplo; fila sem filtro na URL.
