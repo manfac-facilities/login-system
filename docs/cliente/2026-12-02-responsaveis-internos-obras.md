@@ -22,3 +22,17 @@ Amanda, Luana, Alexandre, Matheus, Gabriel, Yuri, Anderson. a redistribuição d
 - Conferido numa ficha SPOT: a lista mostra ALEXANDRE, AMANDA, ANDERSON, GABRIEL, LUANA, MATHEUS, YURI.
 - Nenhuma OS foi redistribuída (decisão do Jose acima).
 - A tela de cadastro de responsáveis fica para o hub novo.
+
+## Resposta seguinte do Jose (literal)
+
+Depois de eu apontar que o Alexandre da conta do hub tem o mesmo nome do prestador "Alexandre" (item 9 da Frente 2) e
+que o Anderson interno é o Santana da Silva (Pessanha), não o Anderson Cruz:
+
+```
+ele já foi um prestador, hoje é funcionario. Anderson é o Pessanha mesmo. os nomes eu acho que poderia ser um layout melhorzinho pra nao aparecer so YURI por exemplo, oq sugere
+continua
+```
+
+Feito em seguida: `obras_pessoa.nome` passou ao nome curto (nome + sobrenome do e-mail; Alexandre Monteiro e Anderson
+Pessanha pelo nome conhecido), iniciais do Anderson = AP; mockup
+`docs/obras/mockups/2026-12-02-mockup-nomes-responsaveis.html` publicado para o ok dele.

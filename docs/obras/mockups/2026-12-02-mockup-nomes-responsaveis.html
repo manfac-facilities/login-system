@@ -1,0 +1,133 @@
+<title>Nomes dos responsáveis</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: mockup de uma mudança pequena no hub, para o Jose aprovar
+   IDEA as próprias telas do hub, antes e depois, lado a lado
+   PICTURE recortes fiéis da Base SPOT, da ficha e do Diário
+   COLOUR fundo do hub #0a1628, navy #0d2050, bordas #1e3a5f, laranja #f05a28
+   TYPE Inter em tudo, como o hub
+   LAYOUT título curto, depois um par antes/depois por tela; no celular empilha */
+:root{color-scheme:dark;--bg:#0a1628;--card:#0d2050;--fundo2:#081226;--borda:#1e3a5f;--ink:#e8eef7;--sec:#94a3b8;--lar:#f05a28;--verde:#35c98a}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px}
+.lead{color:var(--sec);max-width:68ch;margin:0 0 8px}
+h2{font-size:18px;margin:34px 0 4px}
+.nota{color:var(--sec);font-size:14px;margin:0 0 12px}
+.par{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.lado{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:14px}
+.rot{font-size:13px;font-weight:600;margin-bottom:10px;color:var(--sec)}
+.rot.novo{color:var(--verde)}
+.linha{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--fundo2);border:1px solid var(--borda);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.os{font-family:ui-monospace,monospace;font-size:13px;color:var(--sec)}
+.loja{font-weight:600}
+.meta{font-size:13px;color:var(--sec)}
+.resp{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px}
+.av{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#16306b;border:1px solid #2b4c86;color:var(--ink);font-size:11px;font-weight:700;letter-spacing:.02em}
+.sem{color:var(--lar)}
+.kan{background:var(--fundo2);border:1px solid var(--borda);border-radius:8px;padding:10px 12px}
+.kan .loja{margin:2px 0 6px}
+.campo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:var(--fundo2);border:1px solid var(--borda);border-radius:8px;padding:12px}
+.cl{font-size:12px;color:var(--sec)}
+.cv{font-weight:600}
+.sel{display:block;width:100%;background:var(--fundo2);border:1px solid var(--borda);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.opts{list-style:none;margin:6px 0 0;padding:6px;border:1px solid var(--borda);border-radius:8px;background:#0b1a3a}
+.opts li{padding:6px 8px;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:14px}
+.opts li.on{background:#16306b}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--borda)}
+th{color:var(--sec);font-weight:600;font-size:13px}
+.tab{overflow-x:auto;background:var(--card);border:1px solid var(--borda);border-radius:10px}
+.marca{color:var(--lar);font-weight:600}
+@media(max-width:700px){.par{grid-template-columns:minmax(0,1fr)}.campo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+
+<div class="band">
+  <h1>Responsável com nome, não com apelido</h1>
+  <p class="lead">Onde hoje aparece "YURI", passa a aparecer "Yuri Moreira", com as iniciais num círculo nas listas. O que fica gravado na OS não muda: só o jeito de mostrar. Nome que não estiver no cadastro continua aparecendo como está.</p>
+
+  <h2>Os sete nomes</h2>
+  <p class="nota">Nome e sobrenome como no e-mail da empresa. Se alguém é conhecido por outro sobrenome, me diga.</p>
+  <div class="tab">
+    <table>
+      <thead><tr><th>Hoje aparece</th><th>Vai aparecer</th><th>E-mail</th></tr></thead>
+      <tbody id="nomes"></tbody>
+    </table>
+  </div>
+
+  <h2>Base SPOT: linha da tabela</h2>
+  <p class="nota">A coluna do responsável ganha as iniciais e o nome curto.</p>
+  <div class="par">
+    <div class="lado"><div class="rot">Hoje</div>
+      <div class="linha"><span class="os">0926-017628</span><div><div class="loja">DP FREGUESIA 1</div><div class="meta">Aprovar OS · DPSP</div></div><span class="resp">Responsável YURI</span></div>
+      <div class="linha"><span class="os">0526-008209</span><div><div class="loja">DP GLORIA</div><div class="meta">Pendente faturamento · DPSP</div></div><span class="resp">Responsável LUANA</span></div>
+      <div class="linha"><span class="os">3299977</span><div><div class="loja">TMO-171</div><div class="meta">Pendente faturamento · D1000</div></div><span class="resp sem">sem responsável</span></div>
+    </div>
+    <div class="lado"><div class="rot novo">Depois</div>
+      <div class="linha"><span class="os">0926-017628</span><div><div class="loja">DP FREGUESIA 1</div><div class="meta">Aprovar OS · DPSP</div></div><span class="resp"><span class="av">YM</span>Yuri Moreira</span></div>
+      <div class="linha"><span class="os">0526-008209</span><div><div class="loja">DP GLORIA</div><div class="meta">Pendente faturamento · DPSP</div></div><span class="resp"><span class="av">LS</span>Luana Silva</span></div>
+      <div class="linha"><span class="os">3299977</span><div><div class="loja">TMO-171</div><div class="meta">Pendente faturamento · D1000</div></div><span class="resp sem">sem responsável</span></div>
+    </div>
+  </div>
+
+  <h2>Base SPOT: cartão do quadro e filtro</h2>
+  <div class="par">
+    <div class="lado"><div class="rot">Hoje</div>
+      <div class="kan"><span class="os">0826-009258</span><div class="loja">DP RECREIO 7</div><div class="meta">Responsável AMANDA</div></div>
+      <div style="margin-top:12px"><div class="cl">Responsável da obra</div><div class="sel">YURI ▾</div>
+        <ul class="opts"><li>Todos</li><li>ALEXANDRE</li><li>AMANDA</li><li>ANDERSON</li><li>GABRIEL</li><li>LUANA</li><li>MATHEUS</li><li class="on">YURI</li><li>Ainda sem responsável</li></ul></div>
+    </div>
+    <div class="lado"><div class="rot novo">Depois</div>
+      <div class="kan"><span class="os">0826-009258</span><div class="loja">DP RECREIO 7</div><div class="meta resp"><span class="av">AG</span>Amanda Gomes</div></div>
+      <div style="margin-top:12px"><div class="cl">Responsável da obra</div><div class="sel">Yuri Moreira ▾</div>
+        <ul class="opts" id="filtroNovo"></ul></div>
+    </div>
+  </div>
+
+  <h2>Ficha da OS: bloco Cronograma</h2>
+  <p class="nota">Na leitura e na edição. Ao editar, a lista mostra os nomes; o que é gravado continua sendo a mesma chave de hoje.</p>
+  <div class="par">
+    <div class="lado"><div class="rot">Hoje</div>
+      <div class="campo"><div><div class="cl">Responsável da obra</div><div class="cv">LUANA</div></div><div><div class="cl">Equipe / prestador</div><div class="cv">MANFAC - 22</div></div><div><div class="cl">Prioridade</div><div class="cv">Normal</div></div></div>
+    </div>
+    <div class="lado"><div class="rot novo">Depois</div>
+      <div class="campo"><div><div class="cl">Responsável da obra</div><div class="cv resp"><span class="av">LS</span>Luana Silva</div></div><div><div class="cl">Equipe / prestador</div><div class="cv">MANFAC - 22</div></div><div><div class="cl">Prioridade</div><div class="cv">Normal</div></div></div>
+    </div>
+  </div>
+
+  <h2>Diário do dia: cartão da obra e seletor</h2>
+  <div class="par">
+    <div class="lado"><div class="rot">Hoje</div>
+      <div class="kan"><div class="loja">DP BARRA PENINSULA</div><div class="meta">MANFAC - 7 · Responsável <b style="color:var(--ink)">YURI</b></div></div>
+      <div style="margin-top:12px"><div class="cl">Ver o diário de</div><div class="sel">YURI ▾</div></div>
+    </div>
+    <div class="lado"><div class="rot novo">Depois</div>
+      <div class="kan"><div class="loja">DP BARRA PENINSULA</div><div class="meta resp">MANFAC - 7 · Responsável <span class="av">YM</span><b style="color:var(--ink)">Yuri Moreira</b></div></div>
+      <div style="margin-top:12px"><div class="cl">Ver o diário de</div><div class="sel">Yuri Moreira ▾</div></div>
+    </div>
+  </div>
+
+  <p class="nota" style="margin-top:28px">Fora desta mudança: quem é responsável por cada OS (nada é redistribuído) e a tela de cadastro, que fica para o hub novo.</p>
+</div>
+
+<script>
+{
+  const pessoas = [
+    ['ALEXANDRE','Alexandre Monteiro','AM','alexandre.silva@manfac.com.br'],
+    ['AMANDA','Amanda Gomes','AG','amanda.gomes@manfac.com.br'],
+    ['ANDERSON','Anderson Pessanha','AP','anderson.pessanha@manfac.com.br'],
+    ['GABRIEL','Gabriel Vidal','GV','gabriel.vidal@manfac.com.br'],
+    ['LUANA','Luana Silva','LS','luana.silva@manfac.com.br'],
+    ['MATHEUS','Matheus Oliveira','MO','matheus.oliveira@manfac.com.br'],
+    ['YURI','Yuri Moreira','YM','yuri.moreira@manfac.com.br']
+  ];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('nomes').innerHTML = pessoas.map(([k,n,i,e]) =>
+    `<tr><td>${esc(k)}</td><td><span class="resp"><span class="av">${esc(i)}</span>${esc(n)}</span></td><td class="meta">${esc(e)}</td></tr>`).join('');
+  document.getElementById('filtroNovo').innerHTML = '<li>Todos</li>' + pessoas.map(([k,n,i]) =>
+    `<li class="${k==='YURI'?'on':''}"><span class="av">${esc(i)}</span>${esc(n)}</li>`).join('') + '<li>Ainda sem responsável</li>';
+}
+</script>
