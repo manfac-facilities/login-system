@@ -72,14 +72,13 @@ describe('Dados da obra: sem a tabela do organograma (SQL B/C não aplicado)', (
 })
 
 describe('Dados da obra: responsáveis da obra', () => {
-  it('mostra os três papéis, com "não definido" para coluna vazia', async () => {
+  it('mostra os três papéis no bloco, com "não definido" para coluna vazia', async () => {
+    f.db.obras_obra[0].engenheiro_email = 'eng@manfac.com.br'
     f.db.obras_obra[0].coordenador_email = 'coord@manfac.com.br'
     const { container } = await montar()
-    const t = container.textContent ?? ''
-    expect(t).toContain('Engenheiro')
-    expect(t).toContain('Coordenador')
-    expect(t).toContain('Controle operacional')
-    expect(t).toContain('coord@manfac.com.br')
-    expect(t).toContain('não definido')
+    const dt = [...container.querySelectorAll('dt')].map((x) => x.textContent)
+    const dd = [...container.querySelectorAll('dd')].map((x) => x.textContent)
+    expect(dt).toEqual(['Engenheiro', 'Coordenador', 'Controle operacional'])
+    expect(dd).toEqual(['eng@manfac.com.br', 'coord@manfac.com.br', 'não definido'])
   })
 })

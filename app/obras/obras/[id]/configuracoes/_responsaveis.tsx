@@ -24,7 +24,7 @@ export default function ResponsaveisForm({ obraId, inicial }: { obraId: string; 
   const [erro, setErro] = useState<string | null>(null)
   const [ok, setOk] = useState(false)
   const [indo, setIndo] = useState(false)
-  const mudou = PAPEIS.some((p) => norm(v[p.chave]) !== (salvo[p.chave] ?? ''))
+  const mudou = PAPEIS.some((p) => norm(v[p.chave]) !== norm(salvo[p.chave] ?? ''))
 
   async function salvar() {
     setIndo(true)
@@ -39,6 +39,11 @@ export default function ResponsaveisForm({ obraId, inicial }: { obraId: string; 
     setIndo(false)
     if (!r.ok) return setErro(r.erro)
     setSalvo(novo)
+    setV({
+      engenheiroEmail: novo.engenheiroEmail ?? '',
+      coordenadorEmail: novo.coordenadorEmail ?? '',
+      controleOperacionalEmail: novo.controleOperacionalEmail ?? '',
+    })
     setOk(true)
     router.refresh()
   }
@@ -46,33 +51,36 @@ export default function ResponsaveisForm({ obraId, inicial }: { obraId: string; 
   return (
     <section aria-label="Responsáveis da obra" className="flex flex-col gap-3 rounded-xl border border-(--obra-border) bg-(--obra-card) p-4">
       <h2 className="text-lg font-bold text-(--obra-ink)">Responsáveis da obra</h2>
+      <p className="text-[13px] text-(--obra-muted-texto)">Só administrador altera. Cada campo é opcional; a pessoa precisa ter acesso ao Gestão de Obras.</p>
       {PAPEIS.map((p) => (
-        <label key={p.chave} className="flex flex-col gap-1 text-[13px] font-semibold text-(--obra-ink)">
-          {p.rotulo}
+        <label key={p.chave} className="flex flex-col gap-1 text-[14px] text-(--obra-text)">
+          <span className="font-semibold">{p.rotulo}</span>
+          <span className="text-[12px] text-(--obra-muted-texto)">{p.ajuda}</span>
           <input
             type="email"
             inputMode="email"
             placeholder="nome@manfac.com.br"
-            className="min-h-11 rounded-lg border border-(--obra-border) bg-white px-3 text-[14px] font-normal text-(--obra-text)"
+            className="min-h-11 rounded-lg border border-(--obra-border) bg-white px-3 text-[16px] text-(--obra-text)"
             value={v[p.chave]}
             onChange={(e) => {
               setOk(false)
               setV({ ...v, [p.chave]: e.target.value })
             }}
           />
-          <span className="text-[12px] font-normal text-(--obra-muted-texto)">{p.ajuda}</span>
         </label>
       ))}
       {erro ? <p role="alert" className="text-xs text-(--obra-vermelho-texto)">{erro}</p> : null}
-      {ok ? <p role="status" className="text-xs text-(--obra-muted-texto)">Responsáveis salvos.</p> : null}
-      <button
-        type="button"
-        disabled={!mudou || indo}
-        onClick={salvar}
-        className="min-h-11 self-start rounded-lg bg-(--obra-orange-texto) px-4 text-sm font-semibold text-white disabled:opacity-45"
-      >
-        {indo ? 'salvando…' : 'Salvar responsáveis'}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={!mudou || indo}
+          onClick={salvar}
+          className="min-h-11 rounded-lg bg-(--obra-orange-texto) px-4 text-sm font-semibold text-white disabled:opacity-45"
+        >
+          {indo ? 'salvando…' : 'Salvar responsáveis'}
+        </button>
+        {ok ? <p role="status" className="text-xs text-(--obra-verde-texto)">Responsáveis salvos.</p> : null}
+      </div>
     </section>
   )
 }
