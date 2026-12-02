@@ -351,7 +351,7 @@ pergunta "precisa de material?" antes de o prazo de pedir passar; "precisa" vira
   falha vira "indisponível"/"Não foi possível ler", **nunca zero**.
 - **Sem SQL novo.** Dívidas em `docs/DIVIDAS.md` (04/11).
 
-### Ciclo do cliente (SPOT) — branch `feat/spots-ciclo-cliente`, 02/12/2026
+### Ciclo do cliente (SPOT) — no ar desde 02/12/2026 (SQL principal aplicado e deploy; jobs de e-mail ainda não)
 
 - **Spec:** `docs/superpowers/specs/2026-12-02-spots-frente1-ciclo-cliente-design.md` (§9 escolhas sem o Jose, §10
   perguntas). Resumo para o Jose: `docs/obras/2026-12-02-resumo-da-madrugada-ciclo.md`.

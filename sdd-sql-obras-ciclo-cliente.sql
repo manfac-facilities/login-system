@@ -4,7 +4,8 @@
 -- Plano: docs/superpowers/plans/2026-12-02-spots-frente1-ciclo-cliente.md, Task 1.
 -- Mapa técnico: docs/obras/2026-12-02-mapa-tecnico-frente1-spots.md §1.3, §1.4, §2.1.
 --
--- ESTADO: NÃO APLICADO. Só com o ok do Jose. Rodar à mão no SQL Editor, projeto
+-- ESTADO: APLICADO em 02/12/2026 pelo Jose, antes do deploy do app; a verificação do fim deu
+-- 16/16 OK, conferida no banco no mesmo dia. Como foi aplicado: à mão no SQL Editor, projeto
 -- iyytcavcgukfjnjjrerx, ANTES do deploy do app. Antes de aplicar, rodar o roteiro
 -- docs/obras/2026-12-02-verificacao-ciclo-cliente.sql (traz esta migration dentro da
 -- transação e desfaz tudo no fim; tem de terminar em "RESUMO: N/N OK").
