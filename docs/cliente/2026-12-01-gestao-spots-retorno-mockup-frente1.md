@@ -10,3 +10,7 @@ deveria ser obrigatória ou opcional na marcação.
 ## Segundo retorno (sobre a versão 2 do mockup, em que a "Conferir lista" virou ação dentro da fila do Gabriel)
 
 > esse conferir lista continua sem fazer sentido, porque não é o gabriel que informa oq esta´liberado pra faturar, é o email do cliente... oq temos de conferencia é oq já fizemos com o extrato da DPSP do desk em outra sessão uma vez... só que para a d1000 nao conseguimos fazer esse check. entao precisaria ver como fazer
+
+## Terceiro retorno (sobre a proposta de conferência por cliente: relatório do desk na DPSP, consolidado OS × pedido na D1000, e a pergunta de quem manda o consolidado e com que frequência)
+
+> na d1000 da para solicitarmos os 2 cenarios, entao da pra seguir assim.. os relatorios acho que podemos avaliar 1x por mes, no caso da dpsp poderia ser ate 1x por semana pelo menos para garantirmos que esta tudo certo... ou ao inves de ter uma periodicidade fixa deixar disponivel pra fazer a qualquer momento
