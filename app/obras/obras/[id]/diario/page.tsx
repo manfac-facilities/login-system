@@ -20,6 +20,7 @@ import FormImpedimento from '../impedimentos/_form'
 import ListaImpedimentos from '../impedimentos/_lista'
 import { lerMapa, lerReferenciasDosPontos } from '../../_lib/mapa-leitura'
 import { montarMapaDiario } from './_mapa-diario'
+import { papelNaObra } from '../../_lib/responsaveis'
 import type { AvancoRdo, CausaNaoAndou, Clima, EstadoRdo, FotoRdo, MapaDiario } from './_tipos'
 
 export const dynamic = 'force-dynamic'
@@ -187,12 +188,12 @@ export default async function DiarioObraPage({
     vemAi = <VemAi obraId={id} hoje={hoje} diasCompras={prazos ? prazos.folga + prazos.entregaMaterial : null} itens={itens} />
   }
 
-  // Validar e enviar: engenheiro da obra ou admin (a action confere de novo).
-  const podeValidar =
-    admin || (!!obra.engenheiro_email && obra.engenheiro_email.trim().toLowerCase() === email)
+  // Validar e enviar: valida o engenheiro da obra ou admin; envia o validado qualquer responsável
+  // (as actions conferem de novo).
+  const papel = papelNaObra(obra, email, admin)
   // Já enviado: o botão só volta se algum destinatário ainda não recebeu.
   let pendentes: number | null = null
-  if (rdo && podeValidar && rdo.estado === 'enviado') {
+  if (rdo && papel.responsavel && rdo.estado === 'enviado') {
     const [dR, eR] = await Promise.all([
       supabase.from('obras_destinatario').select('email, lado').eq('obra_id', id).eq('ativo', true).contains('tipos', ['diario']),
       supabase.from('obras_envio').select('lado, destinatarios').eq('rdo_id', rdo.id),
@@ -203,7 +204,7 @@ export default async function DiarioObraPage({
     pendentes = ((dR.data ?? []) as Linha[]).filter((d) => !recebeu.has(d.lado + ':' + String(d.email).trim().toLowerCase())).length
   }
   let previaHtml: string | null = null
-  if (rdo && podeValidar && (rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)) {
+  if (rdo && papel.responsavel && (rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)) {
     const comUrl = fotos.slice(0, 6).filter((f) => f.url)
     let html = montarEmailDiario({
       lado: 'cliente',
@@ -219,7 +220,8 @@ export default async function DiarioObraPage({
         climaTarde: rdo.clima_tarde ?? null,
         avancos: avancosSalvos,
       },
-      validadoPor: rdo.validado_por ?? email,
+      // Rascunho visto por quem não valida: a prévia mostra quem vai validar, não a própria sessão.
+      validadoPor: rdo.validado_por ?? (papel.validador ? email : obra.engenheiro_email?.trim() || email),
       validadoEm: rdo.validado_em ?? new Date().toISOString(),
       diaN: diasUteisEntre(obra.data_base ?? data, data, feriados),
       fotosCid: comUrl.map((f) => ({ cid: f.id, legenda: f.legenda })),
@@ -232,7 +234,7 @@ export default async function DiarioObraPage({
 
   // Sem RDO gravado também valida: o botão salva o que está na tela antes (item 10).
   const mostraValidar =
-    podeValidar && (!rdo || rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)
+    papel.responsavel && (!rdo || rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)
   const base = `/obras/obras/${id}/diario`
   const navLink =
     'flex min-h-11 items-center rounded-lg border border-[#dadad8] px-3 text-sm text-[#333336] hover:border-[#b94606]'
@@ -287,7 +289,17 @@ export default async function DiarioObraPage({
         outras={outras}
         noPlano={noPlano}
         fotos={fotos}
-        validacao={mostraValidar ? { previaHtml, pendentes } : undefined}
+        validacao={
+          mostraValidar
+            ? {
+                previaHtml,
+                pendentes,
+                podeValidar: papel.validador,
+                podeEnviar: papel.responsavel,
+                engenheiroEmail: obra.engenheiro_email?.trim() || null,
+              }
+            : undefined
+        }
         mapa={mapaDiario}
         vemAi={vemAi}
         impedimentosHoje={

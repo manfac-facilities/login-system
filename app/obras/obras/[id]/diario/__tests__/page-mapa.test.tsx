@@ -1,6 +1,7 @@
 /**
  * Fiação do mapa na página do diário (Leva 6): mapa lido → ronda + ambientes no form de impedimento;
  * leitura do mapa falhando (ex.: SQL da Leva 6 ainda não aplicado) → diário de sempre, sem ronda.
+ * Também o bloco "Validar e enviar" por papel na obra (responsáveis, 02/12/2026).
  */
 import { render, screen } from '@testing-library/react'
 
@@ -41,11 +42,13 @@ jest.mock('@/lib/supabase/server', () => ({
 }))
 jest.mock('@/lib/auth/systemAccess', () => ({ hasSystemAccess: async () => true }))
 jest.mock('@/lib/auth/roles', () => ({ isAdmin: async () => false }))
+const OBRA_BASE = { id: 'o1', modalidade: 'obra', engenheiro_email: null, atividade_trava: null, data_base: '2026-10-01' }
+let mockObra: Record<string, unknown> = OBRA_BASE
 jest.mock('../../_obra-da-requisicao', () => ({
   lerObraDaRequisicao: async () => ({
     ok: true,
     dados: {
-      obra: { id: 'o1', modalidade: 'obra', engenheiro_email: null, atividade_trava: null, data_base: '2026-10-01' },
+      obra: mockObra,
       calc: { atividades: [] },
       versaoBase: { salvaEm: '2026-10-01T00:00:00Z' },
       plano: [{ numero: 4, descricao: 'Drywall' }],
@@ -79,6 +82,7 @@ const abrir = async () =>
 beforeEach(() => {
   jest.clearAllMocks()
   jest.spyOn(console, 'warn').mockImplementation(() => {})
+  mockObra = OBRA_BASE
 })
 
 it('com mapa: passa a ronda ao diário e os ambientes ao form de impedimento', async () => {
@@ -109,4 +113,28 @@ it('referências da ronda ilegíveis: a ronda continua, só sem a miniatura', as
   expect(passosProps.mock.calls[0][0].mapa.pontos).toEqual([
     { id: 'p1', numero: 1, nome: 'Entrada', ambienteId: 'A', referenciaUrl: null, referenciaData: null },
   ])
+})
+
+describe('bloco "Validar e enviar" por papel na obra (sessão = sup@manfac.com.br, sem RDO gravado)', () => {
+  beforeEach(() => lerMapa.mockResolvedValue({ ok: false, erro: 'x' }))
+
+  it('controle operacional (com maiúsculas e espaços na coluna): envia, não valida, vê o engenheiro', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: ' Eng@Manfac.com.br ', controle_operacional_email: '  Sup@Manfac.com.br ' }
+    await abrir()
+    expect(passosProps.mock.calls[0][0].validacao).toEqual({
+      previaHtml: null, pendentes: null, podeValidar: false, podeEnviar: true, engenheiroEmail: 'Eng@Manfac.com.br',
+    })
+  })
+
+  it('engenheiro: valida e envia', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: 'sup@manfac.com.br' }
+    await abrir()
+    expect(passosProps.mock.calls[0][0].validacao).toMatchObject({ podeValidar: true, podeEnviar: true })
+  })
+
+  it('sem papel na obra: sem o bloco', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: 'eng@manfac.com.br', coordenador_email: 'coord@manfac.com.br' }
+    await abrir()
+    expect(passosProps.mock.calls[0][0].validacao).toBeUndefined()
+  })
 })

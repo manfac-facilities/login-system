@@ -1,6 +1,7 @@
 /** @jest-environment node */
 /**
- * validarEEnviarAction (Task 9b). `lerObraGrande` mockado; Supabase = banco em
+ * validarEEnviarAction (Task 9b) e validarDiarioAction (responsáveis da obra,
+ * 02/12/2026). `lerObraGrande` mockado; Supabase = banco em
  * memória mínimo que imita a máquina de estados do RDO (validado_por/em pelo
  * trigger); nodemailer mockado (sendMail por destinatário); storage do admin
  * mockado (download das fotos).
@@ -14,6 +15,10 @@ let escritas: string[] = []
 /** Tabela cuja escrita devolve erro. */
 let falharEscritaEm: string | null = null
 const USUARIO = { email: 'eng@manfac.com.br' }
+/** Controle operacional da obra (na coluna com maiúsculas e espaços). */
+const COP = { email: 'matheus.oliveira@manfac.com.br' }
+const SO_VALIDADOR_DIARIO = 'Só o engenheiro da obra ou um administrador valida o diário'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 
 function construtor(tabela: string) {
   const filtros: ((l: Linha) => boolean)[] = []
@@ -97,7 +102,7 @@ jest.mock('../../../_lib/leitura', () => ({
 
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
-import { validarEEnviarAction } from '../_actions'
+import { validarDiarioAction, validarEEnviarAction } from '../_actions'
 
 const OBRA = 'o1'
 const DIA = '2026-10-29'
@@ -110,7 +115,8 @@ function dadosObra() {
   return {
     ok: true,
     dados: {
-      obra: { id: OBRA, loja: 'DP Macaé 3', modalidade: 'obra', atividade_trava: 6, data_base: '2026-10-26', engenheiro_email: 'Eng@manfac.com.br' },
+      obra: { id: OBRA, loja: 'DP Macaé 3', modalidade: 'obra', atividade_trava: 6, data_base: '2026-10-26', engenheiro_email: 'Eng@manfac.com.br',
+        coordenador_email: 'coord@manfac.com.br', controle_operacional_email: '  Matheus.Oliveira@Manfac.com.br ' },
       versaoBase: { id: 'v1', numero: 1, salvaEm: '2026-10-26T12:00:00Z', motivo: null },
       versaoVigente: { id: 'v1', numero: 1, salvaEm: '2026-10-26T12:00:00Z', motivo: null },
       rascunho: null,
@@ -183,18 +189,20 @@ beforeEach(() => {
 })
 
 describe('validarEEnviarAction', () => {
-  it('usuário comum (não é o engenheiro nem admin) → erro, nada muda', async () => {
+  it('usuário sem papel (não é responsável nem admin) → SO_RESPONSAVEL_ENVIA, nada muda', async () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'supervisor@manfac.com.br' } } })
     const r = await validarEEnviarAction(OBRA, DIA)
-    expect(r).toEqual({ ok: false, erro: 'Só o engenheiro responsável da obra ou um administrador valida o diário' })
+    expect(r).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
     expect(db.obras_rdo[0].estado).toBe('rascunho')
     expect(db.obras_atividade_exec).toHaveLength(0)
     expect(sendMail).not.toHaveBeenCalled()
+    expect(escritas).toEqual([])
   })
 
-  it('sem acesso ao sistema → erro', async () => {
+  it('engenheiro sem acesso ao sistema → recusado', async () => {
     ;(hasSystemAccess as jest.Mock).mockResolvedValue(false)
-    expect(await validarEEnviarAction(OBRA, DIA)).toEqual({ ok: false, erro: 'Sem acesso ao Gestão de Obras' })
+    expect(await validarEEnviarAction(OBRA, DIA)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(escritas).toEqual([])
   })
 
   it('rascunho inexistente → erro', async () => {
@@ -435,5 +443,123 @@ describe('validarEEnviarAction', () => {
     const r = await validarEEnviarAction(OBRA, DIA)
     expect(r).toEqual({ ok: false, erro: 'Atividade 11: travada até a atividade 6 ser concluída' })
     expect(db.obras_rdo[0].estado).toBe('rascunho')
+  })
+})
+
+describe('validarEEnviarAction — demais responsáveis (coordenador, controle operacional)', () => {
+  const validado = () => {
+    db.obras_rdo[0].estado = 'validado'
+    db.obras_rdo[0].validado_por = 'eng@manfac.com.br'
+    db.obras_rdo[0].validado_em = '2026-10-29T21:40:00Z'
+  }
+
+  it('controle operacional com RDO validado envia: e-mails, obras_envio só com rdo_id, RDO enviado', async () => {
+    validado()
+    getUserMock.mockResolvedValue({ data: { user: COP } })
+    const r = await validarEEnviarAction(OBRA, DIA)
+    expect(r).toEqual({ ok: true, enviados: 3 })
+    expect(sendMail).toHaveBeenCalledTimes(3)
+    expect(db.obras_envio).toHaveLength(2)
+    for (const e of db.obras_envio) {
+      expect(e).toMatchObject({ tipo: 'diario', rdo_id: 'r1', resultado: 'ok' })
+      // O banco recusa envio do não validador que aponte outra coluna de documento.
+      expect(e).not.toHaveProperty('semanal_id')
+      expect(e).not.toHaveProperty('relatorio_id')
+    }
+    expect(db.obras_rdo[0]).toMatchObject({ estado: 'enviado', validado_por: 'eng@manfac.com.br' })
+    expect(db.obras_atividade_exec).toHaveLength(0) // validado não reaplica o avanço
+  })
+
+  it('coordenador com RDO enviado e destinatário pendente: manda só a quem não recebeu', async () => {
+    db.obras_rdo[0].estado = 'enviado'
+    db.obras_envio = [
+      { obra_id: OBRA, rdo_id: 'r1', lado: 'cliente', destinatarios: ['ana@dpsp.com.br'], resultado: 'falha' },
+      { obra_id: OBRA, rdo_id: 'r1', lado: 'interno', destinatarios: ['interno@manfac.com.br'], resultado: 'ok' },
+    ]
+    getUserMock.mockResolvedValue({ data: { user: { email: 'coord@manfac.com.br' } } })
+    expect(await validarEEnviarAction(OBRA, DIA)).toEqual({ ok: true, enviados: 1 })
+    expect(sendMail.mock.calls.map((c) => c[0].to)).toEqual(['bia@dpsp.com.br'])
+  })
+
+  it('controle operacional com RDO em rascunho (tela velha) → SO_VALIDADOR_DIARIO, nada aplicado nem enviado', async () => {
+    getUserMock.mockResolvedValue({ data: { user: COP } })
+    const r = await validarEEnviarAction(OBRA, DIA)
+    expect(r).toEqual({ ok: false, erro: SO_VALIDADOR_DIARIO })
+    expect(db.obras_rdo[0].estado).toBe('rascunho')
+    expect(escritas).toEqual([])
+    expect(db.obras_atividade_exec).toHaveLength(0)
+    expect(db.obras_envio).toHaveLength(0)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('responsável sem acesso ao Obras (continua na coluna) → recusado, nada enviado', async () => {
+    validado()
+    getUserMock.mockResolvedValue({ data: { user: COP } })
+    ;(hasSystemAccess as jest.Mock).mockResolvedValue(false)
+    expect(await validarEEnviarAction(OBRA, DIA)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(escritas).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
+    expect(db.obras_rdo[0].estado).toBe('validado')
+  })
+})
+
+describe('validarDiarioAction', () => {
+  it('engenheiro valida sem enviar: aplica o avanço, RDO validado, nenhum e-mail nem obras_envio', async () => {
+    const r = await validarDiarioAction(OBRA, DIA)
+    expect(r).toEqual({ ok: true })
+    expect(db.obras_rdo[0]).toMatchObject({ estado: 'validado', validado_por: USUARIO.email })
+    expect(db.obras_atividade_exec).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ obra_id: OBRA, numero: 6, percentual: 1, status: 'concluido', fim_real: DIA }),
+        expect.objectContaining({ obra_id: OBRA, numero: 7, percentual: 0.3, status: 'em_andamento' }),
+      ]),
+    )
+    expect(db.obras_atividade_status_hist).toHaveLength(2)
+    expect(sendMail).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    expect(db.obras_envio).toHaveLength(0)
+    expect(escritas).not.toContain('insert:obras_envio')
+  })
+
+  it('depois de "Validar", "Enviar" do controle operacional manda sem reaplicar o avanço', async () => {
+    expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: true })
+    getUserMock.mockResolvedValue({ data: { user: COP } })
+    expect(await validarEEnviarAction(OBRA, DIA)).toEqual({ ok: true, enviados: 3 })
+    expect(db.obras_atividade_status_hist).toHaveLength(2)
+    expect(db.obras_rdo[0].estado).toBe('enviado')
+  })
+
+  it('recusa o controle operacional e o coordenador (responsáveis, não validadores); RDO segue rascunho', async () => {
+    for (const user of [COP, { email: 'coord@manfac.com.br' }]) {
+      getUserMock.mockResolvedValue({ data: { user } })
+      expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: false, erro: SO_VALIDADOR_DIARIO })
+    }
+    expect(db.obras_rdo[0].estado).toBe('rascunho')
+    expect(escritas).toEqual([])
+  })
+
+  it('engenheiro sem acesso ao Obras → SO_VALIDADOR_DIARIO, nada muda', async () => {
+    ;(hasSystemAccess as jest.Mock).mockResolvedValue(false)
+    expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: false, erro: SO_VALIDADOR_DIARIO })
+    expect(escritas).toEqual([])
+  })
+
+  it('admin que não é o engenheiro valida', async () => {
+    getUserMock.mockResolvedValue({ data: { user: { email: 'admin@manfac.com.br' } } })
+    ;(isAdmin as jest.Mock).mockResolvedValue(true)
+    ;(hasSystemAccess as jest.Mock).mockResolvedValue(false)
+    expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: true })
+    expect(db.obras_rdo[0].estado).toBe('validado')
+  })
+
+  it('RDO já validado → "Diário já validado", sem reaplicar', async () => {
+    db.obras_rdo[0].estado = 'validado'
+    expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: false, erro: 'Diário já validado' })
+    expect(escritas).toEqual([])
+  })
+
+  it('sem RDO gravado → "Diário não encontrado"', async () => {
+    db.obras_rdo = []
+    expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: false, erro: 'Diário não encontrado' })
   })
 })

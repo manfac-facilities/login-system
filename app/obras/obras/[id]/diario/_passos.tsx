@@ -342,8 +342,14 @@ export default function PassosDiario({
   impedimentos?: ReactNode
   /** Impedimentos registrados para o dia do diário: com algum, o passo 4 está preenchido. */
   impedimentosHoje?: number
-  /** "Validar e enviar" (engenheiro/admin); ausente = não mostra. */
-  validacao?: { previaHtml: string | null; pendentes: number | null }
+  /** "Validar e enviar" (responsáveis da obra e admin); ausente = não mostra. */
+  validacao?: {
+    previaHtml: string | null
+    pendentes: number | null
+    podeValidar: boolean
+    podeEnviar: boolean
+    engenheiroEmail: string | null
+  }
   /** Leva 6: mapa da obra para a ronda de fotos; null = obra sem mapa (diário de sempre). */
   mapa?: MapaDiario | null
   /** Material antecipado: passo "Vem aí" (opcional, não bloqueia o envio); ausente = sem o passo. */
@@ -637,6 +643,9 @@ export default function PassosDiario({
           estado={estado ?? 'rascunho'}
           previaHtml={validacao.previaHtml}
           pendentes={validacao.pendentes}
+          podeValidar={validacao.podeValidar}
+          podeEnviar={validacao.podeEnviar}
+          engenheiroEmail={validacao.engenheiroEmail}
           salvarAntes={async () => (await salvar()) !== null}
         />
       ) : null}
