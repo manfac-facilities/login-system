@@ -19,3 +19,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 4 (resposta à pergunta "na D1000, onde a equipe fica sabendo que a OS foi aprovada, fechada e liberada para faturar?")
 
 > na d1000 é mais manual, na dpsp tem o excel, mas acho que deveriamos ter um unico padrao para os clientes
+
+## Mensagem 5 (sobre "o que eu produzi e não recebi")
+
+> o produzi e não recebi não precisa ser o faturado nao recebido, pode ser só o produzido (pendente faturamento + Fechar OS/Enviar Relatorio + Executado - aprovar OS)
