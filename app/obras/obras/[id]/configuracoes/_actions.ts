@@ -20,6 +20,7 @@ import {
   type FeriadoEntrada,
   type PesoAvanco,
   type Resultado,
+  type Responsaveis,
 } from './_tipos'
 
 type Erro = { ok: false; erro: string }
@@ -83,12 +84,6 @@ export async function salvarConfigObraAction(obraId: string, c: ConfigObra): Pro
   if ('ok' in auth) return auth
   const { supabase } = auth
 
-  const engenheiro = texto(c.engenheiroEmail)?.toLowerCase() ?? null
-  if (engenheiro) {
-    if (!EMAIL.test(engenheiro)) return falha('E-mail do engenheiro inválido')
-    const temAcesso = (await hasSystemAccess(supabase, engenheiro, 'obras')) || (await isAdmin(supabase, engenheiro))
-    if (!temAcesso) return falha('O engenheiro precisa ter acesso ao Gestão de Obras')
-  }
   if (c.dataBase !== null && !ISO.test(c.dataBase)) return falha('Data-base inválida')
   if (c.atividadeTrava !== null && !(Number.isInteger(c.atividadeTrava) && c.atividadeTrava > 0)) {
     return falha('Atividade-trava inválida')
@@ -115,12 +110,53 @@ export async function salvarConfigObraAction(obraId: string, c: ConfigObra): Pro
 
   const { error } = await supabase
     .from('obras_obra')
-    .update({ engenheiro_email: engenheiro, data_base: c.dataBase, atividade_trava: c.atividadeTrava })
+    .update({ data_base: c.dataBase, atividade_trava: c.atividadeTrava })
     .eq('id', obraId)
   if (error) return erroBanco('salvar a configuração', error)
 
   revalidatePath(`/obras/obras/${obraId}/configuracoes`)
   revalidatePath(`/obras/obras/${obraId}`)
+  return { ok: true }
+}
+
+/**
+ * Responsáveis da obra (engenheiro, coordenador, controle operacional). Só admin; cada e-mail
+ * preenchido precisa ter acesso ao Obras. O trigger OBRAS_PARAMETROS confere admin de novo.
+ */
+export async function salvarResponsaveisAction(obraId: string, r: Responsaveis): Promise<Resultado> {
+  const auth = await autorizarAdmin()
+  if ('ok' in auth) return auth.erro === 'Não autenticado' ? auth : falha('Só administrador altera os responsáveis da obra')
+  const { supabase } = auth
+
+  const papeis = [
+    { nome: 'engenheiro', artigo: 'O engenheiro', valor: texto(r.engenheiroEmail)?.toLowerCase() ?? null },
+    { nome: 'coordenador', artigo: 'O coordenador', valor: texto(r.coordenadorEmail)?.toLowerCase() ?? null },
+    { nome: 'controle operacional', artigo: 'O controle operacional', valor: texto(r.controleOperacionalEmail)?.toLowerCase() ?? null },
+  ]
+  for (const p of papeis) {
+    if (p.valor && !EMAIL.test(p.valor)) return falha(`E-mail do ${p.nome} inválido`)
+  }
+  for (const p of papeis) {
+    if (!p.valor) continue
+    const temAcesso = (await hasSystemAccess(supabase, p.valor, 'obras')) || (await isAdmin(supabase, p.valor))
+    if (!temAcesso) return falha(`${p.artigo} precisa ter acesso ao Gestão de Obras`)
+  }
+
+  const { data, error } = await supabase
+    .from('obras_obra')
+    .update({ engenheiro_email: papeis[0].valor, coordenador_email: papeis[1].valor, controle_operacional_email: papeis[2].valor })
+    .eq('id', obraId)
+    .eq('modalidade', 'obra')
+    .select('id')
+  if (error) {
+    if (String(error.message ?? '').includes('OBRAS_PARAMETROS')) return falha('Só administrador altera os responsáveis da obra')
+    return erroBanco('salvar os responsáveis', error)
+  }
+  if (!data || (data as unknown[]).length === 0) return falha('Obra não encontrada')
+
+  revalidatePath(`/obras/obras/${obraId}/configuracoes`)
+  revalidatePath(`/obras/obras/${obraId}/dados`)
+  revalidatePath(`/obras/obras/${obraId}`, 'layout')
   return { ok: true }
 }
 

@@ -53,6 +53,7 @@ import {
   salvarConfigObraAction,
   salvarDestinatarioAction,
   salvarPesoAvancoAction,
+  salvarResponsaveisAction,
 } from '../_actions'
 import type { DestinatarioEntrada } from '../_tipos'
 
@@ -113,20 +114,20 @@ describe('salvarDestinatarioAction', () => {
 })
 
 describe('salvarConfigObraAction', () => {
-  const cfg = { engenheiroEmail: 'eng@manfac.com.br', dataBase: '2026-10-01', atividadeTrava: 3 }
+  const cfg = { dataBase: '2026-10-01', atividadeTrava: 3 }
   it('não-admin → erro', async () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'eng@manfac.com.br' } } })
     expect((await salvarConfigObraAction(OBRA, cfg)).ok).toBe(false)
   })
-  it('engenheiro sem acesso obras → erro', async () => {
-    const r = await salvarConfigObraAction(OBRA, { ...cfg, engenheiroEmail: 'outro@x.com' })
-    expect(r).toEqual({ ok: false, erro: 'O engenheiro precisa ter acesso ao Gestão de Obras' })
-    expect(db.obras_obra[0].engenheiro_email).toBeNull()
-  })
-  it('grava config válida (e-mail minúsculo)', async () => {
-    const r = await salvarConfigObraAction(OBRA, { ...cfg, engenheiroEmail: 'ENG@manfac.com.br' })
+  it('grava config válida', async () => {
+    const r = await salvarConfigObraAction(OBRA, cfg)
     expect(r.ok).toBe(true)
-    expect(db.obras_obra[0]).toMatchObject({ engenheiro_email: 'eng@manfac.com.br', data_base: '2026-10-01', atividade_trava: 3 })
+    expect(db.obras_obra[0]).toMatchObject({ data_base: '2026-10-01', atividade_trava: 3 })
+  })
+  it('salvarConfigObraAction não grava mais engenheiro_email', async () => {
+    db.obras_obra[0].engenheiro_email = 'velho@manfac.com.br'
+    await salvarConfigObraAction(OBRA, cfg)
+    expect(db.obras_obra[0].engenheiro_email).toBe('velho@manfac.com.br')
   })
   it('atividade-trava inválida → erro', async () => {
     expect((await salvarConfigObraAction(OBRA, { ...cfg, atividadeTrava: 0 })).ok).toBe(false)
@@ -145,6 +146,42 @@ describe('salvarConfigObraAction', () => {
     db.obras_cronograma_versao.push({ obra_id: OBRA, numero: 1, salva_em: null })
     expect((await salvarConfigObraAction(OBRA, { ...cfg, dataBase: '2026-10-05' })).ok).toBe(true)
     expect(db.obras_obra[0].data_base).toBe('2026-10-05')
+  })
+})
+
+describe('salvarResponsaveisAction', () => {
+  const r3 = { engenheiroEmail: '  ENG@manfac.com.br ', coordenadorEmail: '', controleOperacionalEmail: 'adm@manfac.com.br' }
+  it('não admin é recusado e nada é gravado', async () => {
+    getUserMock.mockResolvedValue({ data: { user: { email: 'eng@manfac.com.br' } } })
+    expect(await salvarResponsaveisAction(OBRA, r3)).toEqual({ ok: false, erro: 'Só administrador altera os responsáveis da obra' })
+    expect(db.obras_obra[0].controle_operacional_email).toBeUndefined()
+  })
+  it('grava os três normalizados', async () => {
+    const r = await salvarResponsaveisAction(OBRA, r3)
+    expect(r).toEqual({ ok: true })
+    expect(db.obras_obra[0]).toMatchObject({ engenheiro_email: 'eng@manfac.com.br', coordenador_email: null, controle_operacional_email: 'adm@manfac.com.br' })
+  })
+  it('e-mail inválido', async () => {
+    const r = await salvarResponsaveisAction(OBRA, { ...r3, controleOperacionalEmail: 'nao-e-email' })
+    expect(r).toEqual({ ok: false, erro: 'E-mail do controle operacional inválido' })
+    expect(db.obras_obra[0].engenheiro_email).toBeNull()
+  })
+  it.each([
+    ['coordenadorEmail', 'O coordenador precisa ter acesso ao Gestão de Obras'],
+    ['engenheiroEmail', 'O engenheiro precisa ter acesso ao Gestão de Obras'],
+    ['controleOperacionalEmail', 'O controle operacional precisa ter acesso ao Gestão de Obras'],
+  ])('sem acesso ao Obras: %s', async (campo, erro) => {
+    const r = await salvarResponsaveisAction(OBRA, { engenheiroEmail: null, coordenadorEmail: null, controleOperacionalEmail: null, [campo]: 'sem@x.com' })
+    expect(r).toEqual({ ok: false, erro })
+    expect(db.obras_obra[0].coordenador_email).toBeUndefined()
+  })
+  it('obra que não é OBRA → Obra não encontrada', async () => {
+    db.obras_obra[0].modalidade = 'spot'
+    expect(await salvarResponsaveisAction(OBRA, r3)).toEqual({ ok: false, erro: 'Obra não encontrada' })
+  })
+  it('OBRAS_PARAMETROS do banco vira a mensagem de só admin', async () => {
+    erroBanco = { message: 'OBRAS_PARAMETROS: x', code: '42501' }
+    expect(await salvarResponsaveisAction(OBRA, r3)).toEqual({ ok: false, erro: 'Só administrador altera os responsáveis da obra' })
   })
 })
 

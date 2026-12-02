@@ -11,8 +11,6 @@ const receitaProps = jest.fn()
 const orgProps = jest.fn()
 jest.mock('../_receita', () => ({ __esModule: true, default: (p: unknown) => (receitaProps(p), null) }))
 jest.mock('../_organograma', () => ({ __esModule: true, default: (p: unknown) => (orgProps(p), null) }))
-const coordProps = jest.fn()
-jest.mock('../_coordenador', () => ({ __esModule: true, default: (p: unknown) => (coordProps(p), null) }))
 
 import DadosDaObraPage from '../page'
 import { isAdmin } from '@/lib/auth/roles'
@@ -73,10 +71,15 @@ describe('Dados da obra: sem a tabela do organograma (SQL B/C não aplicado)', (
   })
 })
 
-describe('Dados da obra: coordenador (Leva 6b)', () => {
-  it('todos veem o coordenador; só admin recebe o campo editável', async () => {
+describe('Dados da obra: responsáveis da obra', () => {
+  it('mostra os três papéis, com "não definido" para coluna vazia', async () => {
     f.db.obras_obra[0].coordenador_email = 'coord@manfac.com.br'
-    await montar()
-    expect(coordProps).toHaveBeenCalledWith(expect.objectContaining({ obraId: OBRA, email: 'coord@manfac.com.br', admin: false }))
+    const { container } = await montar()
+    const t = container.textContent ?? ''
+    expect(t).toContain('Engenheiro')
+    expect(t).toContain('Coordenador')
+    expect(t).toContain('Controle operacional')
+    expect(t).toContain('coord@manfac.com.br')
+    expect(t).toContain('não definido')
   })
 })

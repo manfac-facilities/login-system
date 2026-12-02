@@ -8,7 +8,8 @@ import type { Destinatario, Lado, TipoEnvio } from '../configuracoes/_tipos'
 import type { AcessoPortal } from '../configuracoes/_tipos-portal'
 import ValorReceita from './_receita'
 import Organograma from './_organograma'
-import Coordenador from './_coordenador'
+import ResponsaveisLeitura from './_responsaveis'
+import { COLUNAS_RESPONSAVEIS, type ObraComResponsaveis } from '../../_lib/responsaveis'
 import type { OsReceita } from './_tipos'
 
 export const dynamic = 'force-dynamic'
@@ -49,7 +50,7 @@ export default async function DadosDaObraPage({ params }: { params: Promise<{ id
       : Promise.resolve({ data: [], error: null }),
     admin ? supabase.from('obras_portal_acesso').select('id, email, nome, ativo').eq('obra_id', id).order('email') : Promise.resolve({ data: [], error: null }),
     // Leitura própria: sem o SQL da leva 6b (coluna ausente) só o campo some, o resto da aba continua.
-    supabase.from('obras_obra').select('coordenador_email').eq('id', id).maybeSingle(),
+    supabase.from('obras_obra').select(COLUNAS_RESPONSAVEIS).eq('id', id).maybeSingle(),
   ])
   if (obrasR.error) return <Aviso>Não deu para ler a obra agora. Recarregue em instantes.</Aviso>
   const valores = !podeR.error && podeR.data === true
@@ -97,7 +98,11 @@ export default async function DadosDaObraPage({ params }: { params: Promise<{ id
         Só administrador edita. Engenheiro e supervisor veem; valores só para quem vê o Financeiro.
       </p>
       {!coordR.error ? (
-        <Coordenador obraId={id} admin={admin} email={((coordR.data as { coordenador_email?: string | null } | null)?.coordenador_email ?? null) || null} />
+        <ResponsaveisLeitura
+          engenheiro={((coordR.data as ObraComResponsaveis | null)?.engenheiro_email ?? null) || null}
+          coordenador={((coordR.data as ObraComResponsaveis | null)?.coordenador_email ?? null) || null}
+          controleOperacional={((coordR.data as ObraComResponsaveis | null)?.controle_operacional_email ?? null) || null}
+        />
       ) : null}
       {valores ? <ValorReceita obraId={id} oss={oss} admin={admin} /> : null}
       {/* Sem a tabela do organograma (SQL B/C não aplicado): pessoas = [] e tudo cai em "sem cadastro",

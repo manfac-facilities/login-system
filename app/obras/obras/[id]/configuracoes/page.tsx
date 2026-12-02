@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { isAdmin } from '@/lib/auth/roles'
 import { EstadoVazio } from '../../../_ui/primitivos'
+import { COLUNAS_RESPONSAVEIS } from '../../_lib/responsaveis'
 import Destinatarios from './_destinatarios'
 import ConfigObraForm from './_config'
+import ResponsaveisForm from './_responsaveis'
 import PesoAvancoForm from './_peso'
 import FeriadosObra from './_feriados'
 import DocumentosObra from './_documentos'
@@ -26,7 +28,7 @@ export default async function ConfiguracoesPage({ params }: { params: Promise<{ 
   }
 
   const [obraR, destR, ferR, v1R, docR, obrasR] = await Promise.all([
-    supabase.from('obras_obra').select('engenheiro_email, data_base, atividade_trava, peso_avanco').eq('id', id).maybeSingle(),
+    supabase.from('obras_obra').select(`${COLUNAS_RESPONSAVEIS}, data_base, atividade_trava, peso_avanco`).eq('id', id).maybeSingle(),
     supabase.from('obras_destinatario').select('id, email, nome, funcao, lado, tipos, ativo').eq('obra_id', id).order('email'),
     supabase
       .from('obras_feriado')
@@ -97,12 +99,19 @@ export default async function ConfiguracoesPage({ params }: { params: Promise<{ 
         <DocumentosObra obraId={id} itens={documentos} pode />
       </div>
       <div className="flex flex-col gap-6">
+        <ResponsaveisForm
+          obraId={id}
+          inicial={{
+            engenheiroEmail: obra?.engenheiro_email ?? null,
+            coordenadorEmail: obra?.coordenador_email ?? null,
+            controleOperacionalEmail: obra?.controle_operacional_email ?? null,
+          }}
+        />
         <ConfigObraForm
           obraId={id}
           admin
           baseSalva={!!v1R.data?.salva_em}
           inicial={{
-            engenheiroEmail: obra?.engenheiro_email ?? null,
             dataBase: obra?.data_base ?? null,
             atividadeTrava: obra?.atividade_trava ?? null,
           }}
