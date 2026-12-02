@@ -15,7 +15,15 @@ export const runtime = 'nodejs'
 
 const BUCKET = 'obras-ciclo'
 const TAMANHO_MAXIMO = 10 * 1024 * 1024
-const EXTENSOES = ['msg', 'eml', 'pdf', 'png', 'jpg'] // extensaoDe normaliza jpeg → jpg
+// Tipo gravado no storage pela extensão, nunca o declarado pelo navegador (extensaoDe normaliza jpeg → jpg).
+const TIPO: Record<string, string> = {
+  msg: 'application/vnd.ms-outlook',
+  eml: 'message/rfc822',
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+}
+const EXTENSOES = Object.keys(TIPO)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -58,7 +66,7 @@ export async function POST(request: Request) {
     caminho = `provas/${obraId}/${crypto.randomUUID()}-${nomeSaneado(arquivo.name)}`
     const { error } = await createAdminClient()
       .storage.from(BUCKET)
-      .upload(caminho, arquivo, { contentType: arquivo.type || undefined, upsert: false })
+      .upload(caminho, arquivo, { contentType: TIPO[extensaoDe(arquivo.name)], upsert: false })
     if (error) return falha(400, `Não consegui guardar a prova: ${error.message}`)
   }
 

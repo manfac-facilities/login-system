@@ -161,6 +161,11 @@ describe('POST /api/obras/ciclo/conferencia', () => {
     expect(fromStorage).toHaveBeenCalledWith('obras-ciclo')
     const caminho = upload.mock.calls[0][0] as string
     expect(caminho).toMatch(/^conferencias\/[0-9a-f-]{36}-Relatorio_desk\.xlsx$/)
+    // tipo pela extensão (.xlsx), não o declarado pelo navegador (o File do teste não declara nenhum)
+    expect(upload.mock.calls[0][2]).toEqual({
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      upsert: false,
+    })
 
     expect(rpc).toHaveBeenCalledTimes(1)
     const [nome, args] = rpc.mock.calls[0]

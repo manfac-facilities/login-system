@@ -16,6 +16,8 @@ export default function LinkProva({ provaId, nome }: { provaId: string; nome: st
         onClick={() => {
           // Aba aberta de forma síncrona no clique: depois do await o navegador a bloquearia.
           const w = window.open('', '_blank')
+          // A aba da prova não ganha acesso a esta (sem noopener o window.open devolveria null).
+          if (w) w.opener = null
           iniciar(async () => {
             const r = await abrirProvaAction(provaId)
             if ('url' in r) {

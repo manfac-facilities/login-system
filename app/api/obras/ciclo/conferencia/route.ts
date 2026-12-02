@@ -23,6 +23,8 @@ export const runtime = 'nodejs'
 const BUCKET = 'obras-ciclo'
 const TAMANHO_MAXIMO = 25 * 1024 * 1024
 const LOTE = 500
+// Só .xlsx passa: o tipo gravado no storage vem da extensão, nunca do declarado pelo navegador.
+const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 const falha = (status: number, error: string) => NextResponse.json({ error }, { status })
 
@@ -132,7 +134,7 @@ export async function POST(request: Request) {
   const caminho = `conferencias/${crypto.randomUUID()}-${nomeSaneado(arquivo.name)}`
   const { error: erroUpload } = await createAdminClient()
     .storage.from(BUCKET)
-    .upload(caminho, arquivo, { contentType: arquivo.type || undefined, upsert: false })
+    .upload(caminho, arquivo, { contentType: TIPO_XLSX, upsert: false })
   if (erroUpload) return falha(400, `Não consegui guardar o arquivo: ${erroUpload.message}`)
 
   try {

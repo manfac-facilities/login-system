@@ -87,6 +87,21 @@ describe('POST /api/obras/ciclo/aprovacao', () => {
     expect(rpc).toHaveBeenCalledWith('obras_ciclo_registrar_aprovacao', {
       p_obra: OBRA, p_data: '2026-12-01', p_prova_caminho: caminho, p_prova_nome: 'E-mail da Analista ção.msg',
     })
+    expect(upload.mock.calls[0][2]).toEqual({ contentType: 'application/vnd.ms-outlook', upsert: false })
+  })
+
+  it('tipo gravado vem da extensão, não do declarado pelo navegador', async () => {
+    const casos: [string, string][] = [
+      ['a.eml', 'message/rfc822'], ['a.PDF', 'application/pdf'], ['a.png', 'image/png'],
+      ['a.jpg', 'image/jpeg'], ['a.jpeg', 'image/jpeg'],
+    ]
+    for (const [nome, tipo] of casos) {
+      upload.mockClear()
+      const f = new File(['x'], nome, { type: 'text/html' })
+      const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: f }))
+      expect(r.status).toBe(200)
+      expect(upload.mock.calls[0][2]).toEqual({ contentType: tipo, upsert: false })
+    }
   })
 
   it('erro da RPC vira 400 com a mensagem e remove o arquivo subido', async () => {
