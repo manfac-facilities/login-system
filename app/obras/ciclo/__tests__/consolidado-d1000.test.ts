@@ -15,6 +15,7 @@ async function planilha(linhas: unknown[][], aba = 'DETALHADO'): Promise<ArrayBu
 const linha = (o: Partial<LinhaConsolidado> = {}): LinhaConsolidado => ({
   numOs: '3158589',
   pedido: '4503245122',
+  pedidoIlegivel: null,
   nf: null,
   pagamento: null,
   valorCentavos: null,
@@ -48,6 +49,29 @@ describe('lerConsolidadoD1000', () => {
     expect(r.linhas.map((l) => l.numOs)).toEqual(['3158589', '3158590', null])
     expect(r.linhas[0]).toMatchObject({ pedido: '4503245122', valorCentavos: 100050, loja: 'Loja 1' })
     expect(r.linhas[1]).toMatchObject({ nf: 'NF1', pagamento: 'PAGO', dataAprovacao: '2026-11-02' })
+  })
+
+  it('célula de erro no PEDIDO (#N/A, direto ou resultado de fórmula) vira vazio e não gera atualiza', async () => {
+    const buf = await planilha([
+      [3158589, { error: '#N/A' }, null, null, 1000, null, 'Loja 1'],
+      [3158590, { formula: 'NA()', result: { error: '#N/A' } }, null, null, 20, null, 'Loja 2'],
+    ])
+    const r = await lerConsolidadoD1000(buf)
+    if ('error' in r) throw new Error(r.error)
+    expect(r.linhas.map((l) => [l.pedido, l.pedidoIlegivel])).toEqual([[null, null], [null, null]])
+    const itens = compararD1000(r.linhas, [os(), os({ id: 'id2', os: '3158590', valor: 20 })])
+    expect(itens.filter((i) => i.tipo === 'atualiza')).toEqual([])
+    expect(JSON.stringify(itens)).not.toContain('[object Object]')
+  })
+
+  it('pedido "abc" não é aceito: vira div_pedido_ilegivel e segura a OS', async () => {
+    const r = await lerConsolidadoD1000(await planilha([[3158589, 'abc', null, null, 1000, null, 'Loja 1']]))
+    if ('error' in r) throw new Error(r.error)
+    expect(r.linhas[0]).toMatchObject({ pedido: null, pedidoIlegivel: 'abc' })
+    const itens = compararD1000(r.linhas, [os()])
+    expect(itens).toEqual([
+      expect.objectContaining({ tipo: 'divergencia', regra: 'div_pedido_ilegivel', mudanca: null, texto: 'Pedido ilegível no consolidado' }),
+    ])
   })
 
   it('arquivo sem aba DETALHADO devolve erro "não parece o consolidado da Profarma"', async () => {
@@ -110,6 +134,12 @@ describe('compararD1000', () => {
     const l = linha({ nf: '1', valorCentavos: 1, dataAprovacao: '2026-11-02' })
     expect(compararD1000([l], [os({ etapa: 'cancelado' })]).map((i) => i.regra)).toEqual(['div_cancelada'])
     expect(compararD1000([l], [os({ etapa: 'faturado' })])).toEqual([])
+  })
+
+  it('pedido ilegível numa linha segura o pedido legível de outra (vai só no "seguraria")', () => {
+    const r = compararD1000([linha(), linha({ pedido: null, pedidoIlegivel: 'PED-1' })], [os()])
+    expect(r.map((i) => [i.tipo, i.regra])).toEqual([['divergencia', 'div_pedido_ilegivel']])
+    expect(r[0].texto).toBe('Pedido ilegível no consolidado; seguraria: gravar o pedido 4503245122')
   })
 
   it('linhas sem número ou de OS fora do hub são ignoradas', () => {

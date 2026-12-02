@@ -8,7 +8,8 @@ import type { EstadoEsperado, ItemConferencia, OsParaConferir } from './regras-d
 
 export type LinhaConsolidado = {
   numOs: string | null /* 7 dígitos ou null */
-  pedido: string | null
+  pedido: string | null /* só dígitos ou null */
+  pedidoIlegivel: string | null /* texto da célula PEDIDO que não é só dígitos */
   nf: string | null
   pagamento: string | null
   valorCentavos: number | null
@@ -19,9 +20,11 @@ export type LinhaConsolidado = {
 const ABA = 'DETALHADO'
 const ERRO = 'não parece o consolidado da Profarma'
 
+// Célula de erro (#N/A, #REF!...) e fórmula com resultado de erro viram vazio, nunca "[object Object]".
 function texto(v: ExcelJS.CellValue): string {
   if (v == null) return ''
   if (typeof v === 'object' && !(v instanceof Date)) {
+    if ('error' in v) return ''
     if ('result' in v) return texto(v.result as ExcelJS.CellValue)
     if ('richText' in v) return v.richText.map((r) => r.text).join('')
     if ('text' in v) return String(v.text)
@@ -69,15 +72,17 @@ export async function lerConsolidadoD1000(
   for (let i = 2; i <= ws.rowCount; i++) {
     const r = ws.getRow(i)
     const bruto = texto(cel(r, 'NUM OS'))
-    const pedido = texto(cel(r, 'PEDIDO')).replace(/\.0+$/, '') || null
+    const pedidoBruto = texto(cel(r, 'PEDIDO')).replace(/\.0+$/, '')
+    const pedido = /^\d+$/.test(pedidoBruto) ? pedidoBruto : null
     const nf = ouNulo(cel(r, 'NF'))
     const val = valor(cel(r, 'VALOR TOTAL'))
-    if (!bruto && !pedido && !nf && val === null) continue
+    if (!bruto && !pedidoBruto && !nf && val === null) continue
     const numOs = /^\d{7}$/.test(bruto.replace(/\.0+$/, '')) ? bruto.replace(/\.0+$/, '') : null
     if (!numOs) semNumeroDeOs++
     linhas.push({
       numOs,
       pedido,
+      pedidoIlegivel: pedidoBruto && !pedido ? pedidoBruto : null,
       nf,
       pagamento: ouNulo(cel(r, 'PAGAMENTO')),
       valorCentavos: val,
@@ -127,6 +132,8 @@ export function compararD1000(linhas: LinhaConsolidado[], hub: OsParaConferir[])
 
     const pedidosHub = pedidosDaOs(o.fatPedido)
     const divs: Array<[string, string]> = []
+
+    if (ls.some((l) => l.pedidoIlegivel)) divs.push(['div_pedido_ilegivel', 'Pedido ilegível no consolidado'])
 
     if (pedidosArquivo.length > 1) {
       divs.push(['div_pedido_diferente', `Mais de um pedido no consolidado: ${pedidosArquivo.join(', ')}`])
