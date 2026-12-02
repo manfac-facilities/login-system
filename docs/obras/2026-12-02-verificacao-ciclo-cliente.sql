@@ -1391,6 +1391,30 @@ exception when others then
 end $$;
 
 -- ============================================================
+-- Bucket obras-ciclo: sem policy em storage.objects, só o servidor (service role) lê e grava.
+-- Uma prova é posta no bucket como postgres; o usuário do Obras não a vê nem grava outra.
+-- ============================================================
+do $$
+declare v text; v_n int;
+begin
+  insert into storage.objects (bucket_id, name)
+  values ('obras-ciclo', 'provas/00000000-0000-4000-8000-0000000c1c11/11111111-1111-4111-8111-111111111111-teste-ciclo.pdf');
+  perform pg_temp.como('authenticated', 'usuario.obras@teste.invalid');
+  select count(*) into v_n from storage.objects where bucket_id = 'obras-ciclo';
+  v := v_n::text;
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('obras-ciclo', 'provas/00000000-0000-4000-8000-0000000c1c11/22222222-2222-4222-8222-222222222222-forjada.pdf');
+    v := v || '|passou';
+  exception when others then v := v || '|' || pg_temp.rec(sqlerrm, 'permission denied');
+  end;
+  raise exception 'ok:%', v;
+exception when others then
+  perform pg_temp.reg(28, 'bucket obras-ciclo: authenticated não lê (0 linhas) nem grava direto em storage.objects',
+    'ok:0|RECUSADO', sqlerrm);
+end $$;
+
+-- ============================================================
 -- Relatório (a tabela abaixo; no SQL Editor vale a mensagem do bloco final)
 -- ============================================================
 select n, teste, esperado, obtido,
@@ -1408,10 +1432,10 @@ begin
            filter (where not pg_temp.passou(obtido, esperado))
     into v_total, v_ok, v_falhas
     from _v;
-  if v_total <> 27 then
-    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 27 testes rodaram';
+  if v_total <> 28 then
+    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 28 testes rodaram';
   end if;
-  raise exception 'RESUMO: %/27 OK%  (rollback: nada foi gravado)', v_ok,
+  raise exception 'RESUMO: %/28 OK%  (rollback: nada foi gravado)', v_ok,
     case when v_falhas is null then '' else ' — FALHOU: ' || v_falhas end
     using errcode = 'P0001';
 end $$;

@@ -357,6 +357,20 @@ describe('sdd-sql-obras-ciclo-cliente.sql', () => {
     expect(sql.slice(iCommit)).toMatch(/' OK'/)
     expect(sql).toMatch(/ROLLBACK/)
   })
+
+  it('verificação 7 lista e reprova policy de storage que cita obras-ciclo ou que, em objects, não filtra por bucket_id', () => {
+    const verif = sql.slice(sql.indexOf('commit;')).replace(/--[^\n]*/g, ' ')
+    expect(verif).toMatch(/with storage_reprovadas\(policyname, cmd, motivo\) as \(/i)
+    expect(verif).toMatch(/schemaname = 'storage'/)
+    expect(verif).toMatch(/coalesce\(qual, ''\) like '%obras-ciclo%' or coalesce\(with_check, ''\) like '%obras-ciclo%'/)
+    expect(verif).toMatch(/tablename = 'objects'\s+and roles && array\['public', 'anon', 'authenticated'\]::name\[\]/)
+    expect(verif).toMatch(/\(qual is not null and qual not like '%bucket_id%'\)/)
+    expect(verif).toMatch(/\(with_check is not null and with_check not like '%bucket_id%'\)/)
+    expect(verif).toMatch(/\(qual is null and with_check is null\)/)
+    // a linha 7 traz os nomes das reprovadas e só passa sem nenhuma
+    expect(verif).toMatch(/\(7, '[^']+'\s+\|\| coalesce\(' — reprovadas: ' \|\| \(select string_agg\(policyname/)
+    expect(verif).toMatch(/not exists \(select 1 from storage_reprovadas\)\)/)
+  })
 })
 
 describe('docs/obras/2026-12-02-verificacao-ciclo-cliente.sql (roteiro com rollback forçado)', () => {
@@ -398,8 +412,24 @@ describe('docs/obras/2026-12-02-verificacao-ciclo-cliente.sql (roteiro com rollb
       'relatorio -> pendFat',
       'data de fechamento anterior à aprovação',
       'faturado em lote pelo service role',
+      'bucket obras-ciclo: authenticated não lê (0 linhas) nem grava direto em storage.objects',
     ]) {
       expect(roteiro).toContain(caso)
     }
+  })
+
+  it('caso do bucket: prova posta como postgres, authenticated conta 0 e o insert é recusado', () => {
+    const i = roteiro.indexOf('-- Bucket obras-ciclo: sem policy em storage.objects')
+    expect(i).toBeGreaterThan(roteiro.indexOf('-- <<< MIGRATION'))
+    const bloco = roteiro.slice(i, roteiro.indexOf('end $$;', i))
+    const iComo = bloco.indexOf("perform pg_temp.como('authenticated', 'usuario.obras@teste.invalid');")
+    expect(iComo).toBeGreaterThan(0)
+    // a prova entra antes da troca de papel (como postgres); depois, o select e o insert como authenticated
+    expect(bloco.indexOf("insert into storage.objects (bucket_id, name)\n  values ('obras-ciclo'")).toBeLessThan(iComo)
+    expect(bloco.slice(iComo)).toMatch(/select count\(\*\) into v_n from storage\.objects where bucket_id = 'obras-ciclo';/)
+    expect(bloco.slice(iComo)).toMatch(/insert into storage\.objects \(bucket_id, name\)\s+values \('obras-ciclo'/)
+    expect(bloco).toMatch(/'ok:0\|RECUSADO'/)
+    expect(roteiro).toMatch(/if v_total <> 28 then/)
+    expect(roteiro).toMatch(/raise exception 'RESUMO: %\/28 OK/)
   })
 })

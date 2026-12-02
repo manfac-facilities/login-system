@@ -753,8 +753,24 @@ commit;
 -- VERIFICAÇÃO — rodar depois do commit. A última linha é "RESUMO: N/N OK".
 -- Qualquer *** FALHOU *** = parar e não deployar.
 -- (A linha 11 confere a carga inicial: depois que o administrador mudar a configuração, ela deixa de valer.)
+-- (A linha 7 lista, no próprio texto, cada policy de storage reprovada e o motivo.)
 -- ============================================================
-with v(n, verificacao, ok) as (values
+with storage_reprovadas(policyname, cmd, motivo) as (
+  -- Policy que cita obras-ciclo, ou policy de storage.objects para public/anon/authenticated cuja
+  -- expressão (qual ou with_check) não filtra por bucket_id: as duas abririam o bucket obras-ciclo.
+  select policyname, cmd,
+         case when coalesce(qual, '') like '%obras-ciclo%' or coalesce(with_check, '') like '%obras-ciclo%'
+              then 'cita obras-ciclo' else 'sem bucket_id' end
+    from pg_policies
+   where schemaname = 'storage'
+     and (coalesce(qual, '') like '%obras-ciclo%' or coalesce(with_check, '') like '%obras-ciclo%'
+          or (tablename = 'objects'
+              and roles && array['public', 'anon', 'authenticated']::name[]
+              and ((qual is not null and qual not like '%bucket_id%')
+                   or (with_check is not null and with_check not like '%bucket_id%')
+                   or (qual is null and with_check is null))))
+),
+v(n, verificacao, ok) as (values
   (1, 'as oito tabelas obras_ciclo_* existem com RLS ligada',
       (select count(*) from pg_class
         where relnamespace = 'public'::regnamespace and relrowsecurity
@@ -784,10 +800,11 @@ with v(n, verificacao, ok) as (values
       and not has_table_privilege('authenticated', 'public.obras_ciclo_contato', 'delete')),
   (6, 'bucket obras-ciclo privado, 25 MB',
       exists (select 1 from storage.buckets where id = 'obras-ciclo' and not public and file_size_limit = 26214400)),
-  (7, 'nenhuma policy de storage cita obras-ciclo',
-      not exists (select 1 from pg_policies
-                   where schemaname = 'storage'
-                     and (coalesce(qual, '') like '%obras-ciclo%' or coalesce(with_check, '') like '%obras-ciclo%'))),
+  (7, 'storage: nenhuma policy cita obras-ciclo e nenhuma policy de objects para public/anon/authenticated fica sem bucket_id'
+      || coalesce(' — reprovadas: ' || (select string_agg(policyname || ' (' || cmd || ', ' || motivo || ')', '; '
+                                                          order by policyname)
+                                          from storage_reprovadas), ''),
+      not exists (select 1 from storage_reprovadas)),
   (8, 'as cinco funções: security definer com search_path = public',
       (select count(*) from pg_proc
         where oid in ('public.obras_ciclo_gravar_conferencia(text, text, text, int, int, jsonb, jsonb)'::regprocedure,
