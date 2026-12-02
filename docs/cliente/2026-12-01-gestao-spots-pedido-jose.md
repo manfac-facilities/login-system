@@ -23,3 +23,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 5 (sobre "o que eu produzi e não recebi")
 
 > o produzi e não recebi não precisa ser o faturado nao recebido, pode ser só o produzido (pendente faturamento + Fechar OS/Enviar Relatorio + Executado - aprovar OS)
+
+## Mensagem 6 (nova situação, enviada depois da pergunta "qual caminho você prefere?" sobre quem controla a etapa)
+
+> tem uma outra situação também a ser avaliada, hoje precisa ficar preenchendo o diario de obra, eu acho que isso está muito cansativo e acontece que as vezes a equipe executa a obra e envia no grupo as evndencias... cada equipe tem um grupo de whatsapp e sao muitos grupos, as vezes o cop não consegue acompanhar e passa batido uma obra que ja foi executada. como poderiamos fazer pra isso se atualizar, ou um agente buscar essa informação com a equipe?
