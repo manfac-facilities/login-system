@@ -1,5 +1,6 @@
 import type { ClienteConferencia, EtapaDoCiclo, OsCiclo } from './tipos'
 import { naoFaturadoCentavos, estaPulada, vezDaOS, type Vez } from './vez'
+import { diaSaoPaulo } from './hoje'
 
 export type Soma = { qtd: number; centavos: number }
 export type Faixa = 'ate7' | 'de8a30' | 'mais30' | 'semData'
@@ -92,7 +93,8 @@ export function montarPainelCiclo(oss: OsCiclo[], conferencias: UltimaConferenci
     porCliente,
     faixasPendFat,
     conferencias: conferencias.map((cf) => {
-      const dias = cf.criadoEm ? diasEntre(cf.criadoEm.slice(0, 10), hoje) : null
+      // criado_em é timestamptz: a data que conta é a de São Paulo (a de hoje também é), não a de UTC
+      const dias = cf.criadoEm ? diasEntre(diaSaoPaulo(cf.criadoEm), hoje) : null
       return { cliente: cf.cliente, dias, vencida: dias === null || dias > cf.diasAviso }
     }),
     puladas,

@@ -75,7 +75,7 @@ function adminFalso() {
 
 jest.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => createAdminClientMock() }))
 jest.mock('@/app/obras/obras/_lib/enviar', () => ({ enviarEmail: (p: unknown) => enviarEmailMock(p) }))
-jest.mock('@/app/obras/ciclo/_lib/hoje', () => ({ hojeSaoPaulo: () => '2026-12-07' }))
+jest.mock('@/app/obras/ciclo/_lib/hoje', () => ({ ...jest.requireActual('@/app/obras/ciclo/_lib/hoje'), hojeSaoPaulo: () => '2026-12-07' }))
 jest.mock('@/app/obras/sincronizar/_execucao', () => ({
   prepararExecucao: jest.fn(),
   executarExecucaoPreparada: jest.fn(),

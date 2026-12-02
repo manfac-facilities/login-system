@@ -42,7 +42,7 @@ describe('montarPainelCiclo', () => {
   it('conferência DPSP de 8 dias atrás vencida com aviso 7; D1000 de 26 dias não vencida com aviso 30; sem conferência = vencida', () => {
     const c = montarPainelCiclo([], [
       { cliente: 'DPSP', criadoEm: '2026-11-24T10:00:00Z', diasAviso: 7 },
-      { cliente: 'D1000', criadoEm: '2026-11-06', diasAviso: 30 },
+      { cliente: 'D1000', criadoEm: '2026-11-06T10:00:00Z', diasAviso: 30 },
     ], hoje).conferencias
     expect(c).toEqual([
       { cliente: 'DPSP', dias: 8, vencida: true },
@@ -50,6 +50,19 @@ describe('montarPainelCiclo', () => {
     ])
     const s = montarPainelCiclo([], [{ cliente: 'DPSP', criadoEm: null, diasAviso: 7 }], hoje).conferencias
     expect(s).toEqual([{ cliente: 'DPSP', dias: null, vencida: true }])
+  })
+
+  it('conferência às 23h de São Paulo conta como do próprio dia (não do dia seguinte em UTC)', () => {
+    const c = montarPainelCiclo([], [
+      // 01/12 23:00 em São Paulo = 02/12 02:00 em UTC
+      { cliente: 'DPSP', criadoEm: '2026-12-02T02:00:00Z', diasAviso: 7 },
+      // 24/11 23:00 em São Paulo: 8 dias até 02/12, vencida com aviso 7 (em UTC seriam 7 dias, em dia)
+      { cliente: 'D1000', criadoEm: '2026-11-25T02:00:00.000+00:00', diasAviso: 7 },
+    ], hoje).conferencias
+    expect(c).toEqual([
+      { cliente: 'DPSP', dias: 1, vencida: false },
+      { cliente: 'D1000', dias: 8, vencida: true },
+    ])
   })
 })
 

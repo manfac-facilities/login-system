@@ -7,14 +7,13 @@ import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { EstadoVazio } from '../../_ui/primitivos'
 import { lerTodasAsLinhas } from '../../_lib/ler-paginas'
 import { lerUltimasConferencias } from '../_lib/leitura'
-import { hojeSaoPaulo } from '../_lib/hoje'
+import { diaSaoPaulo, hojeSaoPaulo } from '../_lib/hoje'
 import type { ClienteConferencia } from '../_lib/tipos'
 import Conferencia, { type CartaoCliente, type ConferenciaLinha, type ItemLinha } from './_conferencia'
 
 export const dynamic = 'force-dynamic'
 
 const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000)
-const diaSaoPaulo = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
 
 type LinhaConferencia = {
   id: string

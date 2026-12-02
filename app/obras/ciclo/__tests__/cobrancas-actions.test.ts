@@ -24,7 +24,7 @@ jest.mock('@/lib/supabase/server', () => ({
 }))
 jest.mock('@/lib/auth/systemAccess', () => ({ hasSystemAccess: (...a: unknown[]) => hasSystemAccess(...a) }))
 jest.mock('@/lib/auth/roles', () => ({ isAdmin: (...a: unknown[]) => isAdmin(...a) }))
-jest.mock('../_lib/hoje', () => ({ hojeSaoPaulo: () => '2026-12-02' }))
+jest.mock('../_lib/hoje', () => ({ ...jest.requireActual('../_lib/hoje'), hojeSaoPaulo: () => '2026-12-02' }))
 
 import {
   adiarEnsaioAction,
