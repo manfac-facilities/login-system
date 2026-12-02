@@ -622,7 +622,7 @@ export default function Ficha({
   diario: DiarioRow[]
   remarcacoes: RemarcacaoNaFicha[]
   tarefas: TarefaRow[]
-  pessoas: Record<string, PessoaRow>
+  pessoas: Record<string, Pick<PessoaRow, 'nome' | 'iniciais' | 'area'>>
   fotos: Record<string, string>
   /** Quem pode ser responsável da obra, no bloco Cronograma. */
   responsaveis: readonly string[]

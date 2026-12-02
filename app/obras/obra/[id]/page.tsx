@@ -212,9 +212,9 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
     </Link>
   )
 
-  const mapaPessoas: Record<string, PessoaRow> = {}
+  const mapaPessoas: Record<string, Pick<PessoaRow, 'nome' | 'iniciais' | 'area'>> = {}
   listaPessoas.forEach((p) => {
-    mapaPessoas[p.chave] = p
+    mapaPessoas[p.chave] = { nome: p.nome, iniciais: p.iniciais, area: p.area }
   })
 
   /* ---------- modo Triagem ---------- */
@@ -249,7 +249,6 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
       if (a.path && a.signedUrl) fotos[a.path] = a.signedUrl
     })
   }
-
 
   // Financeiro só da OS SPOT (modalidade nula conta como SPOT, como a ficha). Cliente da sessão: as RPCs filtram por quem lê.
   const financeiro =
