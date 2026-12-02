@@ -84,12 +84,15 @@ export async function lerDeskDpsp(
 
   const cel = (r: ExcelJS.Row, nome: string) => (cols[nome] ? r.getCell(cols[nome]).value : null);
   const mapa = new Map<string, ChamadoDesk>();
+  const status = new Map<AcaoDesk, string>();
+  const fim = new Map<AcaoDesk, string | null>();
   let lidas = 0;
   for (let i = cab + 1; i <= ws.rowCount; i++) {
     const r = ws.getRow(i);
     const chamado = texto(cel(r, "Nº Chamado"));
     if (!/^\d{4}-\d{6}$/.test(chamado)) continue;
-    const sequencia = Number(texto(cel(r, "Sequência")));
+    const seqTxt = texto(cel(r, "Sequência"));
+    const sequencia = seqTxt === "" ? NaN : Number(seqTxt);
     if (!Number.isFinite(sequencia)) continue;
     lidas++;
     const bruto = cel(r, "VALOR TOTAL");
@@ -107,11 +110,18 @@ export async function lerDeskDpsp(
       mapa.set(chamado, c);
     }
     c.acoes.push(acao);
-    c.statusAtual = texto(cel(r, "Status Atual do Chamado - Nome")) || c.statusAtual;
-    c.dataFinalizacao = dataISO(cel(r, "Data de Finalização do Chamado")) ?? c.dataFinalizacao;
+    status.set(acao, texto(cel(r, "Status Atual do Chamado - Nome")));
+    fim.set(acao, dataISO(cel(r, "Data de Finalização do Chamado")));
   }
   const chamados = [...mapa.values()];
-  for (const c of chamados) c.acoes.sort((a, b) => a.sequencia - b.sequencia);
+  for (const c of chamados) {
+    c.acoes.sort((a, b) => a.sequencia - b.sequencia);
+    // statusAtual e dataFinalizacao: da linha de maior Sequência que tenha o valor
+    for (const a of [...c.acoes].reverse()) {
+      if (!c.statusAtual && status.get(a)) c.statusAtual = status.get(a)!;
+      if (!c.dataFinalizacao && fim.get(a)) c.dataFinalizacao = fim.get(a)!;
+    }
+  }
   return { chamados, lidas };
 }
 
