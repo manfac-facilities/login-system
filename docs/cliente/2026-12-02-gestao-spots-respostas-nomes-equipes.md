@@ -32,3 +32,16 @@ E o pedido de opinião sobre o mockup da agenda (Frente 2).
 ```
 
 Observação: 16 e 17 ficaram sem resposta nesta mensagem.
+
+## Segunda resposta do Jose (literal)
+
+Depois de eu mostrar as OS dos itens 4, 12 e 13, perguntar de novo o 7 e o 11 (dois "Luiz Eduardo" no Omie:
+10164890184 - 48.714.033 LUIZ EDUARDO SOUZA DE ALMEIDA e 10203375559 - Luiz Eduardo Bersot Dutra) e lembrar 16 e 17:
+
+```
+item 7 é o tiago alex mesmo, o item 11 é o 10164890184 - 48.714.033 LUIZ EDUARDO SOUZA DE ALMEIDA, os outros itens pode seguir. os outros OS eu vou validar quais são, me envia em html pra eu copiar o texto e enviar aos responsaveis
+```
+
+Leitura: 7 = 10204421473 - 65.273.227 TIAGO ALEX DA SILVA SOUZA; 11 = EDUMAQ é 10164890184 - 48.714.033 LUIZ EDUARDO
+SOUZA DE ALMEIDA; "os outros itens pode seguir" = 16 e 17 aprovados como sugeridos; 4, 12 e 13 (OS 3299977, 0526-008209,
+0926-016196, 3200068) ele valida com os responsáveis.
