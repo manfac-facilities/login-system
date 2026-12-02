@@ -28,7 +28,8 @@ nenhum e-mail saiu, nada foi enviado ao GitHub.** Tudo está pronto e conferido,
    - se o envio da prova (e-mail ou PDF) der resposta incerta, o arquivo **não é apagado**: pode sobrar um arquivo solto,
      mas nunca some prova de aprovação;
    - o upload recusa pedido sem tamanho declarado; "hoje" é sempre a data de São Paulo;
-   - a tabela de operadores (quem é o analista de cada OS) não tem tela, só edição por SQL.
+   - a tabela de operadores (a lista dos nossos operadores no desk da DPSP, que diz quais registros do desk são nossos)
+     não tem tela, só edição por SQL.
 3. **Autorizar aplicar o SQL principal** (`sdd-sql-obras-ciclo-cliente.sql`), depois o roteiro de verificação
    (`docs/obras/2026-12-02-verificacao-ciclo-cliente.sql`, roda e desfaz tudo sozinho). Confirmar o projeto `iyytcavcgukfjnjjrerx`.
 4. **Deploy do hub** (EasyPanel, clicar em Deploy; conferir o `Last-Modified` dos arquivos, não o painel).
@@ -45,7 +46,8 @@ nenhum e-mail saiu, nada foi enviado ao GitHub.** Tudo está pronto e conferido,
 - **Conferência com o cliente** (`/obras/ciclo/conferencia`): lê o relatório do desk da DPSP e o consolidado da D1000, mostra o que será atualizado e as divergências, e aplica em dois passos.
 - **Cobranças** (`/obras/ciclo/cobrancas`): ensaio por cliente, contatos, e-mails internos e histórico do que foi (ou não) enviado.
 - **E-mails automáticos**: resumo diário do Gabriel, extrato semanal ao cliente (com resposta para o endereço configurado), resumo da diretoria.
-- **Ficha da OS**: o bloco Esteira mostra a prova da aprovação e o pedido de faturamento, e abre o arquivo.
+- **Ficha da OS**: o bloco Esteira ganhou a fonte e a prova dos marcos aprovada, fechada no cliente e faturada (de onde
+  veio a data, ou "manual", e o arquivo que a comprova, que abre no clique). O pedido de faturamento já aparecia.
 
 ## O que NÃO foi aplicado
 
@@ -61,7 +63,25 @@ nenhum e-mail saiu, nada foi enviado ao GitHub.** Tudo está pronto e conferido,
 (R$ 3.614,40 no total). O arquivo move cada uma para "Fechar OS", confere o estado de cada OS antes, grava histórico
 ("Faxina 02/12: já aprovada") e **aborta tudo se uma só estiver diferente**. A lista foi relida do banco só com consulta
 de leitura, e os 18 ids conferem com o arquivo. Ficam de fora (para você decidir): as 7 OS com a aprovação inconsistente
-e os 384 textos padrão de pendência (isso é da Frente 2).
+(lista abaixo) e os 384 textos padrão de pendência (isso é da Frente 2).
+
+## Para conferir: 7 OS com aprovação marcada sem data
+
+OS SPOT em etapa do ciclo com "OS aprovada" marcado e sem data de aprovação (spec §6.8). Nada foi corrigido; lidas do
+banco em 02/12/2026 só com consulta de leitura.
+
+| OS | Cliente | Etapa |
+|---|---|---|
+| 1026-007544 | DPSP | Pendente faturamento |
+| 2889012 | D1000 | Pendente faturamento |
+| 2958522 | D1000 | Pendente faturamento |
+| 3158589 | D1000 | Pendente faturamento |
+| 3262058 | D1000 | Aprovar OS |
+| 3273277 | D1000 | Aprovar OS |
+| REPARO DE GERADORES -02 | D1000 | Pendente faturamento |
+
+A mesma consulta sem filtro de etapa devolve 55 OS: além destas 7, 45 já faturadas e 3 canceladas, que ficam fora do
+ciclo e não entram na lista. As duas em "Aprovar OS" aparecem na fila como vez do Gabriel (esperando aprovação do cliente).
 
 ## Simulação com o relatório real do desk de 27/11 (só leitura, nada gravado)
 
@@ -73,7 +93,7 @@ e os 384 textos padrão de pendência (isso é da Frente 2).
 
 ## Verificação feita
 
-- Suíte do Obras (`app/obras`, `app/api/obras`, `__tests__/sql-obras`, `__tests__/use-server-exports-async`): **205 suítes, 2.783 testes passaram, 1 pendente (todo), 0 falhas**.
+- Suíte do Obras (`app/obras`, `app/api/obras`, `__tests__/sql-obras`, `__tests__/use-server-exports-async`): **207 suítes, 2.797 testes passaram, 1 pendente (todo), 0 falhas** (depois das correções da revisão final).
 - `npx tsc --noEmit -p .`: sem erros.
 - Cada tarefa passou por revisão separada, com correções antes de seguir. O SQL ainda não rodou em banco real: por isso o roteiro de verificação do passo 3.
 
