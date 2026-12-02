@@ -6,10 +6,10 @@
  */
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { EstadoVazio } from '../../_ui/primitivos'
+import { EstadoVazio, Pill } from '../../_ui/primitivos'
 import type { OsCiclo } from '../_lib/tipos'
 import { diasNaEtapa, faixaDeEspera, filtrarFila, type FiltrosFila } from '../_lib/painel'
-import { vezDaOS, naoFaturadoCentavos, atualizaPor } from '../_lib/vez'
+import { vezDaOS, naoFaturadoCentavos, atualizaPor, estaPulada } from '../_lib/vez'
 import { COR_FAIXA, NOME_ETAPA, brl, dataBR } from '../_lib/formato'
 import { hojeSaoPaulo } from '../_lib/hoje'
 
@@ -118,6 +118,11 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
                     <td className="px-3 py-2">
                       {NOME_ETAPA[o.etapa]}
                       <div className="text-[11px] text-[#94a3b8]">{v.vez === 'gabriel' ? 'Gabriel' : 'COP'}</div>
+                      {estaPulada(o) ? (
+                        <div className="mt-1">
+                          <Pill cor="#f5a524">nota emitida, OS fora de pendente faturamento</Pill>
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 text-right">{brl(naoFaturadoCentavos(o))}</td>
                     <td className="px-3 py-2 text-right font-semibold" style={{ color: cor }}>
@@ -129,6 +134,8 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
                           {l.contato.nome}
                           {l.contato.semEmail ? <span className="ml-1 text-xs text-[#f5a524]">sem e-mail</span> : null}
                         </>
+                      ) : v.vez === 'gabriel' ? (
+                        <span className="text-[#f5a524]">sem contato cadastrado</span>
                       ) : (
                         <span className="text-[#94a3b8]">COP fecha no sistema do cliente</span>
                       )}
