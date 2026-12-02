@@ -1,5 +1,5 @@
 -- Cobranças agendadas do Ciclo do cliente (Gestão de SPOTs, Frente 1).
--- ESTADO: APLICADO em 02/12/2026 pelo Jose, depois do deploy (três jobs conferidos ativos). Projeto iyytcavcgukfjnjjrerx — confirme o ref.
+-- ESTADO: APLICADO em 02/12/2026 (três jobs conferidos ativos); a regra era aplicar depois do deploy e do ok do Jose. Projeto iyytcavcgukfjnjjrerx — confirme o ref.
 -- Spec: docs/superpowers/specs/2026-12-02-spots-frente1-ciclo-cliente-design.md (§6.5)
 -- Plano: docs/superpowers/plans/2026-12-02-spots-frente1-ciclo-cliente.md (Task 10)
 --
