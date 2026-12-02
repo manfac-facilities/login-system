@@ -25,3 +25,12 @@ export function naoFaturadoCentavos(o: OsCiclo): number {
 export function estaPulada(o: OsCiclo): boolean {
   return o.faturadoCentavos > 0 && o.etapa !== 'pendFat'
 }
+
+export function atualizaPor(o: OsCiclo): string {
+  const c = (o.cliente ?? '').trim().toUpperCase()
+  const dpsp = c === 'DPSP'
+  if (o.etapa === 'pendFat') return 'Nota do Financeiro'
+  if (o.etapa === 'relatorio') return 'COP'
+  if (o.etapa === 'aprovarOS' && !o.aprovacao) return dpsp ? 'Relatório do desk' : c === 'D1000' ? 'E-mail da analista' : 'Manual'
+  return dpsp ? 'COP ou relatório do desk' : 'COP'
+}

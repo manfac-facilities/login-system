@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 import { EstadoVazio } from '../../_ui/primitivos'
 import type { OsCiclo } from '../_lib/tipos'
 import { diasNaEtapa, faixaDeEspera, filtrarFila, type FiltrosFila } from '../_lib/painel'
-import { vezDaOS, naoFaturadoCentavos } from '../_lib/vez'
+import { vezDaOS, naoFaturadoCentavos, atualizaPor } from '../_lib/vez'
 import { COR_FAIXA, NOME_ETAPA, brl, dataBR } from '../_lib/formato'
 
 export type LinhaFila = {
@@ -100,6 +100,7 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
                 <th className="px-3 py-2">Contato do cliente</th>
                 <th className="px-3 py-2">Última cobrança</th>
                 <th className="px-3 py-2 text-right">Atualiza por</th>
+                <th className="px-3 py-2 text-right"><span className="sr-only">Ação</span></th>
               </tr>
             </thead>
             <tbody>
@@ -137,7 +138,8 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
                         <span className="text-[#94a3b8]">nunca cobrada</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right text-xs text-[#94a3b8]">{/* Task 4b: botão por linha */}</td>
+                    <td className="px-3 py-2 text-right text-xs text-[#94a3b8]">{atualizaPor(o)}</td>
+                    <td className="px-3 py-2 text-right">{/* Task 4b: botão de ação por linha */}</td>
                   </tr>
                 )
               })}

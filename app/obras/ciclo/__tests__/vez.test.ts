@@ -1,4 +1,4 @@
-import { vezDaOS, naoFaturadoCentavos, estaPulada } from '../_lib/vez'
+import { vezDaOS, naoFaturadoCentavos, estaPulada, atualizaPor } from '../_lib/vez'
 import type { OsCiclo } from '../_lib/tipos'
 
 const base: OsCiclo = {
@@ -37,5 +37,21 @@ describe('estaPulada', () => {
     expect(estaPulada({ ...base, etapa: 'fecharOS', faturadoCentavos: 500 })).toBe(true)
     expect(estaPulada({ ...base, etapa: 'pendFat', faturadoCentavos: 500 })).toBe(false)
     expect(estaPulada(base)).toBe(false)
+  })
+})
+
+describe('atualizaPor', () => {
+  it('aprovarOS sem aprovação: DPSP, D1000 e outros', () => {
+    expect(atualizaPor(base)).toBe('Relatório do desk')
+    expect(atualizaPor({ ...base, cliente: 'D1000' })).toBe('E-mail da analista')
+    expect(atualizaPor({ ...base, cliente: 'Outro' })).toBe('Manual')
+  })
+  it('aprovarOS já aprovada ou fecharOS: DPSP e demais', () => {
+    expect(atualizaPor({ ...base, aprovacao: '2026-11-02' })).toBe('COP ou relatório do desk')
+    expect(atualizaPor({ ...base, etapa: 'fecharOS', cliente: 'D1000' })).toBe('COP')
+  })
+  it('pendFat e relatorio', () => {
+    expect(atualizaPor({ ...base, etapa: 'pendFat' })).toBe('Nota do Financeiro')
+    expect(atualizaPor({ ...base, etapa: 'relatorio' })).toBe('COP')
   })
 })
