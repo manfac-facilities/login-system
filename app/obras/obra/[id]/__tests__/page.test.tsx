@@ -98,6 +98,7 @@ function mockRespostas(respostas: {
   outras?: { data: unknown; error: unknown }
   motivos?: { data: unknown; error: unknown }
   historico?: { data: unknown; error: unknown }
+  provas?: { data: unknown; error: unknown }
 }) {
   const porTabela: Record<string, { data: unknown; error: unknown }> = {
     obras_obra: respostas.outras ?? OK,
@@ -107,6 +108,7 @@ function mockRespostas(respostas: {
     obras_pessoa: respostas.pessoas ?? OK,
     obras_motivo_remarcacao: respostas.motivos ?? OK,
     obras_historico: respostas.historico ?? OK,
+    obras_ciclo_prova: respostas.provas ?? OK,
   }
   const respostaObraPrincipal = respostas.obra ?? { data: linhaObra(), error: null }
 
@@ -157,6 +159,16 @@ describe('FichaDaObraPage — item 6: erro de consulta não vira "obra não enco
   it('erro no histórico (obras_historico) também lança — não é mais engolido em silêncio', async () => {
     mockRespostas({ historico: { data: null, error: { message: 'RLS' } } })
     await expect(FichaDaObraPage({ params })).rejects.toThrow(/Falha ao carregar a ficha/)
+  })
+
+  it('erro na leitura das provas NÃO derruba a ficha: renderiza com provas = null', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    mockRespostas({ provas: { data: null, error: { message: 'relation does not exist' } } })
+    const el = (await FichaDaObraPage({ params })) as { props: { children: unknown } }
+    expect(el).toBeDefined()
+    expect(notFound).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
   })
 
   it('tudo respondendo sem erro, a página não lança nem chama notFound()', async () => {

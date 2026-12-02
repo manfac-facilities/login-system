@@ -720,3 +720,34 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
 - **Descartado na revisão, com medição:** atividade nova com `updatedAt` nulo escapando de `updated_at>=` (o caso das OS em
   21/09). Em 30/11, 255 atividades têm `updatedAt` igual ao `createdAt` e as 428 OS abertas pelo Cockpit em 7 dias têm a
   atividade no espelho dele, que só lê atividades por `updated_at>=`: o Field preenche o campo na criação.
+
+## 02/12/2026 — Obras: cobranças agendadas do ciclo do cliente (`feat/spots-ciclo-cliente`, Task 10), deixado de propósito
+
+- **Duas chamadas simultâneas da rota podem mandar o mesmo extrato duas vezes** (`app/api/obras/ciclo/cobrancas/route.ts`,
+  `cobrarExtratos`): a rota confere "já saiu hoje?" antes de enviar e grava a linha depois. Execução repetida em sequência
+  não reenvia (teste), e o índice único `obras_ciclo_envio_uma_vez_por_dia` recusa a segunda linha `ok`, mas o e-mail já
+  terá saído. Só acontece com dois disparos no mesmo minuto (job duplicado com outro nome ou `curl` manual durante o cron).
+  Fechar de vez exige gravar a linha antes de enviar e atualizar depois.
+- **Uma nova tentativa de SMTP por envio, não por execução:** no extrato, cada cliente com falha espera 60 s; com dois
+  clientes falhando, a rota passa de 120 s e pode estourar os 180 s do `net.http_post` (a resposta em
+  `net._http_response` sai como timeout; não foi conferido se o servidor segue até gravar a linha depois do corte).
+- **"O que mudou" do resumo do Gabriel cobre só as últimas 24 h** (como o brief da Task 10 pede): na segunda-feira,
+  o que mudou no sábado não aparece.
+
+## 02/12/2026 — Obras: ciclo do cliente, fechamento (`feat/spots-ciclo-cliente`, Task 13), deixado de propósito
+
+- **A policy `obras access` em `obras_obra` é `ALL` e há grant de UPDATE em todas as colunas** (mapa
+  `docs/obras/2026-12-02-mapa-tecnico-frente1-spots.md` §1.4): qualquer usuário do Obras, pelo navegador, grava `etapa`,
+  `fat_nfse`, `fat_pedido` ou marcos **sem histórico**. O código novo grava por RPC, mas a brecha existe desde antes.
+  Fechar exige trocar a policy por leitura + RPC (muda schema e quebra telas que gravam direto): **decisão do Jose.**
+  Território de exceção (RLS/dinheiro): é dívida **conhecida e aberta**, não adiada por conveniência.
+- **Nota pulada não volta a ser tentada** (mapa §2.1): `obras_marcar_faturada` pula a OS que não está em `pendFat` e o
+  Financeiro não repete. A Frente 1 só avisa (pergunta 6 da §10); corrigir exige voltar a baixar a nota.
+- **`item.obra_id` da conferência não tem FK** (`obras_ciclo_conferencia_item`): se a OS for apagada, o item fica com id
+  solto. Rara; o painel não depende disso.
+- **Contatos do extrato sem `atualizado_por`/`atualizado_em`:** não há trilha de quem trocou um e-mail. `obras_ciclo_operador`
+  não tem tela de edição (só por SQL), embora a spec diga que o administrador edita.
+- **Detalhes menores dos reviews** (cada um com data no `progress.md` do ramo, `.superpowers/sdd/2026-12-02-spots-frente1-ciclo-cliente/`):
+  prova sem checagem de prefixo `provas/<obra>/`; motivo do histórico sem o nome do arquivo da conferência; data da conferência
+  tomada em UTC perto da meia-noite; título "Fila do Gabriel" fixo; "Dia X de 14" não acompanha o adiamento; rota de upload sem
+  `try/catch` no storage; regex de e-mail aceita domínio com ponto duplo; fila sem filtro na URL.
