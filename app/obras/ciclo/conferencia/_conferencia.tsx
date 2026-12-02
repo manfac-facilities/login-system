@@ -21,8 +21,12 @@ export type ConferenciaLinha = {
   lidas: number
   cruzadas: number
   situacao: 'lida' | 'aplicada'
-  atualizacoes: number
-  divergencias: number
+  paraAplicar: number
+  aplicadas: number
+  puladas: number
+  divPendentes: number
+  divIgnoradas: number
+  semNumeroDeOs: number | null
 }
 export type ItemLinha = {
   id: string
@@ -69,13 +73,15 @@ function Cartao({ c }: { c: CartaoCliente }) {
         cruzadas?: number
         atualizacoes?: number
         divergencias?: number
+        ignoradasAntes?: number
+        semNumeroDeOs?: number
       }
       if (!r.ok) {
         setErro(j.error ?? 'Não foi possível ler o arquivo.')
         return
       }
       setResumo(
-        `${j.lidas} linhas lidas, ${j.cruzadas} OS cruzadas: ${j.atualizacoes} atualizações e ${j.divergencias} divergências.`,
+        `${j.lidas} linhas lidas, ${j.cruzadas} OS cruzadas: ${j.atualizacoes} atualizações e ${j.divergencias} divergências${j.ignoradasAntes ? ` (${j.ignoradasAntes} já ignoradas antes, não voltam)` : ''}.${j.semNumeroDeOs !== undefined ? ` Linhas sem número de OS: ${j.semNumeroDeOs}.` : ''}`,
       )
       setArquivo(null)
       router.refresh()
@@ -148,7 +154,7 @@ function Divergencia({ i }: { i: ItemLinha }) {
         {i.resultado === 'pendente' ? (
           <span className="flex gap-2">
             {i.obraId ? (
-              <Link href={`/obras/obras/${i.obraId}`} className="rounded-md border border-[#1e3a5f] px-2 py-1 text-xs hover:border-[#f05a28]">
+              <Link href={`/obras/obra/${i.obraId}`} className="rounded-md border border-[#1e3a5f] px-2 py-1 text-xs hover:border-[#f05a28]">
                 Abrir OS
               </Link>
             ) : null}
@@ -207,6 +213,9 @@ function Resultado({ conf, itens }: { conf: ConferenciaLinha; itens: ItemLinha[]
           lido em {quando(conf.criadoEm)} · {conf.situacao === 'aplicada' ? 'aplicada' : 'ainda não aplicada'}
         </span>
       </h2>
+      {conf.semNumeroDeOs !== null ? (
+        <p className="text-xs text-[#94a3b8]">Linhas sem número de OS: {conf.semNumeroDeOs}</p>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-[#1e3a5f]">
         <h3 className="bg-[#0d2050] px-3 py-2 text-sm font-semibold text-[#e8eef7]">Vai atualizar ({atualiza.length})</h3>
@@ -335,9 +344,18 @@ export default function Conferencia({
                     <LinkArquivo id={h.id} nome={h.nomeArquivo} />
                   </td>
                   <td className="px-3 py-2">
-                    {h.situacao === 'aplicada'
-                      ? `${h.atualizacoes} atualizações aplicadas, ${h.divergencias} divergências`
-                      : `Lida, não aplicada: ${h.atualizacoes} atualizações, ${h.divergencias} divergências`}
+                    <div>
+                      {h.lidas} linhas lidas, {h.cruzadas} OS cruzadas
+                    </div>
+                    <div>
+                      {h.situacao === 'aplicada'
+                        ? `${h.aplicadas} aplicadas, ${h.puladas} puladas`
+                        : `${h.paraAplicar} para aplicar`}
+                    </div>
+                    <div>
+                      Divergências: {h.divPendentes} pendentes, {h.divIgnoradas} ignoradas
+                    </div>
+                    {h.semNumeroDeOs !== null ? <div>Linhas sem número de OS: {h.semNumeroDeOs}</div> : null}
                   </td>
                 </tr>
               ))}

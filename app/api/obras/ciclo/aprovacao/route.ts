@@ -28,7 +28,9 @@ export async function POST(request: Request) {
   if ((await hasSystemAccess(supabase, user.email, 'obras')) !== true) return falha(403, 'Sem acesso ao Gestão de Obras.')
 
   // Barra antes de ler o corpo: formData() carregaria tudo na memória. Folga de 0,5 MB do multipart.
-  const tamanho = Number(request.headers.get('content-length'))
+  const cl = request.headers.get('content-length')
+  if (cl === null || !/^\d+$/.test(cl)) return falha(400, 'Envio sem tamanho informado.')
+  const tamanho = Number(cl)
   if (tamanho > TAMANHO_MAXIMO + 512 * 1024) return falha(400, 'A prova passa de 10 MB.')
 
   let form: FormData

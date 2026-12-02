@@ -42,7 +42,9 @@ export async function POST(request: Request) {
   if ((await hasSystemAccess(supabase, user.email, 'obras')) !== true) return falha(403, 'Sem acesso ao Gestão de Obras.')
 
   // Barra antes de ler o corpo: formData() carregaria tudo na memória. Folga de 0,5 MB do multipart.
-  const tamanho = Number(request.headers.get('content-length'))
+  const cl = request.headers.get('content-length')
+  if (cl === null || !/^\d+$/.test(cl)) return falha(400, 'Envio sem tamanho informado.')
+  const tamanho = Number(cl)
   if (tamanho > TAMANHO_MAXIMO + 512 * 1024) return falha(400, 'O arquivo passa de 25 MB.')
 
   let form: FormData
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
 
   const chamados = 'chamados' in lido ? lido.chamados : []
   const linhas = 'linhas' in lido ? lido.linhas : []
+  const semNumeroDeOs = 'semNumeroDeOs' in lido ? lido.semNumeroDeOs : null
   const oss = [
     ...new Set(
       cliente === 'DPSP'
@@ -107,6 +110,22 @@ export async function POST(request: Request) {
   } else {
     itens = compararD1000(linhas, hub)
   }
+
+  // Divergência já ignorada só volta se o relatório trouxer algo diferente (mesmo os, regra e texto = não volta).
+  // Itens `atualiza` nunca são filtrados.
+  const { data: ignorados, error: erroIgnorados } = await supabase
+    .from('obras_ciclo_conferencia_item')
+    .select('os, regra, texto, obras_ciclo_conferencia!inner(cliente)')
+    .eq('obras_ciclo_conferencia.cliente', cliente)
+    .eq('tipo', 'divergencia')
+    .eq('resultado', 'ignorado')
+  if (erroIgnorados) return falha(500, `Não consegui ler as divergências já ignoradas: ${erroIgnorados.message}`)
+  const chave = (x: { os: string; regra: string; texto: string }) => JSON.stringify([x.os, x.regra, x.texto])
+  const jaIgnoradas = new Set(((ignorados ?? []) as { os: string; regra: string; texto: string }[]).map(chave))
+  const total = itens.length
+  itens = itens.filter((i) => i.tipo !== 'divergencia' || !jaIgnoradas.has(chave(i)))
+  const ignoradasAntes = total - itens.length
+
   const atualizacoes = itens.filter((i) => i.tipo === 'atualiza').length
   const divergencias = itens.length - atualizacoes
 
@@ -123,7 +142,12 @@ export async function POST(request: Request) {
       p_nome: arquivo.name,
       p_lidas: lido.lidas,
       p_cruzadas: hub.length,
-      p_resumo: { atualizacoes, divergencias },
+      p_resumo: {
+        atualizacoes,
+        divergencias,
+        ignoradas_antes: ignoradasAntes,
+        ...(semNumeroDeOs !== null ? { sem_numero_de_os: semNumeroDeOs } : {}),
+      },
       p_itens: itens,
     })
     if (error) {
@@ -140,6 +164,8 @@ export async function POST(request: Request) {
       cruzadas: hub.length,
       atualizacoes,
       divergencias,
+      ignoradasAntes,
+      ...(semNumeroDeOs !== null ? { semNumeroDeOs } : {}),
     })
   } catch {
     // Resultado desconhecido (a conexão pode cair depois do commit): não apaga o arquivo.

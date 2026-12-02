@@ -11,6 +11,7 @@ const filtrosEq: Array<[string, unknown]> = []
 const lotesIn: Array<[string, unknown[]]> = []
 let hubRows: unknown[] = []
 let operadoresRows: unknown[] = []
+let ignoradosRows: unknown[] = []
 
 function consulta(tabela: string) {
   const q: Record<string, unknown> = {}
@@ -28,7 +29,11 @@ function consulta(tabela: string) {
     return q
   }
   q.then = (res: (v: unknown) => unknown) =>
-    res({ data: tabela === 'obras_obra' ? hubRows : operadoresRows, error: null })
+    res({
+      data:
+        tabela === 'obras_obra' ? hubRows : tabela === 'obras_ciclo_conferencia_item' ? ignoradosRows : operadoresRows,
+      error: null,
+    })
   return q
 }
 
@@ -65,7 +70,7 @@ async function desk(): Promise<File> {
 function req(campos: Record<string, string | File>) {
   const fd = new FormData()
   for (const [k, v] of Object.entries(campos)) fd.set(k, v)
-  return new Request('http://localhost/api/obras/ciclo/conferencia', { method: 'POST', body: fd })
+  return new Request('http://localhost/api/obras/ciclo/conferencia', { method: 'POST', headers: { 'content-length': '1000' }, body: fd })
 }
 
 beforeEach(() => {
@@ -76,6 +81,7 @@ beforeEach(() => {
     { id: 'obra-1', os: '1126-000001', etapa: 'aprovarOS', aprovacao: null, valor: '100.00', fat_pedido: null },
   ]
   operadoresRows = [{ nome: 'OP MANFAC' }]
+  ignoradosRows = []
   getUser.mockResolvedValue({ data: { user: { email: 'g@manfac.com.br' } } })
   hasSystemAccess.mockResolvedValue(true)
   upload.mockResolvedValue({ error: null })
@@ -117,6 +123,21 @@ describe('POST /api/obras/ciclo/conferencia', () => {
       }),
     )
     expect(r.status).toBe(400)
+    expect((await r.json()).error).toBe('O arquivo passa de 25 MB.')
+  })
+
+  it('Content-Length ausente, não numérico ou negativo 400 sem ler o corpo', async () => {
+    for (const cl of [null, 'abc', '-5']) {
+      const fd = new FormData()
+      fd.set('cliente', 'DPSP')
+      const r1 = new Request('http://localhost/x', { method: 'POST', headers: cl === null ? {} : { 'content-length': cl }, body: fd })
+      const spy = jest.spyOn(r1, 'formData')
+      const r = await POST(r1)
+      expect(r.status).toBe(400)
+      expect((await r.json()).error).toBe('Envio sem tamanho informado.')
+      expect(spy).not.toHaveBeenCalled()
+    }
+    expect(upload).not.toHaveBeenCalled()
   })
 
   it('desk no cartão da D1000 devolve o erro da leitura e não grava nada', async () => {
@@ -163,6 +184,41 @@ describe('POST /api/obras/ciclo/conferencia', () => {
     expect(lotesIn).toEqual([['os', ['1126-000001']]])
     const item = rpc.mock.calls[0][1].p_itens[0]
     expect(item.estado_esperado.valor).toBe(100)
+  })
+
+  it('divergência igual a uma ignorada antes não é gravada; texto diferente é', async () => {
+    hubRows = [{ id: 'obra-1', os: '1126-000001', etapa: 'aprovarOS', aprovacao: null, valor: '1.00', fat_pedido: null }]
+    await POST(req({ cliente: 'DPSP', arquivo: await desk() }))
+    const div = rpc.mock.calls[0][1].p_itens[0]
+    expect(div).toMatchObject({ tipo: 'divergencia', regra: 'div_valor' })
+
+    rpc.mockClear()
+    ignoradosRows = [{ os: div.os, regra: div.regra, texto: div.texto }]
+    let r = await POST(req({ cliente: 'DPSP', arquivo: await desk() }))
+    expect(rpc.mock.calls[0][1].p_itens).toEqual([])
+    expect(rpc.mock.calls[0][1].p_resumo).toMatchObject({ divergencias: 0, ignoradas_antes: 1 })
+    expect((await r.json()).ignoradasAntes).toBe(1)
+    expect(filtrosEq).toEqual(expect.arrayContaining([['obras_ciclo_conferencia_item.obras_ciclo_conferencia.cliente', 'DPSP'], ['obras_ciclo_conferencia_item.resultado', 'ignorado']]))
+
+    rpc.mockClear()
+    ignoradosRows = [{ os: div.os, regra: div.regra, texto: div.texto + ' (outro)' }]
+    r = await POST(req({ cliente: 'DPSP', arquivo: await desk() }))
+    expect(rpc.mock.calls[0][1].p_itens).toHaveLength(1)
+    expect(rpc.mock.calls[0][1].p_resumo).toMatchObject({ divergencias: 1, ignoradas_antes: 0 })
+  })
+
+  it('D1000: linhas sem número de OS vão no resumo e na resposta', async () => {
+    const wb = new ExcelJS.Workbook()
+    const ws = wb.addWorksheet('DETALHADO')
+    ws.addRow(['NUM OS', 'PEDIDO', 'NF', 'PAGAMENTO', 'VALOR TOTAL', 'DATA APROVAÇÂO ORÇAMENTO', 'Loja'])
+    ws.addRow([3158589, 4503245122, null, null, 10, null, 'Loja 1'])
+    ws.addRow(['sem número', '4503245124', null, null, 5, null, 'Loja 3'])
+    const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer
+    hubRows = []
+    const r = await POST(req({ cliente: 'D1000', arquivo: new File([buf], 'consolidado.xlsx') }))
+    expect(r.status).toBe(200)
+    expect((await r.json()).semNumeroDeOs).toBe(1)
+    expect(rpc.mock.calls[0][1].p_resumo).toMatchObject({ sem_numero_de_os: 1 })
   })
 
   it('falha da RPC remove o arquivo', async () => {

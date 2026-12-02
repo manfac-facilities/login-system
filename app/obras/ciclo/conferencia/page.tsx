@@ -5,6 +5,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { EstadoVazio } from '../../_ui/primitivos'
+import { lerTodasAsLinhas } from '../../_lib/ler-paginas'
 import { lerUltimasConferencias } from '../_lib/leitura'
 import { hojeSaoPaulo } from '../_lib/hoje'
 import type { ClienteConferencia } from '../_lib/tipos'
@@ -24,7 +25,7 @@ type LinhaConferencia = {
   lidas: number
   cruzadas: number
   situacao: 'lida' | 'aplicada'
-  resumo: { atualizacoes?: number; divergencias?: number } | null
+  resumo: { sem_numero_de_os?: number } | null
 }
 
 export default async function ConferenciaPage() {
@@ -49,28 +50,39 @@ export default async function ConferenciaPage() {
   if (historico.error) return <EstadoVazio>Não deu para carregar o histórico das conferências.</EstadoVazio>
 
   const confs = (historico.data ?? []) as LinhaConferencia[]
-  // Os itens são os da conferência mais recente de cada cliente: é o que ainda se aplica ou se resolve.
+  // Itens de todo o histórico (em páginas: o PostgREST corta em 1.000 linhas): dão os números reais de
+  // cada conferência e a lista da mais recente de cada cliente, que é o que ainda se aplica ou se resolve.
   const maisRecentes = (['DPSP', 'D1000'] as const)
     .map((c) => confs.find((x) => x.cliente === c))
     .filter((x): x is LinhaConferencia => !!x)
-  let itens: ItemLinha[] = []
-  if (maisRecentes.length) {
-    const { data, error } = await supabase
-      .from('obras_ciclo_conferencia_item')
-      .select('id, conferencia_id, obra_id, os, tipo, texto, resultado, motivo_resultado')
-      .in('conferencia_id', maisRecentes.map((x) => x.id))
-      .order('os', { ascending: true })
-    if (error) return <EstadoVazio>Não deu para carregar os itens da conferência.</EstadoVazio>
-    itens = ((data ?? []) as Array<{
-      id: string
-      conferencia_id: string
-      obra_id: string | null
-      os: string
-      tipo: 'atualiza' | 'divergencia'
-      texto: string
-      resultado: ItemLinha['resultado']
-      motivo_resultado: string | null
-    }>).map((i) => ({
+  type LinhaItem = {
+    id: string
+    conferencia_id: string
+    obra_id: string | null
+    os: string
+    tipo: 'atualiza' | 'divergencia'
+    texto: string
+    resultado: ItemLinha['resultado']
+    motivo_resultado: string | null
+  }
+  let todos: LinhaItem[] = []
+  if (confs.length) {
+    const ids = confs.map((c) => c.id)
+    const { data, error } = await lerTodasAsLinhas<LinhaItem>((de, ate, estavel) => {
+      const q = supabase
+        .from('obras_ciclo_conferencia_item')
+        .select('id, conferencia_id, obra_id, os, tipo, texto, resultado, motivo_resultado')
+        .in('conferencia_id', ids)
+      return (estavel ? q.order('id', { ascending: true }) : q).range(de, ate)
+    })
+    if (error || !data) return <EstadoVazio>Não deu para carregar os itens da conferência.</EstadoVazio>
+    todos = data
+  }
+  const idsRecentes = new Set(maisRecentes.map((x) => x.id))
+  const itens: ItemLinha[] = todos
+    .filter((i) => idsRecentes.has(i.conferencia_id))
+    .sort((a, b) => a.os.localeCompare(b.os))
+    .map((i) => ({
       id: i.id,
       conferenciaId: i.conferencia_id,
       obraId: i.obra_id,
@@ -80,7 +92,7 @@ export default async function ConferenciaPage() {
       resultado: i.resultado,
       motivo: i.motivo_resultado,
     }))
-  }
+  const conta = (id: string, f: (i: LinhaItem) => boolean) => todos.filter((i) => i.conferencia_id === id && f(i)).length
 
   const hoje = hojeSaoPaulo()
   const cartoes: CartaoCliente[] = ultimas.data.map((u) => {
@@ -97,8 +109,12 @@ export default async function ConferenciaPage() {
     lidas: c.lidas,
     cruzadas: c.cruzadas,
     situacao: c.situacao,
-    atualizacoes: c.resumo?.atualizacoes ?? 0,
-    divergencias: c.resumo?.divergencias ?? 0,
+    paraAplicar: conta(c.id, (i) => i.tipo === 'atualiza' && i.resultado === 'pendente'),
+    aplicadas: conta(c.id, (i) => i.tipo === 'atualiza' && i.resultado === 'aplicado'),
+    puladas: conta(c.id, (i) => i.tipo === 'atualiza' && i.resultado === 'pulado'),
+    divPendentes: conta(c.id, (i) => i.tipo === 'divergencia' && i.resultado === 'pendente'),
+    divIgnoradas: conta(c.id, (i) => i.tipo === 'divergencia' && i.resultado === 'ignorado'),
+    semNumeroDeOs: c.cliente === 'D1000' ? (c.resumo?.sem_numero_de_os ?? null) : null,
   }))
 
   return <Conferencia cartoes={cartoes} historico={historicoLinhas} itens={itens} />

@@ -23,7 +23,7 @@ const OBRA = '11111111-1111-4111-8111-111111111111'
 function req(campos: Record<string, string | File>) {
   const fd = new FormData()
   for (const [k, v] of Object.entries(campos)) fd.set(k, v)
-  return new Request('http://localhost/api/obras/ciclo/aprovacao', { method: 'POST', body: fd })
+  return new Request('http://localhost/api/obras/ciclo/aprovacao', { method: 'POST', headers: { 'content-length': '1000' }, body: fd })
 }
 
 beforeEach(() => {
@@ -109,6 +109,21 @@ describe('POST /api/obras/ciclo/aprovacao', () => {
     expect(spy).not.toHaveBeenCalled()
     expect(formData).not.toHaveBeenCalled()
     expect(upload).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('Content-Length ausente, não numérico ou negativo 400 sem ler o corpo', async () => {
+    for (const cl of [null, 'abc', '-5']) {
+      const fd = new FormData()
+      fd.set('obra_id', OBRA)
+      fd.set('data', '2026-12-01')
+      const r1 = new Request('http://localhost/x', { method: 'POST', headers: cl === null ? {} : { 'content-length': cl }, body: fd })
+      const spy = jest.spyOn(r1, 'formData')
+      const r = await POST(r1)
+      expect(r.status).toBe(400)
+      expect((await r.json()).error).toBe('Envio sem tamanho informado.')
+      expect(spy).not.toHaveBeenCalled()
+    }
     expect(rpc).not.toHaveBeenCalled()
   })
 
