@@ -1,0 +1,70 @@
+/**
+ * Registra a aprovação da D1000 (e-mail da analista) pela fila do Ciclo do cliente.
+ * multipart: obra_id, data (AAAA-MM-DD) e arquivo opcional (prova no bucket privado `obras-ciclo`).
+ *
+ * A RPC roda com o cliente do usuário (o JWT vira o `quem` do histórico); o upload usa o
+ * admin client, só depois da checagem de acesso.
+ */
+import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { hasSystemAccess } from '@/lib/auth/systemAccess'
+import { extensaoDe, nomeSaneado } from '@/app/obras/obras/_lib/documentos'
+
+export const runtime = 'nodejs'
+
+const BUCKET = 'obras-ciclo'
+const TAMANHO_MAXIMO = 10 * 1024 * 1024
+const EXTENSOES = ['msg', 'eml', 'pdf', 'png', 'jpg'] // extensaoDe normaliza jpeg → jpg
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+
+const falha = (status: number, error: string) => NextResponse.json({ error }, { status })
+
+export async function POST(request: Request) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user?.email) return falha(401, 'Sessão expirada. Entre de novo.')
+  if ((await hasSystemAccess(supabase, user.email, 'obras')) !== true) return falha(403, 'Sem acesso ao Gestão de Obras.')
+
+  let form: FormData
+  try {
+    form = await request.formData()
+  } catch {
+    return falha(400, 'Envio inválido.')
+  }
+  const obraId = form.get('obra_id')
+  const data = form.get('data')
+  const arquivo = form.get('arquivo')
+  if (typeof obraId !== 'string' || !UUID.test(obraId)) return falha(400, 'OS inválida.')
+  if (typeof data !== 'string' || !DATA.test(data)) return falha(400, 'Data inválida.')
+
+  const temArquivo = arquivo instanceof File && arquivo.size > 0
+  if (temArquivo) {
+    if (arquivo.size > TAMANHO_MAXIMO) return falha(400, 'A prova passa de 10 MB.')
+    if (!EXTENSOES.includes(extensaoDe(arquivo.name))) {
+      return falha(400, 'Tipo não aceito: use MSG, EML, PDF, PNG ou JPG.')
+    }
+  }
+
+  let caminho: string | null = null
+  if (temArquivo) {
+    caminho = `provas/${obraId}/${crypto.randomUUID()}-${nomeSaneado(arquivo.name)}`
+    const { error } = await createAdminClient()
+      .storage.from(BUCKET)
+      .upload(caminho, arquivo, { contentType: arquivo.type || undefined, upsert: false })
+    if (error) return falha(400, `Não consegui guardar a prova: ${error.message}`)
+  }
+
+  const { data: res, error } = await supabase.rpc('obras_ciclo_registrar_aprovacao', {
+    p_obra: obraId,
+    p_data: data,
+    p_prova_caminho: caminho,
+    p_prova_nome: temArquivo ? arquivo.name : null,
+  })
+  if (error) {
+    if (caminho) await createAdminClient().storage.from(BUCKET).remove([caminho])
+    return falha(400, error.message.replace(/^OBRAS_CICLO:\s*/, ''))
+  }
+  return NextResponse.json({ ok: true, etapa: (res as { etapa?: string } | null)?.etapa })
+}

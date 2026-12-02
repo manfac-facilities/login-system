@@ -1,15 +1,17 @@
 'use client'
 
 /**
- * A fila: filtros em memória sobre as OS já lidas pelo servidor. Somente
- * leitura; a coluna "Atualiza por" é onde a Task 4b põe o botão de aprovação.
+ * A fila: filtros em memória sobre as OS já lidas pelo servidor. Só escreve no
+ * registro da aprovação da D1000 (botão por linha).
  */
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { EstadoVazio } from '../../_ui/primitivos'
 import type { OsCiclo } from '../_lib/tipos'
 import { diasNaEtapa, faixaDeEspera, filtrarFila, type FiltrosFila } from '../_lib/painel'
 import { vezDaOS, naoFaturadoCentavos, atualizaPor } from '../_lib/vez'
 import { COR_FAIXA, NOME_ETAPA, brl, dataBR } from '../_lib/formato'
+import { hojeSaoPaulo } from '../_lib/hoje'
 
 export type LinhaFila = {
   os: OsCiclo
@@ -139,7 +141,7 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
                       )}
                     </td>
                     <td className="px-3 py-2 text-right text-xs text-[#94a3b8]">{atualizaPor(o)}</td>
-                    <td className="px-3 py-2 text-right">{/* Task 4b: botão de ação por linha */}</td>
+                    <td className="px-3 py-2 text-right">{o.cliente?.toUpperCase() === 'D1000' && o.etapa === 'aprovarOS' && !o.aprovacao ? <RegistrarAprovacao obraId={o.id} /> : null}</td>
                   </tr>
                 )
               })}
@@ -147,6 +149,94 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
           </table>
         </div>
       )}
+    </div>
+  )
+}
+
+const ACEITOS = '.msg,.eml,.pdf,.png,.jpg,.jpeg'
+
+function RegistrarAprovacao({ obraId }: { obraId: string }) {
+  const router = useRouter()
+  const [aberto, setAberto] = useState(false)
+  const [data, setData] = useState('')
+  const [arquivo, setArquivo] = useState<File | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const hoje = hojeSaoPaulo()
+
+  async function enviar() {
+    setEnviando(true)
+    setErro(null)
+    try {
+      const fd = new FormData()
+      fd.set('obra_id', obraId)
+      fd.set('data', data || hoje)
+      if (arquivo) fd.set('arquivo', arquivo)
+      const r = await fetch('/api/obras/ciclo/aprovacao', { method: 'POST', body: fd })
+      const j = (await r.json().catch(() => ({}))) as { error?: string }
+      if (!r.ok) {
+        setErro(j.error ?? 'Não foi possível registrar a aprovação.')
+        return
+      }
+      router.refresh()
+    } catch {
+      setErro('Falha de conexão. Tente de novo.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className="rounded-md border border-[#1e3a5f] px-2 py-1 text-xs text-[#e8eef7] hover:border-[#f05a28]"
+      >
+        Registrar aprovação do e-mail da analista
+      </button>
+    )
+  }
+  return (
+    <div className="flex flex-col items-end gap-1.5 text-xs">
+      <label className="flex items-center gap-1 text-[#94a3b8]">
+        Data da aprovação
+        <input
+          type="date"
+          value={data || hoje}
+          max={hoje}
+          onChange={(e) => setData(e.target.value)}
+          className="rounded border border-[#1e3a5f] bg-[#0a1628] px-1.5 py-1 text-[#e8eef7]"
+        />
+      </label>
+      <label className="flex items-center gap-1 text-[#94a3b8]">
+        Prova (opcional)
+        <input
+          type="file"
+          accept={ACEITOS}
+          onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+          className="max-w-[14rem] text-[#e8eef7]"
+        />
+      </label>
+      {erro ? <p role="alert" className="max-w-[18rem] text-[#f5a524]">{erro}</p> : null}
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={enviando}
+          onClick={() => { setAberto(false); setErro(null) }}
+          className="rounded-md border border-[#1e3a5f] px-2 py-1 text-[#94a3b8] disabled:opacity-50"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={enviando}
+          onClick={enviar}
+          className="rounded-md bg-[#f05a28] px-2 py-1 text-white disabled:opacity-50"
+        >
+          {enviando ? 'Registrando…' : 'Registrar'}
+        </button>
+      </div>
     </div>
   )
 }

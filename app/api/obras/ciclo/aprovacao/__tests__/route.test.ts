@@ -1,0 +1,106 @@
+/** @jest-environment node */
+const getUser = jest.fn()
+const rpc = jest.fn()
+const upload = jest.fn()
+const remove = jest.fn()
+const fromStorage = jest.fn(() => ({ upload, remove }))
+const hasSystemAccess = jest.fn()
+
+jest.mock('@/lib/supabase/server', () => ({
+  createClient: async () => ({ auth: { getUser }, rpc }),
+}))
+jest.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => ({ storage: { from: fromStorage } }),
+}))
+jest.mock('@/lib/auth/systemAccess', () => ({
+  hasSystemAccess: (...a: unknown[]) => hasSystemAccess(...a),
+}))
+
+import { POST } from '../route'
+
+const OBRA = '11111111-1111-4111-8111-111111111111'
+
+function req(campos: Record<string, string | File>) {
+  const fd = new FormData()
+  for (const [k, v] of Object.entries(campos)) fd.set(k, v)
+  return new Request('http://localhost/api/obras/ciclo/aprovacao', { method: 'POST', body: fd })
+}
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  getUser.mockResolvedValue({ data: { user: { email: 'g@manfac.com.br' } } })
+  hasSystemAccess.mockResolvedValue(true)
+  upload.mockResolvedValue({ error: null })
+  remove.mockResolvedValue({ error: null })
+  rpc.mockResolvedValue({ data: { ok: true, etapa: 'fecharOS' }, error: null })
+})
+
+describe('POST /api/obras/ciclo/aprovacao', () => {
+  it('sem sessão 401', async () => {
+    getUser.mockResolvedValue({ data: { user: null } })
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01' }))
+    expect(r.status).toBe(401)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem acesso ao obras 403', async () => {
+    hasSystemAccess.mockResolvedValue(false)
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01' }))
+    expect(r.status).toBe(403)
+    expect(hasSystemAccess).toHaveBeenCalledWith(expect.anything(), 'g@manfac.com.br', 'obras')
+    expect(rpc).not.toHaveBeenCalled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('arquivo acima de 10 MB 400 sem chamar a RPC', async () => {
+    const grande = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'a.pdf', { type: 'application/pdf' })
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: grande }))
+    expect(r.status).toBe(400)
+    expect(rpc).not.toHaveBeenCalled()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('tipo fora da lista 400 sem chamar a RPC', async () => {
+    const f = new File(['x'], 'planilha.xlsx')
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: f }))
+    expect(r.status).toBe(400)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('sem arquivo: só chama a RPC, sem upload', async () => {
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01' }))
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ ok: true, etapa: 'fecharOS' })
+    expect(upload).not.toHaveBeenCalled()
+    expect(rpc).toHaveBeenCalledWith('obras_ciclo_registrar_aprovacao', {
+      p_obra: OBRA, p_data: '2026-12-01', p_prova_caminho: null, p_prova_nome: null,
+    })
+  })
+
+  it('com arquivo: sobe em obras-ciclo/provas/<obra>/<uuid>-<nome saneado> e chama a RPC com o caminho', async () => {
+    const f = new File(['x'], 'E-mail da Analista ção.msg')
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: f }))
+    expect(r.status).toBe(200)
+    expect(fromStorage).toHaveBeenCalledWith('obras-ciclo')
+    const caminho = upload.mock.calls[0][0] as string
+    expect(caminho).toMatch(new RegExp(`^provas/${OBRA}/[0-9a-f-]{36}-E-mail_da_Analista_cao\.msg$`))
+    expect(rpc).toHaveBeenCalledWith('obras_ciclo_registrar_aprovacao', {
+      p_obra: OBRA, p_data: '2026-12-01', p_prova_caminho: caminho, p_prova_nome: 'E-mail da Analista ção.msg',
+    })
+  })
+
+  it('erro da RPC vira 400 com a mensagem e remove o arquivo subido', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'OBRAS_CICLO: a OS já tem aprovação' } })
+    const f = new File(['x'], 'a.pdf')
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: f }))
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toContain('a OS já tem aprovação')
+    expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]])
+  })
+
+  it('obra_id ou data inválidos 400', async () => {
+    expect((await POST(req({ obra_id: 'x', data: '2026-12-01' }))).status).toBe(400)
+    expect((await POST(req({ obra_id: OBRA, data: '01/12/2026' }))).status).toBe(400)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
