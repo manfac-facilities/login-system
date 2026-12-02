@@ -12,9 +12,11 @@
 -- obras_historico. Qualquer OS fora do estado esperado aborta tudo (bloco único = transação única).
 -- Não mexe em aprovação, valor nem nos campos os_aprovada / marco_os_aprov.
 do $$
+<<faxina>> -- rótulo: na verificação final, faxina.motivo é a variável e h.motivo a coluna
 declare
   qm text := 'faxina-02-12 (Claude, a pedido do Jose Guilherme)';
   motivo text := 'Faxina 02/12: já aprovada';
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date; -- não current_date (UTC no banco)
   r record;
   o record;
   n int;
@@ -51,9 +53,9 @@ begin
     end if;
 
     update obras_obra set
-      etapa = 'fecharOS', etapa_por = qm, etapa_em = now(), desde_etapa = current_date, atualizacao = current_date,
-      marco_exec_fim = coalesce(marco_exec_fim, current_date),
-      marco_relatorio = coalesce(marco_relatorio, current_date)
+      etapa = 'fecharOS', etapa_por = qm, etapa_em = now(), desde_etapa = hoje, atualizacao = hoje,
+      marco_exec_fim = coalesce(marco_exec_fim, hoje),
+      marco_relatorio = coalesce(marco_relatorio, hoje)
     where id = o.id and etapa = 'aprovarOS';
     get diagnostics n = row_count;
     if n <> 1 then raise exception 'update não afetou exatamente 1 linha: %', r.os; end if;
@@ -62,11 +64,11 @@ begin
       values (o.id, 'Esteira', 'etapa', 'Executado - pendente aprovação OS', 'Fechar OS', motivo, qm);
     if o.marco_exec_fim is null then
       insert into obras_historico (obra_id, bloco, campo, de, para, motivo, quem)
-        values (o.id, 'Esteira', 'marco_exec_fim', null, to_char(current_date, 'DD/MM/YYYY'), motivo, qm);
+        values (o.id, 'Esteira', 'marco_exec_fim', null, to_char(hoje, 'DD/MM/YYYY'), motivo, qm);
     end if;
     if o.marco_relatorio is null then
       insert into obras_historico (obra_id, bloco, campo, de, para, motivo, quem)
-        values (o.id, 'Esteira', 'marco_relatorio', null, to_char(current_date, 'DD/MM/YYYY'), motivo, qm);
+        values (o.id, 'Esteira', 'marco_relatorio', null, to_char(hoje, 'DD/MM/YYYY'), motivo, qm);
     end if;
   end loop;
 
@@ -79,6 +81,6 @@ begin
     and etapa = 'aprovarOS' and aprovacao is not null;
   if n <> 0 then raise exception 'verificação: % OS D1000 aprovadas ainda em aprovarOS', n; end if;
 
-  select count(*) into n from obras_historico where quem = qm and motivo = 'Faxina 02/12: já aprovada' and campo = 'etapa';
+  select count(*) into n from obras_historico h where h.quem = qm and h.motivo = faxina.motivo and h.campo = 'etapa';
   if n <> esperadas then raise exception 'verificação: % linhas de histórico de etapa, esperado %', n, esperadas; end if;
 end $$;
