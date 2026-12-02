@@ -86,6 +86,9 @@ const REG = '11111111-1111-4111-8111-111111111111'
 const ENG = 'eng@manfac.com.br'
 const USU = 'usu@manfac.com.br'
 const ADM = 'adm@manfac.com.br'
+const COORD = 'coord@manfac.com.br'
+const COP = 'cop@manfac.com.br'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 
 const logar = (email: string | null) => getUserMock.mockResolvedValue({ data: { user: email ? { email } : null } })
 const horasAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
@@ -106,7 +109,7 @@ beforeEach(() => {
   seq = 0
   erroBanco = null
   db = {
-    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG, os: 'OS-1', loja: 'DP Macaé 3', cliente: 'DPSP' }],
+    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG, coordenador_email: ` ${COORD.toUpperCase()} `, controle_operacional_email: COP, os: 'OS-1', loja: 'DP Macaé 3', cliente: 'DPSP' }],
     obras_registro: [],
     obras_destinatario: [
       { obra_id: OBRA, email: 'cli@cliente.com', lado: 'cliente', tipos: ['diario', 'imediato'], ativo: true },
@@ -118,12 +121,12 @@ beforeEach(() => {
   }
   logar(USU)
   ;(isAdmin as jest.Mock).mockImplementation(async (_s, e: string) => e === ADM)
-  ;(hasSystemAccess as jest.Mock).mockImplementation(async (_s, e: string) => e === USU || e === ENG)
+  ;(hasSystemAccess as jest.Mock).mockImplementation(async (_s, e: string) => e === USU || e === ENG || e === COORD || e === COP)
   enviarEmailMock.mockImplementation(async ({ para }: { para: string[] }) => ({ ok: true, aceitos: para, falhas: [] }))
   lerObraGrandeMock.mockResolvedValue({
     ok: true,
     dados: {
-      obra: { id: OBRA, modalidade: 'obra', engenheiro_email: ENG, loja: 'DP Macaé 3', os: 'OS-1' },
+      obra: { id: OBRA, modalidade: 'obra', engenheiro_email: ENG, coordenador_email: ` ${COORD.toUpperCase()} `, controle_operacional_email: COP, loja: 'DP Macaé 3', os: 'OS-1' },
       impedimentos: [impedimento()],
       plano: [{ numero: 3, descricao: 'Forro' }],
     },
@@ -212,6 +215,19 @@ describe('enviarAtaAction', () => {
     expect(enviarEmailMock).not.toHaveBeenCalled()
   })
 
+  it.each([['coordenador', COORD], ['controle operacional', COP]])('%s envia a ata; nada de coluna de documento no envio', async (_n, quem) => {
+    semearAta()
+    logar(quem)
+    expect(await enviarAtaAction(OBRA, REG, ['cli@cliente.com'])).toEqual({ ok: true, enviados: 1 })
+    expect(db.obras_envio[0]).toMatchObject({ tipo: 'ata', registro_id: REG })
+    for (const c of ['rdo_id', 'semanal_id', 'relatorio_id']) expect(db.obras_envio[0][c]).toBeUndefined()
+  })
+
+  it('usuário sem papel recebe SO_RESPONSAVEL_ENVIA', async () => {
+    semearAta()
+    expect(await enviarAtaAction(OBRA, REG, ['cli@cliente.com'])).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+  })
+
   it('destinatário fora do cadastro (ou inativo) → recusa sem enviar', async () => {
     semearAta()
     logar(ENG)
@@ -260,6 +276,16 @@ describe('enviarImediataAction', () => {
   it('usuário comum não envia nem registra', async () => {
     expect((await enviarImediataAction(OBRA, entrada)).ok).toBe(false)
     expect(db.obras_registro).toHaveLength(0)
+  })
+
+  it.each([['coordenador', COORD], ['controle operacional', COP]])('%s envia a imediata', async (_n, quem) => {
+    logar(quem)
+    expect(await enviarImediataAction(OBRA, entrada)).toEqual({ ok: true, enviados: 2 })
+    for (const e of db.obras_envio) for (const c of ['rdo_id', 'semanal_id', 'relatorio_id']) expect(e[c]).toBeUndefined()
+  })
+
+  it('usuário sem papel recebe SO_RESPONSAVEL_ENVIA', async () => {
+    expect(await enviarImediataAction(OBRA, entrada)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
   })
 
   it('engenheiro: registra, manda cliente e interno (só tipo imediato e ativos) e loga', async () => {

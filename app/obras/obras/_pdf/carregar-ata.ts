@@ -36,7 +36,7 @@ export async function carregarPdfAta(
 ): Promise<PdfAtaCarregado> {
   if (!UUID.test(registroId)) return nao('Ata não encontrada')
   const [obraR, regR] = await Promise.all([
-    supabase.from('obras_obra').select('id, os, loja, descricao, cliente, engenheiro_email, modalidade').eq('id', obraId).maybeSingle(),
+    supabase.from('obras_obra').select('id, os, loja, descricao, cliente, engenheiro_email, coordenador_email, controle_operacional_email, modalidade').eq('id', obraId).maybeSingle(),
     supabase.from('obras_registro').select('*').eq('id', registroId).eq('obra_id', obraId).maybeSingle(),
   ])
   if (obraR.error || regR.error) return { ok: false, status: 500, erro: 'Não foi possível ler a ata' }
