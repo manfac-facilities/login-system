@@ -176,9 +176,11 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
     erroOutras,
     erroMotivos,
     erroHistorico,
-    erroProvas,
   ].find(Boolean)
   if (erro) throw new Error(`Falha ao carregar a ficha da obra: ${erro.message}`)
+
+  // Leitura acessória (a migration é manual): falha não derruba a ficha.
+  if (erroProvas) console.error('Falha ao ler obras_ciclo_prova:', erroProvas.message)
 
   if (!linha) notFound()
 
@@ -270,7 +272,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
         hoje={hojeISO()}
         edicoes={ultimasEdicoes((historico ?? []) as LinhaHistorico[])}
         historico={(historico ?? []) as LinhaHistorico[]}
-        provas={(provas ?? []) as { id: string; marco: string; nome: string; criado_em: string }[]}
+        provas={erroProvas ? null : ((provas ?? []) as { id: string; marco: string; nome: string; criado_em: string }[])}
         admin={await isAdmin(supabase, user.email)}
         financeiro={financeiro}
       />

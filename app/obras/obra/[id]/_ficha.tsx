@@ -253,12 +253,12 @@ function FonteEProva({
 }: {
   passo: string
   historico: LinhaHistorico[]
-  provas: ProvaDoMarco[]
+  provas: ProvaDoMarco[] | null
 }) {
   const m = CICLO_DO_PASSO[passo]
   if (!m) return null
   const f = fonteDoMarco(historico, m.campo)
-  const prova = provas
+  const prova = (provas ?? [])
     .filter((p) => p.marco === m.marco)
     .sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1))[0]
   return (
@@ -271,7 +271,9 @@ function FonteEProva({
         'Fonte: não registrada'
       )}{' '}
       ·{' '}
-      {prova ? (
+      {provas === null ? (
+        <span className="rounded border border-[#1e3a5f] px-1.5 py-px text-[10px]">prova indisponível</span>
+      ) : prova ? (
         <LinkProva provaId={prova.id} nome={prova.nome} />
       ) : (
         <span className="rounded border border-[#1e3a5f] px-1.5 py-px text-[10px]">sem prova</span>
@@ -291,7 +293,7 @@ function Esteira({
   hoje: string
   corrigir: CorrigirDataFechamento
   historico: LinhaHistorico[]
-  provas: ProvaDoMarco[]
+  provas: ProvaDoMarco[] | null
 }) {
   /* Obra cancelada (spec-cancelamento §6.3): a esteira congela. O passo zero
      diz onde ela parou e quando; os passos da ESTEIRA não se aplicam. */
@@ -632,7 +634,7 @@ export default function Ficha({
   /** As linhas de `obras_historico` desta obra, mais novas primeiro (item 1). */
   historico: LinhaHistorico[]
   /** Provas dos marcos do ciclo do cliente (`obras_ciclo_prova`). */
-  provas?: ProvaDoMarco[]
+  provas?: ProvaDoMarco[] | null
   /** Administrador vê o botão de reclassificar SPOT/OBRA. */
   admin?: boolean
   /** Financeiro da OS SPOT, lido no servidor; ausente = obra não é SPOT. */

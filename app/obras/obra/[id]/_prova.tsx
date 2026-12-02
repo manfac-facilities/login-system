@@ -13,15 +13,21 @@ export default function LinkProva({ provaId, nome }: { provaId: string; nome: st
         disabled={pendente}
         title={nome}
         className="text-[#f05a28] underline disabled:opacity-50"
-        onClick={() =>
+        onClick={() => {
+          // Aba aberta de forma síncrona no clique: depois do await o navegador a bloquearia.
+          const w = window.open('', '_blank')
           iniciar(async () => {
             const r = await abrirProvaAction(provaId)
             if ('url' in r) {
               setErro(null)
-              window.open(r.url, '_blank', 'noopener')
-            } else setErro(r.error)
+              if (w) w.location.href = r.url
+              else window.location.assign(r.url)
+            } else {
+              w?.close()
+              setErro(r.error)
+            }
           })
-        }
+        }}
       >
         prova
       </button>
