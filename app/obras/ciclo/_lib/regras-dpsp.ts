@@ -184,7 +184,7 @@ export function compararDpsp(chamados: ChamadoDesk[], hub: OsParaConferir[], ope
         regra: 'div_aprovada_fora_do_hub',
         estado_esperado: null,
         mudanca: null,
-        texto: `Aprovada no cliente em ${dataBR(apv.data)} e não está no hub`,
+        texto: `Aprovada no cliente em ${dataBR(apv.data)} e não está no hub como SPOT da DPSP`,
       })
     }
   }

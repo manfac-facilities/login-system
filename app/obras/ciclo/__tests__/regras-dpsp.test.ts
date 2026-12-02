@@ -229,7 +229,7 @@ describe('compararDpsp', () => {
         regra: 'div_aprovada_fora_do_hub',
         estado_esperado: null,
         mudanca: null,
-        texto: expect.stringContaining('01/08/2026'),
+        texto: 'Aprovada no cliente em 01/08/2026 e não está no hub como SPOT da DPSP',
       },
     ])
   })
