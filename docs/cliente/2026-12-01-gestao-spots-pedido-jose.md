@@ -35,3 +35,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 8 (resposta à pergunta "quem cuida, ou cuidaria, do ciclo com o cliente, da aprovação até a liberação para faturar?")
 
 > podemos considerar que o Gabriel cuidaria disso, dessa etapa de aprovação até a liberação pra faturar, e ai vamos ter esses disparos de um agente de cobrando as informações (mesmo que depois a gente aprimore esse agente no whatsapp)
+
+## Mensagem 9 (enviada depois da pergunta sobre o e-mail automático ao cliente: A automático, B um clique do Gabriel, C ensaio de 2 semanas)
+
+> um outro ponto para pensar, essas mudanças sao muitas melhorias e mexem em codigo real, estamos no meio de um processo de migração de estrutura dos sistemas para o hub novo, vc entende que seria melhor mexer nisso no hub antigo para aprimorarmos já de imediato, ou vamos mexer isso so no hub novo? levando em consideração que vamos demorar um tempo ate conseguir migrar tudo para o hub novo.
