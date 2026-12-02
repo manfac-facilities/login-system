@@ -32,8 +32,9 @@ const montar = (over: Partial<Parameters<typeof ValidarDiario>[0]> = {}) =>
 beforeEach(() => jest.clearAllMocks())
 
 describe('ValidarDiario', () => {
-  it('validador + rascunho: botões "Validar" e "Validar e enviar"', () => {
+  it('validador + rascunho: título "Validar e enviar", botões "Validar" e "Validar e enviar"', () => {
     montar()
+    expect(screen.getByRole('heading', { name: 'Validar e enviar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Validar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Validar e enviar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver prévia' })).toBeInTheDocument()
@@ -68,18 +69,27 @@ describe('ValidarDiario', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Só o engenheiro da obra ou um administrador valida o diário')
   })
 
-  it('não validador + rascunho: sem botão de validar, aguardando o engenheiro; a prévia continua', () => {
+  it('não validador + rascunho: título "Validação", sem botão de validar, aguardando o engenheiro; a prévia continua', () => {
     montar({ podeValidar: false })
+    expect(screen.getByRole('heading', { name: 'Validação' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Validar e enviar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Validar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Validar e enviar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enviar' })).not.toBeInTheDocument()
-    expect(screen.getByText('Aguardando a validação do engenheiro (eng@x)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Aguardando a validação do engenheiro (eng@x). Depois de validado, o botão Enviar aparece aqui.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver prévia' })).toBeInTheDocument()
   })
 
   it('não validador + rascunho, obra sem engenheiro: aguardando um administrador', () => {
     montar({ podeValidar: false, engenheiroEmail: null })
-    expect(screen.getByText('Aguardando a validação de um administrador (a obra não tem engenheiro).')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Validação' })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Aguardando a validação de um administrador (a obra não tem engenheiro). Depois de validado, o botão Enviar aparece aqui.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('validado: qualquer responsável vê "Enviar"; não tenta salvar', async () => {

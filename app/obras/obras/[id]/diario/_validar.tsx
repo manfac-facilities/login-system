@@ -83,14 +83,16 @@ export default function ValidarDiario({
   const botao =
     'flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
   const rascunho = estado === 'rascunho'
-  const aguardando = engenheiroEmail
-    ? `Aguardando a validação do engenheiro (${engenheiroEmail})`
-    : 'Aguardando a validação de um administrador (a obra não tem engenheiro).'
+  const aguardando = `${
+    engenheiroEmail
+      ? `Aguardando a validação do engenheiro (${engenheiroEmail}).`
+      : 'Aguardando a validação de um administrador (a obra não tem engenheiro).'
+  } Depois de validado, o botão Enviar aparece aqui.`
 
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col gap-3 rounded-xl border border-[#dadad8] bg-[#f6f6f5] p-3">
       <div>
-        <h3 className="font-bold text-[#00345e]">{rascunho ? 'Validar e enviar' : 'Enviar'}</h3>
+        <h3 className="font-bold text-[#00345e]">{!rascunho ? 'Enviar' : podeValidar ? 'Validar e enviar' : 'Validação'}</h3>
         <p className="text-sm text-[#5a7380]">
           {estado === 'enviado'
             ? `Diário enviado, mas ${pendentes ?? 0} destinatário(s) ainda não receberam. Enviar de novo manda só para eles.`

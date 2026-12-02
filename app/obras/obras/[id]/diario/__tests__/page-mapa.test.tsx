@@ -26,17 +26,23 @@ jest.mock('../_seletor-data', () => ({ __esModule: true, default: () => null }))
 jest.mock('../_vem-ai', () => ({ __esModule: true, default: () => null }))
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))
 
-function chain(): Record<string, unknown> {
+/** RDO do dia devolvido pela leitura de `obras_rdo` (null = ainda não iniciado). */
+let mockRdo: Record<string, unknown> | null = null
+function chain(tabela: string): Record<string, unknown> {
   const c: Record<string, unknown> = {}
   for (const m of ['select', 'eq', 'lt', 'order', 'limit', 'contains']) c[m] = () => c
-  c.maybeSingle = async () => ({ data: null, error: null })
+  c.maybeSingle = async () => ({ data: tabela === 'obras_rdo' ? mockRdo : null, error: null })
   c.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok)
   return c
 }
+const mockEmail = jest.fn()
+jest.mock('../../../_lib/email-diario', () => ({
+  montarEmailDiario: (p: unknown) => (mockEmail(p), { html: '<p>prévia</p>' }),
+}))
 jest.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { email: 'sup@manfac.com.br' } } }) },
-    from: () => chain(),
+    from: (t: string) => chain(t),
     storage: { from: () => ({ createSignedUrls: async () => ({ data: [] }) }) },
   }),
 }))
@@ -83,6 +89,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.spyOn(console, 'warn').mockImplementation(() => {})
   mockObra = OBRA_BASE
+  mockRdo = null
 })
 
 it('com mapa: passa a ronda ao diário e os ambientes ao form de impedimento', async () => {
@@ -136,5 +143,34 @@ describe('bloco "Validar e enviar" por papel na obra (sessão = sup@manfac.com.b
     mockObra = { ...OBRA_BASE, engenheiro_email: 'eng@manfac.com.br', coordenador_email: 'coord@manfac.com.br' }
     await abrir()
     expect(passosProps.mock.calls[0][0].validacao).toBeUndefined()
+  })
+})
+
+describe('prévia de RDO em rascunho: quem aparece como "validado por" (sessão = sup@manfac.com.br)', () => {
+  beforeEach(() => {
+    lerMapa.mockResolvedValue({ ok: false, erro: 'x' })
+    mockRdo = { id: 'r1', obra_id: 'o1', data: '2026-11-01', estado: 'rascunho', validado_por: null, validado_em: null }
+  })
+
+  it('não validador, obra com engenheiro: mostra o engenheiro, não a própria sessão', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: ' Eng@Manfac.com.br ', controle_operacional_email: 'sup@manfac.com.br' }
+    await abrir()
+    expect(mockEmail).toHaveBeenCalledTimes(1)
+    expect(mockEmail.mock.calls[0][0].validadoPor).toBe('Eng@Manfac.com.br')
+    expect(passosProps.mock.calls[0][0].validacao).toMatchObject({ previaHtml: '<p>prévia</p>', podeValidar: false })
+  })
+
+  it('não validador, obra sem engenheiro: texto neutro, nunca a própria sessão', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: null, controle_operacional_email: 'sup@manfac.com.br' }
+    await abrir()
+    expect(mockEmail).toHaveBeenCalledTimes(1)
+    expect(mockEmail.mock.calls[0][0].validadoPor).toBe('um administrador')
+    expect(mockEmail.mock.calls[0][0].validadoPor).not.toContain('sup@manfac.com.br')
+  })
+
+  it('validador (engenheiro): mostra a própria sessão, como antes', async () => {
+    mockObra = { ...OBRA_BASE, engenheiro_email: 'sup@manfac.com.br' }
+    await abrir()
+    expect(mockEmail.mock.calls[0][0].validadoPor).toBe('sup@manfac.com.br')
   })
 })

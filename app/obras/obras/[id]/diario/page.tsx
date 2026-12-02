@@ -220,8 +220,9 @@ export default async function DiarioObraPage({
         climaTarde: rdo.clima_tarde ?? null,
         avancos: avancosSalvos,
       },
-      // Rascunho visto por quem não valida: a prévia mostra quem vai validar, não a própria sessão.
-      validadoPor: rdo.validado_por ?? (papel.validador ? email : obra.engenheiro_email?.trim() || email),
+      // Rascunho visto por quem não valida: a prévia mostra quem vai validar (o engenheiro; sem ele, só um
+      // administrador valida), nunca a própria sessão.
+      validadoPor: rdo.validado_por ?? (papel.validador ? email : obra.engenheiro_email?.trim() || 'um administrador'),
       validadoEm: rdo.validado_em ?? new Date().toISOString(),
       diaN: diasUteisEntre(obra.data_base ?? data, data, feriados),
       fotosCid: comUrl.map((f) => ({ cid: f.id, legenda: f.legenda })),
