@@ -214,7 +214,7 @@ export default function FormRelatorio({
         </div>
       ) : null}
       {editavel && !podeValidar ? (
-        <p className="text-xs text-[#5a7380]">Você pode preparar o rascunho. O engenheiro valida; depois o botão Enviar aparece aqui.</p>
+        <p className="text-xs text-(--obra-muted-texto)">Você pode preparar o rascunho. O engenheiro valida; depois o botão Enviar aparece aqui.</p>
       ) : null}
       {podeEditar && podeValidar && estado === 'rascunho' ? (
         <div className="flex flex-col gap-1">

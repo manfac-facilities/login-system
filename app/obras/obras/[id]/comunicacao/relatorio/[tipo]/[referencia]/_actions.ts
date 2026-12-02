@@ -64,8 +64,9 @@ type Lado = 'cliente' | 'interno'
 const falha = (erro: string): Erro => ({ ok: false, erro })
 
 function erroBanco(acao: string, e: { message: string; code?: string }): Erro {
-  // Trigger OBRAS_RELATORIO: "só o engenheiro da obra ou administrador valida" (42501) — antes do 42501 genérico.
-  if (e.message.includes('administrador valida')) return falha(SO_VALIDADOR_RELATORIO)
+  // Trigger obras_relatorio_estado (sdd-sql-obras-responsaveis.sql): 42501 com "OBRAS_RELATORIO: só o engenheiro da
+  // obra ou administrador valida o relatório" — antes do 42501 genérico.
+  if (e.code === '42501' && e.message.includes('valida o relatório')) return falha(SO_VALIDADOR_RELATORIO)
   if (e.code === '42501' || e.message.includes('row-level security')) return falha(SO_RESPONSAVEL_ENVIA)
   if (e.message.includes('OBRAS_RELATORIO')) return falha(JA_VALIDADO)
   if (e.code === '23505') return falha('Outra pessoa criou este relatório agora. Recarregue a página.')

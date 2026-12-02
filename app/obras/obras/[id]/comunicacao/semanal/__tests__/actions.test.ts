@@ -239,6 +239,18 @@ describe('responsáveis: preparam e enviam; só o engenheiro ou o admin valida',
     expect(enviarEmailMock).not.toHaveBeenCalled()
     expect(db.obras_envio).toEqual([])
   })
+
+  it('a mesma mensagem sem o código 42501 não vira SO_VALIDADOR_RELATORIO', async () => {
+    db.obras_semanal = [semanal()]
+    recusar = (tabela, op, p) =>
+      tabela === 'obras_semanal' && op === 'update' && p.estado === 'validado'
+        ? { code: 'P0001', message: 'OBRAS_SEMANAL: só o engenheiro da obra ou administrador valida o relatório semanal' }
+        : null
+    const r = await validarSemanalAction(OBRA, SEG)
+    expect(r).not.toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/já validado/) })
+    expect(db.obras_semanal[0].estado).toBe('rascunho')
+  })
 })
 
 describe('salvarObservacoesSemanalAction', () => {

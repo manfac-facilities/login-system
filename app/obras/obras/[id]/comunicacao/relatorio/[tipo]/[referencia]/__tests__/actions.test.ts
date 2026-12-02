@@ -178,6 +178,7 @@ describe('guarda', () => {
     for (const [t, r] of [['semanal', '2026-10-26'], ['mensal', '2026-13'], ['mensal', '2026-1'], ['fase', '010'], ['fase', '1;drop'], ['entrega', 'x'], ['__proto__', 'entrega']]) {
       expect(await salvarRascunhoRelatorioAction(OBRA, t, r, entrada())).toEqual({ ok: false, erro: 'Relatório inválido' })
       expect(await validarEEnviarRelatorioAction(OBRA, t, r)).toEqual({ ok: false, erro: 'Relatório inválido' })
+      expect(await validarRelatorioAction(OBRA, t, r)).toEqual({ ok: false, erro: 'Relatório inválido' })
     }
     expect(lerObraGrandeMock).not.toHaveBeenCalled()
     expect(db.obras_relatorio).toEqual([])
@@ -263,6 +264,18 @@ describe('responsáveis: preparam e enviam; só o engenheiro ou o admin valida',
     expect(db.obras_relatorio[0].estado).toBe('rascunho')
     expect(enviarEmailMock).not.toHaveBeenCalled()
     expect(db.obras_envio).toEqual([])
+  })
+
+  it('a mesma mensagem sem o código 42501 não vira SO_VALIDADOR_RELATORIO', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    recusar = (tabela, op, p) =>
+      tabela === 'obras_relatorio' && op === 'update' && p.estado === 'validado'
+        ? { code: 'P0001', message: 'OBRAS_RELATORIO: só o engenheiro da obra ou administrador valida o relatório' }
+        : null
+    const r = await validarRelatorioAction(OBRA, 'fase', '10')
+    expect(r).not.toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/já validado/) })
+    expect(db.obras_relatorio[0].estado).toBe('rascunho')
   })
 })
 
