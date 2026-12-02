@@ -98,6 +98,28 @@ describe('POST /api/obras/ciclo/aprovacao', () => {
     expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]])
   })
 
+  it('Content-Length acima de 10,5 MB 400 sem ler o corpo, subir ou chamar a RPC', async () => {
+    const r0 = req({ obra_id: OBRA, data: '2026-12-01' })
+    const formData = jest.spyOn(r0, 'formData')
+    const r1 = new Request(r0.url, { method: 'POST', headers: { 'content-length': String(11 * 1024 * 1024) }, body: await r0.clone().text() })
+    const spy = jest.spyOn(r1, 'formData')
+    const r = await POST(r1)
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toContain('10 MB')
+    expect(spy).not.toHaveBeenCalled()
+    expect(formData).not.toHaveBeenCalled()
+    expect(upload).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('RPC que rejeita a promise: remove o arquivo e devolve 400 genérico', async () => {
+    rpc.mockRejectedValue(new Error('segredo interno'))
+    const r = await POST(req({ obra_id: OBRA, data: '2026-12-01', arquivo: new File(['x'], 'a.pdf') }))
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toBe('Não deu para registrar a aprovação.')
+    expect(remove).toHaveBeenCalledWith([upload.mock.calls[0][0]])
+  })
+
   it('obra_id ou data inválidos 400', async () => {
     expect((await POST(req({ obra_id: 'x', data: '2026-12-01' }))).status).toBe(400)
     expect((await POST(req({ obra_id: OBRA, data: '01/12/2026' }))).status).toBe(400)

@@ -27,6 +27,10 @@ export async function POST(request: Request) {
   if (!user?.email) return falha(401, 'Sessão expirada. Entre de novo.')
   if ((await hasSystemAccess(supabase, user.email, 'obras')) !== true) return falha(403, 'Sem acesso ao Gestão de Obras.')
 
+  // Barra antes de ler o corpo: formData() carregaria tudo na memória. Folga de 0,5 MB do multipart.
+  const tamanho = Number(request.headers.get('content-length'))
+  if (tamanho > TAMANHO_MAXIMO + 512 * 1024) return falha(400, 'A prova passa de 10 MB.')
+
   let form: FormData
   try {
     form = await request.formData()
@@ -56,15 +60,28 @@ export async function POST(request: Request) {
     if (error) return falha(400, `Não consegui guardar a prova: ${error.message}`)
   }
 
-  const { data: res, error } = await supabase.rpc('obras_ciclo_registrar_aprovacao', {
-    p_obra: obraId,
-    p_data: data,
-    p_prova_caminho: caminho,
-    p_prova_nome: temArquivo ? arquivo.name : null,
-  })
-  if (error) {
-    if (caminho) await createAdminClient().storage.from(BUCKET).remove([caminho])
-    return falha(400, error.message.replace(/^OBRAS_CICLO:\s*/, ''))
+  const removerProva = async () => {
+    if (!caminho) return
+    try {
+      await createAdminClient().storage.from(BUCKET).remove([caminho])
+    } catch {
+      // melhor esforço
+    }
   }
-  return NextResponse.json({ ok: true, etapa: (res as { etapa?: string } | null)?.etapa })
+  try {
+    const { data: res, error } = await supabase.rpc('obras_ciclo_registrar_aprovacao', {
+      p_obra: obraId,
+      p_data: data,
+      p_prova_caminho: caminho,
+      p_prova_nome: temArquivo ? arquivo.name : null,
+    })
+    if (error) {
+      await removerProva()
+      return falha(400, error.message.replace(/^OBRAS_CICLO:\s*/, ''))
+    }
+    return NextResponse.json({ ok: true, etapa: (res as { etapa?: string } | null)?.etapa })
+  } catch {
+    await removerProva()
+    return falha(400, 'Não deu para registrar a aprovação.')
+  }
 }
