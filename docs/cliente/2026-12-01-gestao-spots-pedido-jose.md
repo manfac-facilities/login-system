@@ -39,3 +39,7 @@ Texto literal enviado pelo Jose no chat, em duas mensagens. Anexo citado na segu
 ## Mensagem 9 (enviada depois da pergunta sobre o e-mail automático ao cliente: A automático, B um clique do Gabriel, C ensaio de 2 semanas)
 
 > um outro ponto para pensar, essas mudanças sao muitas melhorias e mexem em codigo real, estamos no meio de um processo de migração de estrutura dos sistemas para o hub novo, vc entende que seria melhor mexer nisso no hub antigo para aprimorarmos já de imediato, ou vamos mexer isso so no hub novo? levando em consideração que vamos demorar um tempo ate conseguir migrar tudo para o hub novo.
+
+## Mensagem 10 (resposta à divisão hub antigo x hub novo)
+
+> pode seguir com essa divisão, mas essa dor de qual equipe está ociosa agora e de cronograma realmente seria interessante avaliarmos agora uma implantação de algo que mesmo que seja menor...
