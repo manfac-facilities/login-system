@@ -751,3 +751,7 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   prova sem checagem de prefixo `provas/<obra>/`; motivo do histórico sem o nome do arquivo da conferência; data da conferência
   tomada em UTC perto da meia-noite; título "Fila do Gabriel" fixo; "Dia X de 14" não acompanha o adiamento; rota de upload sem
   `try/catch` no storage; regex de e-mail aceita domínio com ponto duplo; fila sem filtro na URL.
+- **Tela de contatos sem o campo "analista":** o formulário de Cobranças grava nome, e-mail e papel, mas não
+  `analista_cliente`, que liga o contato às OS daquele analista na fila. Em 02/12/2026 os 6 analistas (DPSP: LEANDRO,
+  AMANDA, ALINE, JUAN; D1000: FELIPE, LETICIA) foram ligados por SQL, a pedido do Jose. Contato novo de analista precisa do
+  mesmo ajuste até a tela ganhar o campo.
