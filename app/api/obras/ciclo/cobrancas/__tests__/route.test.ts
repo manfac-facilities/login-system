@@ -227,6 +227,24 @@ describe('extrato ao cliente', () => {
     ])
   })
 
+  it('ensaio vencido sem responder_para: continua indo só ao Gabriel, com o aviso no topo do e-mail e na linha', async () => {
+    tabelas.obras_ciclo_cliente[0] = cliente({ extrato: 'ensaio', ensaio_ate: '2026-12-01', responder_para: null })
+    const r = await POST(requisicao({ tipo: 'extrato' }))
+    expect(r.status).toBe(200)
+    expect(enviarEmailMock).toHaveBeenCalledTimes(1)
+    const p = enviarEmailMock.mock.calls[0][0]
+    const aviso = 'Não foi ao cliente: sem e-mail para as respostas (responder_para).'
+    expect(p.para).toEqual([GABRIEL])
+    expect(p.assunto).toMatch(/^\[ENSAIO\] /)
+    expect(p.html).toContain(aviso)
+    expect(p.html.indexOf(aviso)).toBeLessThan(p.html.indexOf('Segue a relação'))
+    expect(p.texto.split('\n')[0]).toBe(aviso)
+    expect(p.responderPara).toBeUndefined()
+    expect(envios()).toEqual([
+      expect.objectContaining({ cliente: 'DPSP', modo: 'ensaio', resultado: 'ok', detalhe: expect.stringContaining(aviso) }),
+    ])
+  })
+
   it('ensaio sem e-mail do Gabriel: nada sai e a linha diz por quê', async () => {
     tabelas.obras_ciclo_config[0].email_gabriel = null
     tabelas.obras_ciclo_cliente[0] = cliente({ extrato: 'ensaio', ensaio_ate: '2026-12-21' })

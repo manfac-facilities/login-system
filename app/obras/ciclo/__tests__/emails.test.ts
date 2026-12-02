@@ -37,6 +37,20 @@ describe('montarExtratoCliente', () => {
     expect(e.html).not.toContain('<script>')
     expect(e.html).toContain('&lt;script&gt;')
   })
+
+  it('ensaio com aviso mostra o aviso no topo, em HTML (escapado) e em texto; extrato de verdade nunca mostra', () => {
+    const aviso = 'Não foi ao cliente: sem e-mail para as respostas <responder_para>.'
+    const e = montarExtratoCliente({ ...p, ensaio: true, iriaPara: ['ana@dpsp.com'], itens: [item()], aviso })
+    expect(e.html).toContain('Não foi ao cliente: sem e-mail para as respostas &lt;responder_para&gt;.')
+    expect(e.html).not.toContain('<responder_para>')
+    // no topo: antes do aviso do ensaio e do corpo
+    expect(e.html.indexOf('Não foi ao cliente')).toBeLessThan(e.html.indexOf('Ensaio: este extrato iria para'))
+    expect(e.html.indexOf('Ensaio: este extrato iria para')).toBeLessThan(e.html.indexOf('Segue a relação'))
+    expect(e.texto.split('\n').slice(0, 2)).toEqual([aviso, 'Ensaio: este extrato iria para ana@dpsp.com'])
+
+    const real = montarExtratoCliente({ ...p, itens: [item()], aviso })
+    expect(`${real.html} ${real.texto}`).not.toContain('Não foi ao cliente')
+  })
 })
 
 describe('montarResumoGabriel', () => {

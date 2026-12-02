@@ -300,7 +300,14 @@ async function cobrarExtratos(admin: SupabaseClient, hoje: string, s: Saida) {
     }
     const ensaio = decisao.modo === 'ensaio'
     const para = ensaio ? decisao.para : unicos([...decisao.para, ...decisao.copia])
-    const email = montarExtratoCliente({ cliente: cfg.cliente, itens, ensaio, iriaPara: ensaio ? decisao.iriaPara : [], hoje })
+    const email = montarExtratoCliente({
+      cliente: cfg.cliente,
+      itens,
+      ensaio,
+      iriaPara: ensaio ? decisao.iriaPara : [],
+      hoje,
+      aviso: ensaio ? decisao.aviso : undefined,
+    })
     const r = await enviarComNovaTentativa(email, para, {
       nomeRemetente: 'Gabriel · Manfac',
       ...(decisao.modo === 'ativo' ? { responderPara: decisao.responderPara } : {}),

@@ -60,12 +60,17 @@ function tabela(cab: string[], linhas: string[][]) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>${th}</tr>${tr}</table>`
 }
 
+/**
+ * `aviso` (por que não foi ao cliente) é interno: só aparece no ensaio, que vai ao Gabriel,
+ * nunca no extrato de verdade.
+ */
 export function montarExtratoCliente(p: {
   cliente: string
   itens: ItemExtrato[]
   ensaio: boolean
   iriaPara: string[]
   hoje: string
+  aviso?: string
 }): EmailSimples {
   const assunto = `${p.ensaio ? '[ENSAIO] ' : ''}OS de SPOT aguardando aprovação ou liberação · ${p.cliente} · ${ddmm(p.hoje)}`
   const grupos = [
@@ -75,6 +80,7 @@ export function montarExtratoCliente(p: {
   const total = soma(grupos.flatMap((g) => g.itens))
   const qtd = grupos.reduce((a, g) => a + g.itens.length, 0)
   const avisoEnsaio = `Ensaio: este extrato iria para ${p.iriaPara.join(', ') || 'ninguém (sem destinatários)'}`
+  const avisos = p.ensaio ? [...(p.aviso ? [p.aviso] : []), avisoEnsaio] : []
 
   const corpo = [
     `<tr><td style="padding:12px 20px;font-size:14px">Segue a relação das OS de SPOT que estão com vocês. Por favor, responda este e-mail com os números das OS aprovadas ou liberadas para faturamento.</td></tr>`,
@@ -90,12 +96,12 @@ export function montarExtratoCliente(p: {
     faixa: 'MANFAC · SPOTS',
     titulo: 'OS de SPOT aguardando aprovação ou liberação',
     subtitulo: `${p.cliente} · ${dataBR(p.hoje)}`,
-    destaque: p.ensaio ? aviso(avisoEnsaio) : '',
+    destaque: avisos.map(aviso).join('\n'),
     corpo,
     rodape: 'Responda este e-mail com os números das OS aprovadas ou liberadas.',
   })
   const texto = [
-    ...(p.ensaio ? [avisoEnsaio, ''] : []),
+    ...(avisos.length ? [...avisos, ''] : []),
     `OS de SPOT aguardando aprovação ou liberação · ${p.cliente} · ${dataBR(p.hoje)}`,
     '',
     'Por favor, responda este e-mail com os números das OS aprovadas ou liberadas para faturamento.',

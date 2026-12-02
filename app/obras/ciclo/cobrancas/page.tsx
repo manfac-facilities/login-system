@@ -85,6 +85,7 @@ export default async function CobrancasPage() {
       ensaio: decisao.modo !== 'ativo',
       iriaPara: decisao.modo === 'ensaio' ? decisao.iriaPara : decisao.modo === 'ativo' ? [...decisao.para, ...decisao.copia] : [],
       hoje,
+      aviso: decisao.modo === 'ensaio' ? decisao.aviso : undefined,
     })
     return { config, decisao, qtdItens: itens.length, assunto: email.assunto, html: email.html, existe: !!l }
   })
