@@ -1,7 +1,9 @@
 /**
  * @jest-environment node
  *
- * Actions dos relatórios de período (Leva 4 §2.1): só engenheiro/admin (falha
+ * Actions dos relatórios de período (Leva 4 §2.1; responsáveis da obra §6.3):
+ * os responsáveis (engenheiro, coordenador, controle operacional) e o admin
+ * preparam o rascunho e enviam o validado; só engenheiro/admin valida (falha
  * fechada), tipo/referência estritos, fase indisponível sem etapa concluída,
  * highlights desmarcados fora do congelado/e-mail/PDF, ids (com numero) nunca
  * no lado cliente, destinatários por tipo, um obras_envio por lado com
@@ -12,6 +14,8 @@ import { obraPeriodo } from '../../../../../../_pdf/__tests__/fixtures/periodo'
 type Linha = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 let db: Record<string, Linha[]>
 let seq = 0
+/** Recusa simulada do banco (trigger): devolve o erro em vez de executar. */
+let recusar: (tabela: string, op: string, payload: Linha) => { message: string; code?: string } | null = () => null
 
 function construtor(tabela: string) {
   const filtros: ((l: Linha) => boolean)[] = []
@@ -19,6 +23,8 @@ function construtor(tabela: string) {
   let payload: Linha = {}
   const executar = (unico: boolean) => {
     const linhas = (db[tabela] ??= [])
+    const recusa = recusar(tabela, op, payload)
+    if (recusa) return { data: null, error: recusa }
     if (op === 'insert') {
       const nova = { id: `id-${++seq}`, estado: tabela === 'obras_relatorio' ? 'rascunho' : undefined, ...payload }
       linhas.push(nova)
@@ -86,12 +92,20 @@ jest.mock('@react-pdf/renderer', () => ({
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
 import { conteudoPeriodoValido } from '../../../../../../_lib/relatorio-periodo'
-import { salvarRascunhoRelatorioAction, sugerirObservacoesRelatorioIaAction, validarEEnviarRelatorioAction } from '../_actions'
+import {
+  salvarRascunhoRelatorioAction,
+  sugerirObservacoesRelatorioIaAction,
+  validarEEnviarRelatorioAction,
+  validarRelatorioAction,
+} from '../_actions'
 
 const OBRA = 'o1'
 const ENG = 'eng@manfac.com.br'
 const USU = 'usu@manfac.com.br'
 const ADM = 'adm@manfac.com.br'
+const COP = 'cop@manfac.com.br'
+const SO_VALIDADOR_RELATORIO = 'Só o engenheiro da obra ou um administrador valida o relatório'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 const logar = (email: string | null) => getUserMock.mockResolvedValue({ data: { user: email ? { email } : null } })
 const entrada = (over: Partial<{ observacoes: string; marcados: string[]; livre: string }> = {}) => ({
   observacoes: 'Fase entregue antes.',
@@ -105,8 +119,9 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockHoje = HOJE
   seq = 0
+  recusar = () => null
   db = {
-    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG }],
+    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG, coordenador_email: null, controle_operacional_email: COP }],
     obras_relatorio: [],
     obras_plano_semana: [],
     obras_restricao: [
@@ -166,6 +181,88 @@ describe('guarda', () => {
     }
     expect(lerObraGrandeMock).not.toHaveBeenCalled()
     expect(db.obras_relatorio).toEqual([])
+  })
+})
+
+describe('responsáveis: preparam e enviam; só o engenheiro ou o admin valida', () => {
+  it('controle operacional salva o rascunho', async () => {
+    logar(COP)
+    expect(await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())).toEqual({ ok: true })
+    expect(db.obras_relatorio).toEqual([expect.objectContaining({ obra_id: OBRA, tipo: 'fase', referencia: '10', observacoes: 'Fase entregue antes.' })])
+  })
+
+  it('controle operacional não valida', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    logar(COP)
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_relatorio[0].estado).toBe('rascunho')
+    expect(db.obras_relatorio[0].conteudo ?? null).toBeNull()
+  })
+
+  it('validarRelatorioAction do engenheiro congela sem enviar', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: true })
+    const r = db.obras_relatorio[0]
+    expect(r.estado).toBe('validado')
+    expect(conteudoPeriodoValido(r.conteudo.cliente, 'cliente', { tipo: 'fase', referencia: '10' })).toBe(true)
+    expect(conteudoPeriodoValido(r.conteudo.interno, 'interno', { tipo: 'fase', referencia: '10' })).toBe(true)
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
+    // Já validado: não valida de novo.
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: expect.stringMatching(/já validado/) })
+  })
+
+  it('validarEEnviarRelatorioAction: controle operacional com rascunho é recusado', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    logar(COP)
+    expect(await validarEEnviarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_relatorio[0].estado).toBe('rascunho')
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
+  })
+
+  it('validarEEnviarRelatorioAction: controle operacional com validado envia', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: true })
+    logar(COP)
+    expect(await validarEEnviarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: true, enviados: 3 })
+    expect(enviarEmailMock).toHaveBeenCalledTimes(2)
+    const r = db.obras_relatorio[0]
+    expect(r.estado).toBe('enviado')
+    expect(db.obras_envio).toEqual([
+      expect.objectContaining({ tipo: 'fase', relatorio_id: r.id, lado: 'cliente', resultado: 'ok' }),
+      expect.objectContaining({ tipo: 'fase', relatorio_id: r.id, lado: 'interno', resultado: 'ok' }),
+    ])
+    // A linha só aponta a coluna do próprio tipo (a guarda de obras_envio recusa o resto).
+    for (const e of db.obras_envio) {
+      expect(e).not.toHaveProperty('rdo_id')
+      expect(e).not.toHaveProperty('semanal_id')
+    }
+  })
+
+  it('usuário sem papel', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    logar(USU)
+    expect(await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada({ observacoes: 'x' }))).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await sugerirObservacoesRelatorioIaAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await validarEEnviarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(db.obras_relatorio[0]).toMatchObject({ estado: 'rascunho', observacoes: 'Fase entregue antes.' })
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('banco recusa a validação (42501, só o engenheiro valida): SO_VALIDADOR_RELATORIO, não "já validado"', async () => {
+    await salvarRascunhoRelatorioAction(OBRA, 'fase', '10', entrada())
+    recusar = (tabela, op, p) =>
+      tabela === 'obras_relatorio' && op === 'update' && p.estado === 'validado'
+        ? { code: '42501', message: 'OBRAS_RELATORIO: só o engenheiro da obra ou administrador valida o relatório' }
+        : null
+    expect(await validarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(await validarEEnviarRelatorioAction(OBRA, 'fase', '10')).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_relatorio[0].estado).toBe('rascunho')
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
   })
 })
 
@@ -261,6 +358,11 @@ describe('validarEEnviarRelatorioAction', () => {
   it('mensal no meio do mês: rascunho sim, validar não (só no último dia útil)', async () => {
     expect(await salvarRascunhoRelatorioAction(OBRA, 'mensal', '2026-11', entrada({ marcados: [] }))).toEqual({ ok: true })
     expect(await validarEEnviarRelatorioAction(OBRA, 'mensal', '2026-11')).toEqual({
+      ok: false,
+      erro: 'O relatório mensal só pode ser validado a partir de 30/11/2026 (último dia útil do mês)',
+    })
+    // "Validar" sem enviar segue a mesma data.
+    expect(await validarRelatorioAction(OBRA, 'mensal', '2026-11')).toEqual({
       ok: false,
       erro: 'O relatório mensal só pode ser validado a partir de 30/11/2026 (último dia útil do mês)',
     })

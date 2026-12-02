@@ -1,16 +1,24 @@
 'use client'
 
 /**
- * Rascunho do relatório de período (Leva 4 §2.1/§2.3): destaques automáticos
- * marcáveis + um destaque livre, observações da engenharia (IA opcional),
- * Salvar / Validar e enviar. Validar exige o rascunho SALVO (botão desabilitado
- * com alteração pendente; a action relê do banco). Os ids dos destaques só
- * servem para marcar/desmarcar aqui — nunca vão ao conteúdo do cliente.
+ * Rascunho do relatório de período (Leva 4 §2.1/§2.3; responsáveis da obra
+ * §6.3): destaques automáticos marcáveis + um destaque livre, observações da
+ * engenharia (IA opcional), Salvar / Validar / Validar e enviar / Enviar.
+ * Responsável (engenheiro, coordenador, controle operacional ou admin) prepara
+ * o rascunho e envia o validado; só o validador (engenheiro ou admin) vê
+ * "Validar" e "Validar e enviar". Validar exige o rascunho SALVO (botão
+ * desabilitado com alteração pendente; a action relê do banco). Os ids dos
+ * destaques só servem para marcar/desmarcar aqui — nunca vão ao conteúdo do cliente.
  */
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { salvarRascunhoRelatorioAction, sugerirObservacoesRelatorioIaAction, validarEEnviarRelatorioAction } from './_actions'
+import {
+  salvarRascunhoRelatorioAction,
+  sugerirObservacoesRelatorioIaAction,
+  validarEEnviarRelatorioAction,
+  validarRelatorioAction,
+} from './_actions'
 import { botaoPrincipal, botaoSecundario, campoCls, rotuloCls } from '../../../_registro-form'
 import { MAX_HIGHLIGHT_LIVRE, MAX_OBSERVACOES, type EstadoTela } from './_tipos'
 
@@ -24,7 +32,8 @@ export default function FormRelatorio({
   marcados,
   livre,
   congelados,
-  podeEnviar,
+  podeEditar,
+  podeValidar,
   ia,
   temCliente,
   rotuloDestinatarios,
@@ -41,7 +50,10 @@ export default function FormRelatorio({
   livre: string
   /** Validado/enviado: os textos que foram ao cliente. */
   congelados: string[]
-  podeEnviar: boolean
+  /** Responsável da obra (engenheiro, coordenador, controle operacional) ou admin: rascunho e envio. */
+  podeEditar: boolean
+  /** Engenheiro da obra ou admin: validar. */
+  podeValidar: boolean
   ia: boolean
   temCliente: boolean
   rotuloDestinatarios: string
@@ -54,10 +66,10 @@ export default function FormRelatorio({
   const [sel, setSel] = useState<Set<string>>(new Set(marcados))
   const [livreTxt, setLivreTxt] = useState(livre)
   const [salvo, setSalvo] = useState(inicial)
-  const [ocupado, setOcupado] = useState<null | 'salvar' | 'ia' | 'enviar'>(null)
+  const [ocupado, setOcupado] = useState<null | 'salvar' | 'ia' | 'validar' | 'enviar'>(null)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
 
-  const editavel = podeEnviar && (estado === 'nao_iniciado' || estado === 'rascunho')
+  const editavel = podeEditar && (estado === 'nao_iniciado' || estado === 'rascunho')
   const atual = JSON.stringify({ o: texto.trim(), m: [...sel].sort(), l: livreTxt.trim() })
   const sujo = atual !== salvo
   const existe = estado !== 'nao_iniciado'
@@ -96,6 +108,20 @@ export default function FormRelatorio({
         setTexto(r.texto)
         setMsg({ ok: true, texto: 'Sugestão da IA no campo. Revise, ajuste e salve antes de enviar.' })
       } else setMsg({ ok: false, texto: r.erro })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  async function validar() {
+    if (!window.confirm('Validar o relatório sem enviar? Depois de validado o conteúdo não muda mais.')) return
+    setOcupado('validar')
+    setMsg(null)
+    try {
+      const r = await validarRelatorioAction(obraId, tipo, referencia)
+      if (r.ok) setMsg({ ok: true, texto: 'Relatório validado. Falta enviar.' })
+      else setMsg({ ok: false, texto: r.erro })
+      router.refresh()
     } finally {
       setOcupado(null)
     }
@@ -182,16 +208,24 @@ export default function FormRelatorio({
           </button>
           {ia ? (
             <button type="button" onClick={sugerir} disabled={!!ocupado} className={botaoSecundario}>
-              {ocupado === 'ia' ? 'Escrevendo…' : 'Sugerir texto com IA'}
+              {ocupado === 'ia' ? 'Escrevendo…' : 'Sugerir com IA'}
             </button>
           ) : null}
         </div>
       ) : null}
-      {podeEnviar && estado !== 'enviado' && estado !== 'nao_iniciado' ? (
+      {editavel && !podeValidar ? (
+        <p className="text-xs text-[#5a7380]">Você pode preparar o rascunho. O engenheiro valida; depois o botão Enviar aparece aqui.</p>
+      ) : null}
+      {podeEditar && podeValidar && estado === 'rascunho' ? (
         <div className="flex flex-col gap-1">
-          <button type="button" onClick={enviar} disabled={!!ocupado || sujo || !temCliente || !!validarAPartirDe} className={botaoPrincipal}>
-            {ocupado === 'enviar' ? 'Enviando…' : estado === 'rascunho' ? 'Validar e enviar' : 'Enviar a quem falta'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={validar} disabled={!!ocupado || sujo || !!validarAPartirDe} className={botaoSecundario}>
+              {ocupado === 'validar' ? 'Validando…' : 'Validar'}
+            </button>
+            <button type="button" onClick={enviar} disabled={!!ocupado || sujo || !temCliente || !!validarAPartirDe} className={botaoPrincipal}>
+              {ocupado === 'enviar' ? 'Enviando…' : 'Validar e enviar'}
+            </button>
+          </div>
           {sujo ? <p className="text-xs text-[#5a7380]">Salve o rascunho antes de validar.</p> : null}
           {validarAPartirDe ? (
             <p className="text-xs text-[#5a7380]">O mensal só pode ser validado a partir de {validarAPartirDe} (último dia útil do mês).</p>
@@ -201,7 +235,17 @@ export default function FormRelatorio({
           ) : null}
         </div>
       ) : null}
-      {podeEnviar && estado === 'enviado' ? (
+      {podeEditar && estado === 'validado' ? (
+        <div className="flex flex-col gap-1">
+          <button type="button" onClick={enviar} disabled={!!ocupado || !temCliente} className={botaoPrincipal}>
+            {ocupado === 'enviar' ? 'Enviando…' : 'Enviar'}
+          </button>
+          {!temCliente ? (
+            <p className="text-xs text-[#b23232]">Nenhum destinatário do cliente com o tipo {rotuloDestinatarios} em Configurações da obra.</p>
+          ) : null}
+        </div>
+      ) : null}
+      {podeEditar && estado === 'enviado' ? (
         <button type="button" onClick={enviar} disabled={!!ocupado} className={botaoSecundario}>
           Enviar a quem falta
         </button>

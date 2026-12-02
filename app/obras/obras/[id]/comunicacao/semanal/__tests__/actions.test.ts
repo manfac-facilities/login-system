@@ -1,7 +1,9 @@
 /**
  * @jest-environment node
  *
- * Actions do relatório semanal (Leva 3 §2.3): só engenheiro/admin (falha
+ * Actions do relatório semanal (Leva 3 §2.3; responsáveis da obra §6.3): os
+ * responsáveis (engenheiro, coordenador, controle operacional) e o admin
+ * preparam o rascunho e enviam o validado; só engenheiro/admin valida (falha
  * fechada), observações só em rascunho, validar envia o que está SALVO,
  * versão cliente × interna, um obras_envio tipo semanal por lado, IA recebe só
  * o conteúdo do cliente e não grava nada. Supabase, e-mail, SDK e react-pdf mockados.
@@ -11,6 +13,8 @@ import { obraGrandePdf } from '../../../../_pdf/__tests__/fixtures/rdo'
 type Linha = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 let db: Record<string, Linha[]>
 let seq = 0
+/** Recusa simulada do banco (trigger): devolve o erro em vez de executar. */
+let recusar: (tabela: string, op: string, payload: Linha) => { message: string; code?: string } | null = () => null
 
 function construtor(tabela: string) {
   const filtros: ((l: Linha) => boolean)[] = []
@@ -18,6 +22,8 @@ function construtor(tabela: string) {
   let payload: Linha = {}
   const executar = (unico: boolean) => {
     const linhas = (db[tabela] ??= [])
+    const recusa = recusar(tabela, op, payload)
+    if (recusa) return { data: null, error: recusa }
     if (op === 'insert') {
       const nova = { id: `id-${++seq}`, ...payload }
       linhas.push(nova)
@@ -79,13 +85,16 @@ jest.mock('@react-pdf/renderer', () => ({
 
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
-import { salvarObservacoesSemanalAction, sugerirObservacoesIaAction, validarEEnviarSemanalAction } from '../_actions'
+import { salvarObservacoesSemanalAction, sugerirObservacoesIaAction, validarEEnviarSemanalAction, validarSemanalAction } from '../_actions'
 
 const OBRA = 'o1'
 const SEG = '2026-10-26'
 const ENG = 'eng@manfac.com.br'
 const USU = 'usu@manfac.com.br'
 const ADM = 'adm@manfac.com.br'
+const COP = 'cop@manfac.com.br'
+const SO_VALIDADOR_RELATORIO = 'Só o engenheiro da obra ou um administrador valida o relatório'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 const logar = (email: string | null) => getUserMock.mockResolvedValue({ data: { user: email ? { email } : null } })
 const semanal = (over: Linha = {}) => ({ id: 's1', obra_id: OBRA, semana_inicio: SEG, estado: 'rascunho', observacoes: 'Texto salvo.', ...over })
 const ORIGINAL_KEY = process.env.OPENAI_API_KEY
@@ -93,8 +102,9 @@ const ORIGINAL_KEY = process.env.OPENAI_API_KEY
 beforeEach(() => {
   jest.clearAllMocks()
   seq = 0
+  recusar = () => null
   db = {
-    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG }],
+    obras_obra: [{ id: OBRA, modalidade: 'obra', engenheiro_email: ENG, coordenador_email: null, controle_operacional_email: COP }],
     obras_semanal: [],
     obras_plano_semana: [],
     obras_restricao: [
@@ -148,6 +158,86 @@ describe('guarda', () => {
   it('admin passa mesmo sem ser o engenheiro', async () => {
     logar(ADM)
     expect(await salvarObservacoesSemanalAction(OBRA, SEG, 'x')).toEqual({ ok: true })
+  })
+})
+
+describe('responsáveis: preparam e enviam; só o engenheiro ou o admin valida', () => {
+  it('controle operacional salva o rascunho', async () => {
+    logar(COP)
+    expect(await salvarObservacoesSemanalAction(OBRA, SEG, 'Do controle operacional')).toEqual({ ok: true })
+    expect(db.obras_semanal).toEqual([expect.objectContaining({ obra_id: OBRA, semana_inicio: SEG, observacoes: 'Do controle operacional' })])
+  })
+
+  it('controle operacional não valida', async () => {
+    db.obras_semanal = [semanal()]
+    logar(COP)
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_semanal[0].estado).toBe('rascunho')
+    expect(db.obras_semanal[0].conteudo).toBeUndefined()
+  })
+
+  it('validarSemanalAction do engenheiro congela sem enviar', async () => {
+    db.obras_semanal = [semanal()]
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: true })
+    expect(db.obras_semanal[0].estado).toBe('validado')
+    expect(db.obras_semanal[0].conteudo.cliente).toMatchObject({ lado: 'cliente', observacoes: 'Texto salvo.' })
+    expect(db.obras_semanal[0].conteudo.interno).toMatchObject({ lado: 'interno' })
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
+    // Já validado: não valida de novo.
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: expect.stringMatching(/já validado/) })
+  })
+
+  it('validarEEnviarSemanalAction: controle operacional com rascunho é recusado', async () => {
+    db.obras_semanal = [semanal()]
+    logar(COP)
+    expect(await validarEEnviarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_semanal[0].estado).toBe('rascunho')
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
+  })
+
+  it('validarEEnviarSemanalAction: controle operacional com validado envia', async () => {
+    db.obras_semanal = [semanal()]
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: true })
+    logar(COP)
+    expect(await validarEEnviarSemanalAction(OBRA, SEG)).toEqual({ ok: true, enviados: 2 })
+    expect(enviarEmailMock).toHaveBeenCalledTimes(2)
+    expect(db.obras_semanal[0].estado).toBe('enviado')
+    expect(db.obras_envio).toEqual([
+      expect.objectContaining({ tipo: 'semanal', semanal_id: 's1', lado: 'cliente', destinatarios: ['cli@cliente.com'] }),
+      expect.objectContaining({ tipo: 'semanal', semanal_id: 's1', lado: 'interno', destinatarios: ['int@manfac.com.br'] }),
+    ])
+    // A linha só aponta a coluna do próprio tipo (a guarda de obras_envio recusa o resto).
+    for (const e of db.obras_envio) {
+      expect(e).not.toHaveProperty('rdo_id')
+      expect(e).not.toHaveProperty('relatorio_id')
+    }
+  })
+
+  it('usuário sem papel', async () => {
+    db.obras_semanal = [semanal()]
+    logar(USU)
+    expect(await salvarObservacoesSemanalAction(OBRA, SEG, 'x')).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await sugerirObservacoesIaAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(await validarEEnviarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_RESPONSAVEL_ENVIA })
+    expect(db.obras_semanal[0]).toMatchObject({ estado: 'rascunho', observacoes: 'Texto salvo.' })
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('banco recusa a validação (42501, só o engenheiro valida): SO_VALIDADOR_RELATORIO, não "já validado"', async () => {
+    db.obras_semanal = [semanal()]
+    recusar = (tabela, op, p) =>
+      tabela === 'obras_semanal' && op === 'update' && p.estado === 'validado'
+        ? { code: '42501', message: 'OBRAS_SEMANAL: só o engenheiro da obra ou administrador valida o relatório semanal' }
+        : null
+    expect(await validarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(await validarEEnviarSemanalAction(OBRA, SEG)).toEqual({ ok: false, erro: SO_VALIDADOR_RELATORIO })
+    expect(db.obras_semanal[0].estado).toBe('rascunho')
+    expect(enviarEmailMock).not.toHaveBeenCalled()
+    expect(db.obras_envio).toEqual([])
   })
 })
 

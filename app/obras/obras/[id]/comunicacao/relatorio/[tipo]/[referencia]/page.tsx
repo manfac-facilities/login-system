@@ -9,6 +9,7 @@ import { montarEmailPeriodo } from '../../../../../_lib/email-periodo'
 import { linkPortalObra } from '../../../../../_lib/link-portal'
 import { iaDisponivel } from '../../../../../_lib/ia-semanal'
 import { etapasDaObra } from '../../../../../_lib/relatorio-periodo'
+import { papelNaObra } from '../../../../../_lib/responsaveis'
 import { conteudoPeriodoDe, lerDadosPeriodo, relatorioValido, ultimoMesDoMensal, validacaoLiberadaEm } from '../../../../../_pdf/carregar-periodo'
 import { lerObraDaRequisicao } from '../../../../_obra-da-requisicao'
 import { botaoSecundario } from '../../../_registro-form'
@@ -31,9 +32,10 @@ const mesVizinho = (anoMes: string, delta: number) => {
 }
 
 /**
- * Relatório de período (Leva 4 §2.1: mensal, fase, entrega): destaques
- * marcáveis + livre, observações (IA opcional), prévia do e-mail (cliente ou
- * interna), validar e enviar (engenheiro/admin) e PDF. Fase só com a etapa
+ * Relatório de período (Leva 4 §2.1: mensal, fase, entrega; responsáveis da
+ * obra §6.3): destaques marcáveis + livre, observações (IA opcional), prévia
+ * do e-mail (cliente ou interna), rascunho e envio do validado (responsáveis
+ * da obra ou admin), validar (engenheiro/admin) e PDF. Fase só com a etapa
  * concluída; entrega só com a obra concluída.
  */
 export default async function RelatorioPeriodoPage({
@@ -74,8 +76,7 @@ export default async function RelatorioPeriodoPage({
     )
   }
   const d = l.dados
-  const engenheiro = og.obra.engenheiro_email?.trim().toLowerCase() ?? ''
-  const podeEnviar = admin || (engenheiro !== '' && engenheiro === email)
+  const papel = papelNaObra(og.obra, email, admin)
 
   const tiposDest = tipo === 'mensal' ? ['mensal'] : ['semanal', 'mensal']
   const { data: dest, error: errD } = await supabase
@@ -194,8 +195,9 @@ export default async function RelatorioPeriodoPage({
             marcados={congelado ? [] : marcados}
             livre={sel?.livre ?? ''}
             congelados={congelado ? conteudoCliente.highlights : []}
-            podeEnviar={podeEnviar}
-            ia={podeEnviar && iaDisponivel()}
+            podeEditar={papel.responsavel}
+            podeValidar={papel.validador}
+            ia={papel.responsavel && iaDisponivel()}
             temCliente={nCliente > 0}
             rotuloDestinatarios={rotuloDestinatarios}
             validarAPartirDe={estado === 'rascunho' && liberaEm && hoje < liberaEm ? `${dm(liberaEm)}/${liberaEm.slice(0, 4)}` : null}
