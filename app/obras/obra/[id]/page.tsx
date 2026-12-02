@@ -125,6 +125,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
     { data: outras, error: erroOutras },
     { data: motivos, error: erroMotivos },
     { data: historico, error: erroHistorico },
+    { data: provas, error: erroProvas },
   ] = await Promise.all([
     supabase.from('obras_obra').select('*').eq('id', id).maybeSingle(),
     supabase.from('obras_diario').select('*').eq('obra_id', id).order('data', { ascending: true }),
@@ -156,6 +157,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
       .select('id, obra_id, bloco, campo, de, para, motivo, quem, created_at')
       .eq('obra_id', id)
       .order('created_at', { ascending: false }),
+    supabase.from('obras_ciclo_prova').select('id, marco, nome, criado_em').eq('obra_id', id),
   ])
 
   // Item 6 da revisão de 20/09: nenhuma das 8 consultas conferia erro — uma
@@ -174,6 +176,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
     erroOutras,
     erroMotivos,
     erroHistorico,
+    erroProvas,
   ].find(Boolean)
   if (erro) throw new Error(`Falha ao carregar a ficha da obra: ${erro.message}`)
 
@@ -267,6 +270,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
         hoje={hojeISO()}
         edicoes={ultimasEdicoes((historico ?? []) as LinhaHistorico[])}
         historico={(historico ?? []) as LinhaHistorico[]}
+        provas={(provas ?? []) as { id: string; marco: string; nome: string; criado_em: string }[]}
         admin={await isAdmin(supabase, user.email)}
         financeiro={financeiro}
       />

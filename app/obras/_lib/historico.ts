@@ -44,6 +44,7 @@ export type CampoHistorico =
   | 'marco_faturou'
   | 'diario_agendado_ate'
   | 'modalidade'
+  | 'fat_pedido'
 
 /** Rótulo de tela para cada campo rastreado. Ver spec §7. */
 export const ROTULO_CAMPO: Record<CampoHistorico, string> = {
@@ -68,6 +69,7 @@ export const ROTULO_CAMPO: Record<CampoHistorico, string> = {
   marco_faturou: 'Data de faturamento',
   diario_agendado_ate: 'Agendamento do diário (volta em)',
   modalidade: 'Modalidade',
+  fat_pedido: 'Pedido',
 }
 
 /** Uma linha ainda não gravada — o formato que a RPC espera em `p_linhas`. */

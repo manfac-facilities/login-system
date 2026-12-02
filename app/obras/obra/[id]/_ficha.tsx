@@ -74,6 +74,8 @@ import BlocoCronograma from './_bloco-cronograma'
 import BlocoFinanceiroSpot from './_financeiro/bloco'
 import type { FinanceiroSpot } from './_financeiro/dados'
 import Historico from './_historico'
+import LinkProva from './_prova'
+import { fonteDoMarco, type CampoMarco } from '../../ciclo/_lib/marcos'
 import CorrigirFechamento, { type CorrigirDataFechamento } from './_corrigir-fechamento'
 import FaixaCancelar from './_cancelar-obra'
 import EnviarParaFaturamento from './_enviar-faturamento'
@@ -235,14 +237,61 @@ function Passo({
   )
 }
 
+type ProvaDoMarco = { id: string; marco: string; nome: string; criado_em: string }
+
+/** Marcos do ciclo do cliente que mostram fonte e prova na esteira. */
+const CICLO_DO_PASSO: Record<string, { campo: CampoMarco; marco: string }> = {
+  aprovarOS: { campo: 'os_aprovada_em', marco: 'aprovacao' },
+  fecharOS: { campo: 'marco_fechou_os', marco: 'fechou_os' },
+  faturado: { campo: 'marco_faturou', marco: 'faturou' },
+}
+
+function FonteEProva({
+  passo,
+  historico,
+  provas,
+}: {
+  passo: string
+  historico: LinhaHistorico[]
+  provas: ProvaDoMarco[]
+}) {
+  const m = CICLO_DO_PASSO[passo]
+  if (!m) return null
+  const f = fonteDoMarco(historico, m.campo)
+  const prova = provas
+    .filter((p) => p.marco === m.marco)
+    .sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1))[0]
+  return (
+    <p className="text-[#94a3b8]">
+      {f ? (
+        <>
+          Fonte: <b className="text-[#e8eef7]">{f.fonte}</b> · {f.quem} · {br(dataSP(f.em))}
+        </>
+      ) : (
+        'Fonte: não registrada'
+      )}{' '}
+      ·{' '}
+      {prova ? (
+        <LinkProva provaId={prova.id} nome={prova.nome} />
+      ) : (
+        <span className="rounded border border-[#1e3a5f] px-1.5 py-px text-[10px]">sem prova</span>
+      )}
+    </p>
+  )
+}
+
 function Esteira({
   obra,
   hoje,
   corrigir,
+  historico,
+  provas,
 }: {
   obra: Obra
   hoje: string
   corrigir: CorrigirDataFechamento
+  historico: LinhaHistorico[]
+  provas: ProvaDoMarco[]
 }) {
   /* Obra cancelada (spec-cancelamento §6.3): a esteira congela. O passo zero
      diz onde ela parou e quando; os passos da ESTEIRA não se aplicam. */
@@ -311,7 +360,9 @@ function Esteira({
               dono={`Desvio não usado — a OS já estava aprovada em ${br(obra.marco_os_aprov ?? obra.aprovacao)}, então, com o relatório existindo, a obra vai direto para Fechar OS.`}
               onde=""
               quando="não se aplica"
-            />
+            >
+              <FonteEProva passo={k} historico={historico} provas={provas} />
+            </Passo>
           )
         }
 
@@ -355,6 +406,8 @@ function Esteira({
                 não vira dinheiro.
               </p>
             ) : null}
+
+            {estado === 'feito' ? <FonteEProva passo={k} historico={historico} provas={provas} /> : null}
 
             {/* Rastro do faturamento: gravado só pelo Financeiro. */}
             {k === 'faturado' && obra.fat_nfse ? (
@@ -556,6 +609,7 @@ export default function Ficha({
   hoje,
   edicoes = {},
   historico,
+  provas = [],
   admin = false,
   financeiro,
 }: {
@@ -577,6 +631,8 @@ export default function Ficha({
   edicoes?: EdicoesPorBloco
   /** As linhas de `obras_historico` desta obra, mais novas primeiro (item 1). */
   historico: LinhaHistorico[]
+  /** Provas dos marcos do ciclo do cliente (`obras_ciclo_prova`). */
+  provas?: ProvaDoMarco[]
   /** Administrador vê o botão de reclassificar SPOT/OBRA. */
   admin?: boolean
   /** Financeiro da OS SPOT, lido no servidor; ausente = obra não é SPOT. */
@@ -731,7 +787,7 @@ export default function Ficha({
           </Campos>
 
           <div className="mt-3 border-t border-[#1e3a5f] pt-1">
-            <Esteira obra={obra} hoje={hoje} corrigir={corrigirDataFechamentoAction} />
+            <Esteira obra={obra} hoje={hoje} corrigir={corrigirDataFechamentoAction} historico={historico} provas={provas} />
           </div>
 
           <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
