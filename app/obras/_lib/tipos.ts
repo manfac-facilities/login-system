@@ -313,6 +313,8 @@ export type ObraRow = {
   modalidade: 'spot' | 'obra'
   data_base: string | null
   engenheiro_email: string | null
+  coordenador_email?: string | null
+  controle_operacional_email?: string | null
   atividade_trava: number | null
   /** Peso do avanço da OBRA (Leva 2): null = automático. Opcional: linhas sem a coluna. */
   peso_avanco?: 'valor' | 'duracao' | null
