@@ -29,7 +29,8 @@
 -- Fixture (só dentro da transação; e-mails .invalid, nada pessoal):
 --   D1 TESTE-CICLO-D1 (SPOT DPSP, aprovarOS, sem aprovação, R$ 1.000,00, relatório 20/11)
 --   D2 TESTE-CICLO-D2 (SPOT DPSP, fecharOS, aprovada 10/11, R$ 500,00)
---   D3 TESTE-CICLO-D3 (SPOT DPSP, aprovarOS, sem aprovação, R$ 700,00)
+--   D3 TESTE-CICLO-D3 (SPOT DPSP, aprovarOS, sem aprovação, R$ 700,00, relatório 15/11)
+--   D4 TESTE-CICLO-D4 (SPOT DPSP, relatorio, sem aprovação e sem marcos)
 --   P1 TESTE-CICLO-P1 (SPOT D1000, aprovarOS, sem aprovação, sem marcos)
 --   P2 TESTE-CICLO-P2 (SPOT D1000, pendFat, pedido 4500000001)
 --   P3 TESTE-CICLO-P3 (SPOT D1000, pendFat, sem pedido)
@@ -62,8 +63,9 @@ declare
 begin
   if to_regprocedure('public.obras_has_access()') is null
      or to_regprocedure('public.obras_is_admin()') is null
-     or to_regprocedure('public.obras_spot_faturado_centavos(uuid)') is null then
-    raise exception 'Pré-requisito ausente: obras_has_access(), obras_is_admin() ou obras_spot_faturado_centavos(uuid) (sdd-sql-obras-spot-financeiro.sql). Nada foi alterado.';
+     or to_regprocedure('public.obras_spot_faturado_centavos(uuid)') is null
+     or to_regprocedure('auth.role()') is null then
+    raise exception 'Pré-requisito ausente: obras_has_access(), obras_is_admin(), obras_spot_faturado_centavos(uuid) (sdd-sql-obras-spot-financeiro.sql) ou auth.role(). Nada foi alterado.';
   end if;
   if (select count(*) from information_schema.columns
        where table_schema = 'public' and table_name = 'obras_obra'
@@ -398,6 +400,8 @@ grant execute on function public.obras_ciclo_gravar_conferencia(text, text, text
 --      aprovacao (data)          -> aprovacao, os_aprovada, marco_os_aprov (só OS sem aprovação);
 --      etapa 'fecharOS'          -> só a partir de aprovarOS; marcos de calcularMarcosDaEsteira;
 --      etapa 'pendFat' + fechou_os -> a partir de relatorio/aprovarOS/fecharOS; marco_fechou_os se vazio;
+--                                  marcos anteriores vazios recebem least(hoje, fechou_os); data de
+--                                  fechamento anterior à aprovação ou ao relatório pula (validarDataFechamentoOS);
 --      pedido (texto)            -> fat_pedido só se vazio.
 --    Marco de etapa futura já preenchido: pula (não apaga dado; quem resolve abre a OS).
 -- ============================================================
@@ -484,6 +488,12 @@ begin
         elsif v_etapa = 'pendFat'
               and (v_antes.etapa not in ('relatorio', 'aprovarOS', 'fecharOS') or v_fechou is null or v_fechou > v_hoje) then
           v_invalido := 'Pendente faturamento só a partir de Relatório de entrega, Executado ou Fechar OS, com data de fechamento até hoje';
+        -- Mesma referência de validarDataFechamentoOS (app/obras/_lib/ficha-campos.ts): nem antes da
+        -- aprovação (a da OS ou a deste item) nem antes do relatório de entrega já gravado.
+        elsif v_etapa = 'pendFat' and v_fechou < coalesce(v_aprov, v_antes.aprovacao) then
+          v_invalido := 'data de fechamento anterior à aprovação';
+        elsif v_etapa = 'pendFat' and v_fechou < v_antes.marco_relatorio then
+          v_invalido := 'data de fechamento anterior ao relatório de entrega';
         elsif v_etapa is not null
               and (v_antes.marco_liberou_fat is not null or v_antes.marco_faturou is not null
                    or (v_etapa = 'fecharOS' and v_antes.marco_fechou_os is not null)) then
@@ -500,7 +510,8 @@ begin
       end if;
 
       -- Marcos como calcularMarcosDaEsteira (app/obras/obra/[id]/_actions.ts): passo anterior à nova
-      -- etapa recebe hoje só se vazio; marco_fechou_os recebe a data de fechamento do cliente.
+      -- etapa recebe hoje só se vazio; marco_fechou_os recebe a data de fechamento do cliente. Na ida
+      -- para pendFat, os anteriores vazios recebem least(hoje, fechamento): nunca depois do fechamento.
       update public.obras_obra o set
         aprovacao = coalesce(v_aprov, o.aprovacao),
         os_aprovada = case when v_aprov is not null then true else o.os_aprovada end,
@@ -509,8 +520,12 @@ begin
         desde_etapa = case v_etapa when 'fecharOS' then v_hoje when 'pendFat' then v_fechou else o.desde_etapa end,
         etapa_por = case when v_etapa is not null then v_quem else o.etapa_por end,
         etapa_em = case when v_etapa is not null then v_quando else o.etapa_em end,
-        marco_exec_fim = case when v_etapa is not null then coalesce(o.marco_exec_fim, v_hoje) else o.marco_exec_fim end,
-        marco_relatorio = case when v_etapa is not null then coalesce(o.marco_relatorio, v_hoje) else o.marco_relatorio end,
+        marco_exec_fim = case when v_etapa = 'pendFat' then coalesce(o.marco_exec_fim, least(v_hoje, v_fechou))
+                              when v_etapa = 'fecharOS' then coalesce(o.marco_exec_fim, v_hoje)
+                              else o.marco_exec_fim end,
+        marco_relatorio = case when v_etapa = 'pendFat' then coalesce(o.marco_relatorio, least(v_hoje, v_fechou))
+                               when v_etapa = 'fecharOS' then coalesce(o.marco_relatorio, v_hoje)
+                               else o.marco_relatorio end,
         marco_fechou_os = case when v_etapa = 'pendFat' then coalesce(o.marco_fechou_os, v_fechou) else o.marco_fechou_os end,
         fat_pedido = coalesce(o.fat_pedido, v_pedido),
         atualizacao = v_hoje
@@ -692,6 +707,8 @@ grant execute on function public.obras_ciclo_registrar_aprovacao(uuid, date, tex
 -- ============================================================
 -- 11. Já faturado de várias OS numa chamada (painel e fila)
 --     Só SPOT: na OBRA o valor é restrito (obras_pode_ver_valores).
+--     Também o service role (rota do cron das cobranças, sem e-mail no JWT). auth.role() nulo
+--     não passa ("is distinct from").
 -- ============================================================
 create or replace function public.obras_ciclo_faturado_lote(p_obras uuid[])
 returns table(obra_id uuid, faturado_centavos bigint)
@@ -701,7 +718,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if public.obras_has_access() is not true then
+  if auth.role() is distinct from 'service_role' and public.obras_has_access() is not true then
     raise exception 'OBRAS_CICLO: sem acesso ao Gestão de Obras' using errcode = '42501';
   end if;
 
@@ -714,6 +731,7 @@ end;
 $$;
 revoke execute on function public.obras_ciclo_faturado_lote(uuid[]) from public, anon;
 grant execute on function public.obras_ciclo_faturado_lote(uuid[]) to authenticated;
+grant execute on function public.obras_ciclo_faturado_lote(uuid[]) to service_role;
 -- <<< MIGRATION
 
 create temp table _v (n int, teste text, esperado text, obtido text) on commit drop;
@@ -754,6 +772,12 @@ $$;
 
 create function pg_temp.admin_email() returns text language sql as $$
   select lower(trim(user_email)) from public.hub_user_roles where nivel = 'administrador' order by lower(trim(user_email)) limit 1;
+$$;
+
+-- Como a rota do cron das cobranças: service role, JWT sem e-mail (auth.role() = 'service_role').
+create function pg_temp.servico() returns void language sql as $$
+  select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+  select set_config('role', 'service_role', true);
 $$;
 
 create function pg_temp.hoje() returns date language sql as $$
@@ -818,6 +842,8 @@ values
    date '2026-11-10', date '2026-11-05', date '2026-11-06', null, date '2026-11-10'),
   ('00000000-0000-4000-8000-0000000c1c03', 'TESTE-CICLO-D3', 'spot', 'DPSP', null, 'aprovarOS', 700.00, null, false,
    null, date '2026-11-15', date '2026-11-15', null, date '2026-11-15'),
+  ('00000000-0000-4000-8000-0000000c1c04', 'TESTE-CICLO-D4', 'spot', 'DPSP', null, 'relatorio', 600.00, null, false,
+   null, null, null, null, date '2026-11-25'),
   ('00000000-0000-4000-8000-0000000c1c11', 'TESTE-CICLO-P1', 'spot', 'D1000', null, 'aprovarOS', 300.00, null, false,
    null, null, null, null, date '2026-11-25'),
   ('00000000-0000-4000-8000-0000000c1c12', 'TESTE-CICLO-P2', 'spot', 'D1000', null, 'pendFat', 400.00, date '2026-10-01', true,
@@ -841,7 +867,7 @@ do $$ begin
                           || '|' || pg_temp.tf(pg_temp.admin_email() is not null)
                           || '|' || (select count(*) from public.obras_ciclo_cliente where cliente in ('DPSP', 'D1000'));
 exception when others then
-  perform pg_temp.reg(1, 'fixture: 8 OS de teste, há administrador, configuração da DPSP e da D1000', 'ok:8|t|2', sqlerrm);
+  perform pg_temp.reg(1, 'fixture: 9 OS de teste, há administrador, configuração da DPSP e da D1000', 'ok:9|t|2', sqlerrm);
 end $$;
 
 -- ============================================================
@@ -1295,6 +1321,76 @@ exception when others then
 end $$;
 
 -- ============================================================
+-- Rodada 1 da revisão: data de fechamento (validarDataFechamentoOS) e lote pelo service role
+-- ============================================================
+do $$
+declare v_itens jsonb; v_conf uuid; r jsonb;
+begin
+  v_itens := jsonb_build_array(pg_temp.atualiza('00000000-0000-4000-8000-0000000c1c04',
+               jsonb_build_object('etapa', 'pendFat', 'fechou_os', pg_temp.hoje() - 5)));
+  perform pg_temp.como('authenticated', 'usuario.obras@teste.invalid');
+  v_conf := pg_temp.conf('DPSP', v_itens);
+  r := public.obras_ciclo_aplicar_conferencia(v_conf);
+  raise exception 'ok:%|%|%|%', r ->> 'aplicados',
+    (select etapa from public.obras_obra where id = '00000000-0000-4000-8000-0000000c1c04'),
+    (select pg_temp.tf(marco_exec_fim = pg_temp.hoje() - 5 and marco_relatorio = pg_temp.hoje() - 5
+                       and marco_fechou_os = pg_temp.hoje() - 5 and desde_etapa = pg_temp.hoje() - 5)
+       from public.obras_obra where id = '00000000-0000-4000-8000-0000000c1c04'),
+    pg_temp.hist('00000000-0000-4000-8000-0000000c1c04');
+exception when others then
+  perform pg_temp.reg(25, 'Resolvido no desk com a OS em relatorio -> pendFat: marcos anteriores vazios recebem a data de fechamento, não hoje',
+    'ok:1|pendFat|t|Esteira:etapa:Relatório de entrega>Pendente faturamento ; Esteira:marco_exec_fim:->HOJE-5 ; '
+    || 'Esteira:marco_fechou_os:->HOJE-5 ; Esteira:marco_relatorio:->HOJE-5', sqlerrm);
+end $$;
+
+do $$
+declare v_itens jsonb; v_conf uuid; r jsonb;
+begin
+  v_itens := jsonb_build_array(
+    -- D2: aprovada em 10/11 no hub; fechamento 09/11
+    pg_temp.atualiza('00000000-0000-4000-8000-0000000c1c02', '{"etapa": "pendFat", "fechou_os": "2026-11-09"}'::jsonb),
+    -- D1: a aprovação do próprio item (HOJE-1) é depois do fechamento (HOJE-2)
+    pg_temp.atualiza('00000000-0000-4000-8000-0000000c1c01',
+      jsonb_build_object('aprovacao', pg_temp.hoje() - 1, 'etapa', 'pendFat', 'fechou_os', pg_temp.hoje() - 2)),
+    -- D3: relatório de entrega em 15/11; fechamento 14/11
+    pg_temp.atualiza('00000000-0000-4000-8000-0000000c1c03', '{"etapa": "pendFat", "fechou_os": "2026-11-14"}'::jsonb));
+  perform pg_temp.como('authenticated', 'usuario.obras@teste.invalid');
+  v_conf := pg_temp.conf('DPSP', v_itens);
+  r := public.obras_ciclo_aplicar_conferencia(v_conf);
+  raise exception 'ok:%/%|%|%|%|%', r ->> 'aplicados', r ->> 'pulados',
+    pg_temp.item(v_conf, '00000000-0000-4000-8000-0000000c1c02'),
+    pg_temp.item(v_conf, '00000000-0000-4000-8000-0000000c1c01'),
+    pg_temp.item(v_conf, '00000000-0000-4000-8000-0000000c1c03'),
+    (select string_agg(etapa || ':' || coalesce(aprovacao::text, 'null'), ',' order by os)
+       from public.obras_obra where id in ('00000000-0000-4000-8000-0000000c1c01', '00000000-0000-4000-8000-0000000c1c02',
+                                           '00000000-0000-4000-8000-0000000c1c03'));
+exception when others then
+  perform pg_temp.reg(26, 'pulado por data de fechamento anterior à aprovação (da OS ou do próprio item) ou ao relatório de entrega; nada muda',
+    'ok:0/3|pulado:data de fechamento anterior à aprovação|pulado:data de fechamento anterior à aprovação|'
+    || 'pulado:data de fechamento anterior ao relatório de entrega|aprovarOS:null,fecharOS:2026-11-10,aprovarOS:null', sqlerrm);
+end $$;
+
+do $$
+declare v text;
+begin
+  perform pg_temp.servico();
+  v := (select string_agg(obra_id::text || '=' || faturado_centavos, ',')
+          from public.obras_ciclo_faturado_lote(array['00000000-0000-4000-8000-0000000c1c01',
+                                                      '00000000-0000-4000-8000-0000000c1c21']::uuid[]));
+  -- papel nulo (JWT sem role e sem e-mail) não abre a guarda
+  perform pg_temp.como('authenticated', null);
+  begin
+    perform count(*) from public.obras_ciclo_faturado_lote(array['00000000-0000-4000-8000-0000000c1c01']::uuid[]);
+    v := v || '|passou';
+  exception when others then v := v || '|' || sqlstate;
+  end;
+  raise exception 'ok:%', v;
+exception when others then
+  perform pg_temp.reg(27, 'faturado em lote pelo service role (rota do cron, sem e-mail); papel nulo continua recusado',
+    'ok:00000000-0000-4000-8000-0000000c1c01=12345|42501', sqlerrm);
+end $$;
+
+-- ============================================================
 -- Relatório (a tabela abaixo; no SQL Editor vale a mensagem do bloco final)
 -- ============================================================
 select n, teste, esperado, obtido,
@@ -1312,10 +1408,10 @@ begin
            filter (where not pg_temp.passou(obtido, esperado))
     into v_total, v_ok, v_falhas
     from _v;
-  if v_total <> 24 then
-    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 24 testes rodaram';
+  if v_total <> 27 then
+    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 27 testes rodaram';
   end if;
-  raise exception 'RESUMO: %/24 OK%  (rollback: nada foi gravado)', v_ok,
+  raise exception 'RESUMO: %/27 OK%  (rollback: nada foi gravado)', v_ok,
     case when v_falhas is null then '' else ' — FALHOU: ' || v_falhas end
     using errcode = 'P0001';
 end $$;

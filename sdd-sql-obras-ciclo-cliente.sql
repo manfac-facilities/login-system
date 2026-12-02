@@ -77,8 +77,9 @@ declare
 begin
   if to_regprocedure('public.obras_has_access()') is null
      or to_regprocedure('public.obras_is_admin()') is null
-     or to_regprocedure('public.obras_spot_faturado_centavos(uuid)') is null then
-    raise exception 'Pré-requisito ausente: obras_has_access(), obras_is_admin() ou obras_spot_faturado_centavos(uuid) (sdd-sql-obras-spot-financeiro.sql). Nada foi alterado.';
+     or to_regprocedure('public.obras_spot_faturado_centavos(uuid)') is null
+     or to_regprocedure('auth.role()') is null then
+    raise exception 'Pré-requisito ausente: obras_has_access(), obras_is_admin(), obras_spot_faturado_centavos(uuid) (sdd-sql-obras-spot-financeiro.sql) ou auth.role(). Nada foi alterado.';
   end if;
   if (select count(*) from information_schema.columns
        where table_schema = 'public' and table_name = 'obras_obra'
@@ -413,6 +414,8 @@ grant execute on function public.obras_ciclo_gravar_conferencia(text, text, text
 --      aprovacao (data)          -> aprovacao, os_aprovada, marco_os_aprov (só OS sem aprovação);
 --      etapa 'fecharOS'          -> só a partir de aprovarOS; marcos de calcularMarcosDaEsteira;
 --      etapa 'pendFat' + fechou_os -> a partir de relatorio/aprovarOS/fecharOS; marco_fechou_os se vazio;
+--                                  marcos anteriores vazios recebem least(hoje, fechou_os); data de
+--                                  fechamento anterior à aprovação ou ao relatório pula (validarDataFechamentoOS);
 --      pedido (texto)            -> fat_pedido só se vazio.
 --    Marco de etapa futura já preenchido: pula (não apaga dado; quem resolve abre a OS).
 -- ============================================================
@@ -499,6 +502,12 @@ begin
         elsif v_etapa = 'pendFat'
               and (v_antes.etapa not in ('relatorio', 'aprovarOS', 'fecharOS') or v_fechou is null or v_fechou > v_hoje) then
           v_invalido := 'Pendente faturamento só a partir de Relatório de entrega, Executado ou Fechar OS, com data de fechamento até hoje';
+        -- Mesma referência de validarDataFechamentoOS (app/obras/_lib/ficha-campos.ts): nem antes da
+        -- aprovação (a da OS ou a deste item) nem antes do relatório de entrega já gravado.
+        elsif v_etapa = 'pendFat' and v_fechou < coalesce(v_aprov, v_antes.aprovacao) then
+          v_invalido := 'data de fechamento anterior à aprovação';
+        elsif v_etapa = 'pendFat' and v_fechou < v_antes.marco_relatorio then
+          v_invalido := 'data de fechamento anterior ao relatório de entrega';
         elsif v_etapa is not null
               and (v_antes.marco_liberou_fat is not null or v_antes.marco_faturou is not null
                    or (v_etapa = 'fecharOS' and v_antes.marco_fechou_os is not null)) then
@@ -515,7 +524,8 @@ begin
       end if;
 
       -- Marcos como calcularMarcosDaEsteira (app/obras/obra/[id]/_actions.ts): passo anterior à nova
-      -- etapa recebe hoje só se vazio; marco_fechou_os recebe a data de fechamento do cliente.
+      -- etapa recebe hoje só se vazio; marco_fechou_os recebe a data de fechamento do cliente. Na ida
+      -- para pendFat, os anteriores vazios recebem least(hoje, fechamento): nunca depois do fechamento.
       update public.obras_obra o set
         aprovacao = coalesce(v_aprov, o.aprovacao),
         os_aprovada = case when v_aprov is not null then true else o.os_aprovada end,
@@ -524,8 +534,12 @@ begin
         desde_etapa = case v_etapa when 'fecharOS' then v_hoje when 'pendFat' then v_fechou else o.desde_etapa end,
         etapa_por = case when v_etapa is not null then v_quem else o.etapa_por end,
         etapa_em = case when v_etapa is not null then v_quando else o.etapa_em end,
-        marco_exec_fim = case when v_etapa is not null then coalesce(o.marco_exec_fim, v_hoje) else o.marco_exec_fim end,
-        marco_relatorio = case when v_etapa is not null then coalesce(o.marco_relatorio, v_hoje) else o.marco_relatorio end,
+        marco_exec_fim = case when v_etapa = 'pendFat' then coalesce(o.marco_exec_fim, least(v_hoje, v_fechou))
+                              when v_etapa = 'fecharOS' then coalesce(o.marco_exec_fim, v_hoje)
+                              else o.marco_exec_fim end,
+        marco_relatorio = case when v_etapa = 'pendFat' then coalesce(o.marco_relatorio, least(v_hoje, v_fechou))
+                               when v_etapa = 'fecharOS' then coalesce(o.marco_relatorio, v_hoje)
+                               else o.marco_relatorio end,
         marco_fechou_os = case when v_etapa = 'pendFat' then coalesce(o.marco_fechou_os, v_fechou) else o.marco_fechou_os end,
         fat_pedido = coalesce(o.fat_pedido, v_pedido),
         atualizacao = v_hoje
@@ -707,6 +721,8 @@ grant execute on function public.obras_ciclo_registrar_aprovacao(uuid, date, tex
 -- ============================================================
 -- 11. Já faturado de várias OS numa chamada (painel e fila)
 --     Só SPOT: na OBRA o valor é restrito (obras_pode_ver_valores).
+--     Também o service role (rota do cron das cobranças, sem e-mail no JWT). auth.role() nulo
+--     não passa ("is distinct from").
 -- ============================================================
 create or replace function public.obras_ciclo_faturado_lote(p_obras uuid[])
 returns table(obra_id uuid, faturado_centavos bigint)
@@ -716,7 +732,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if public.obras_has_access() is not true then
+  if auth.role() is distinct from 'service_role' and public.obras_has_access() is not true then
     raise exception 'OBRAS_CICLO: sem acesso ao Gestão de Obras' using errcode = '42501';
   end if;
 
@@ -729,6 +745,7 @@ end;
 $$;
 revoke execute on function public.obras_ciclo_faturado_lote(uuid[]) from public, anon;
 grant execute on function public.obras_ciclo_faturado_lote(uuid[]) to authenticated;
+grant execute on function public.obras_ciclo_faturado_lote(uuid[]) to service_role;
 
 commit;
 
@@ -780,8 +797,9 @@ with v(n, verificacao, ok) as (values
                       'public.obras_ciclo_faturado_lote(uuid[])'::regprocedure)
           and prosecdef and proconfig @> array['search_path=public']
           and prosrc like '%obras_has_access() is not true%') = 5),
-  (9, 'authenticated executa as cinco; anon nenhuma',
-      (select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
+  (9, 'authenticated executa as cinco; anon nenhuma; service_role lê o faturado em lote',
+      has_function_privilege('service_role', 'public.obras_ciclo_faturado_lote(uuid[])', 'execute')
+      and (select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute'))
          from unnest(array['public.obras_ciclo_gravar_conferencia(text, text, text, int, int, jsonb, jsonb)',
                            'public.obras_ciclo_aplicar_conferencia(uuid)',
                            'public.obras_ciclo_ignorar_item(uuid, text)',

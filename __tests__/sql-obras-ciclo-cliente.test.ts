@@ -133,7 +133,13 @@ describe('sdd-sql-obras-ciclo-cliente.sql', () => {
       const f = corpo(nome)
       expect(f).toMatch(/security definer/i)
       expect(f).toMatch(/set search_path = public/i)
-      expect(f).toMatch(/if public\.obras_has_access\(\) is not true then\s+raise exception/i)
+      if (nome === 'obras_ciclo_faturado_lote') {
+        // leitura: também o service role (rota do cron, sem e-mail); papel nulo não passa
+        expect(f).toMatch(/if auth\.role\(\) is distinct from 'service_role' and public\.obras_has_access\(\) is not true then\s+raise exception/i)
+      } else {
+        expect(f).toMatch(/if public\.obras_has_access\(\) is not true then\s+raise exception/i)
+        expect(f).not.toMatch(/service_role/i)
+      }
       expect(f).not.toMatch(/if not public\.obras_has_access\(\)/i)
       // a guarda vem antes de qualquer leitura de dado ou escrita
       const iGuarda = f.search(/obras_has_access\(\) is not true/i)
@@ -177,6 +183,12 @@ describe('sdd-sql-obras-ciclo-cliente.sql', () => {
     expect(f).toMatch(/marco_os_aprov = case when v_aprov is not null then v_aprov else o\.marco_os_aprov end/i)
     expect(f).toMatch(/desde_etapa = case v_etapa when 'fecharOS' then v_hoje when 'pendFat' then v_fechou else o\.desde_etapa end/i)
     expect(f).toMatch(/marco_fechou_os = case when v_etapa = 'pendFat' then coalesce\(o\.marco_fechou_os, v_fechou\)/i)
+    // ida para pendFat: marcos anteriores vazios nunca depois do fechamento; data de fechamento
+    // nem antes da aprovação (da OS ou do item) nem antes do relatório (validarDataFechamentoOS)
+    expect(f).toMatch(/marco_exec_fim = case when v_etapa = 'pendFat' then coalesce\(o\.marco_exec_fim, least\(v_hoje, v_fechou\)\)/i)
+    expect(f).toMatch(/marco_relatorio = case when v_etapa = 'pendFat' then coalesce\(o\.marco_relatorio, least\(v_hoje, v_fechou\)\)/i)
+    expect(f).toMatch(/v_etapa = 'pendFat' and v_fechou < coalesce\(v_aprov, v_antes\.aprovacao\) then\s+v_invalido := 'data de fechamento anterior à aprovação'/i)
+    expect(f).toMatch(/v_etapa = 'pendFat' and v_fechou < v_antes\.marco_relatorio then\s+v_invalido := 'data de fechamento anterior ao relatório de entrega'/i)
     expect(f).toMatch(/fat_pedido = coalesce\(o\.fat_pedido, v_pedido\)/i)
     expect(f).toMatch(/etapa_por = case when v_etapa is not null then v_quem/i)
     expect(f).toMatch(/etapa_em = case when v_etapa is not null then v_quando/i)
@@ -304,6 +316,9 @@ describe('sdd-sql-obras-ciclo-cliente.sql', () => {
       expect(semComentarios).toMatch(new RegExp(`revoke execute on function public\\.${nome}\\(${a}\\) from public, anon;`, 'i'))
       expect(semComentarios).toMatch(new RegExp(`grant execute on function public\\.${nome}\\(${a}\\) to authenticated;`, 'i'))
     }
+    // só a leitura em lote vai ao service role (rota do cron)
+    expect(semComentarios).toMatch(/grant execute on function public\.obras_ciclo_faturado_lote\(uuid\[\]\) to service_role;/i)
+    expect((semComentarios.match(/grant execute on function public\.obras_ciclo_\w+\([^)]*\) to [^;]*service_role/gi) ?? []).length).toBe(1)
 
     // policies: leitura nas oito; escrita só contato (insert/update), config e cliente (update, admin)
     const policies = [...semComentarios.matchAll(/create policy "[^"]+" on public\.(obras_ciclo_\w+) for (\w+) to authenticated/gi)]
@@ -333,6 +348,7 @@ describe('sdd-sql-obras-ciclo-cliente.sql', () => {
     const secao0 = semComentarios.slice(0, semComentarios.search(/create table if not exists/i))
     expect(secao0).toMatch(/\bbegin;/i)
     expect(secao0).toMatch(/to_regprocedure\('public\.obras_spot_faturado_centavos\(uuid\)'\)/i)
+    expect(secao0).toMatch(/to_regprocedure\('auth\.role\(\)'\)/i)
     expect(secao0).toMatch(/Nada foi alterado/)
     expect(semComentarios).toMatch(/\bcommit;/i)
     const iCommit = sql.indexOf('commit;')
@@ -379,6 +395,9 @@ describe('docs/obras/2026-12-02-verificacao-ciclo-cliente.sql (roteiro com rollb
       'usuário sem acesso',
       'fat_pedido não sobrescreve',
       'envio duplicado barrado pelo índice',
+      'relatorio -> pendFat',
+      'data de fechamento anterior à aprovação',
+      'faturado em lote pelo service role',
     ]) {
       expect(roteiro).toContain(caso)
     }
