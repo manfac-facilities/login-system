@@ -122,7 +122,7 @@ export function montarResumoGabriel(p: {
   const secoes: [string, string[]][] = [
     ['O que mudou', p.mudancas.map((m) => `OS ${m.os}: ${m.texto}`)],
     [
-      'OS do COP paradas há mais de 30 dias',
+      'OS paradas há mais de 30 dias',
       p.paradas30.map((i) => `OS ${i.os} · ${i.loja} · ${NOME_ETAPA[i.etapa]} · ${dias(i.dias)} · ${brl(i.centavos)}`),
     ],
     ['OS puladas', p.puladas.map((x) => `OS ${x.os} · ${x.etapa}`)],

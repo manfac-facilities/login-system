@@ -720,3 +720,16 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
 - **Descartado na revisão, com medição:** atividade nova com `updatedAt` nulo escapando de `updated_at>=` (o caso das OS em
   21/09). Em 30/11, 255 atividades têm `updatedAt` igual ao `createdAt` e as 428 OS abertas pelo Cockpit em 7 dias têm a
   atividade no espelho dele, que só lê atividades por `updated_at>=`: o Field preenche o campo na criação.
+
+## 02/12/2026 — Obras: cobranças agendadas do ciclo do cliente (`feat/spots-ciclo-cliente`, Task 10), deixado de propósito
+
+- **Duas chamadas simultâneas da rota podem mandar o mesmo extrato duas vezes** (`app/api/obras/ciclo/cobrancas/route.ts`,
+  `cobrarExtratos`): a rota confere "já saiu hoje?" antes de enviar e grava a linha depois. Execução repetida em sequência
+  não reenvia (teste), e o índice único `obras_ciclo_envio_uma_vez_por_dia` recusa a segunda linha `ok`, mas o e-mail já
+  terá saído. Só acontece com dois disparos no mesmo minuto (job duplicado com outro nome ou `curl` manual durante o cron).
+  Fechar de vez exige gravar a linha antes de enviar e atualizar depois.
+- **Uma nova tentativa de SMTP por envio, não por execução:** no extrato, cada cliente com falha espera 60 s; com dois
+  clientes falhando, a rota passa de 120 s e pode estourar os 180 s do `net.http_post` (a resposta em
+  `net._http_response` sai como timeout; não foi conferido se o servidor segue até gravar a linha depois do corte).
+- **"O que mudou" do resumo do Gabriel cobre só as últimas 24 h** (como o brief da Task 10 pede): na segunda-feira,
+  o que mudou no sábado não aparece.
