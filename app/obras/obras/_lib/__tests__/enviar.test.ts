@@ -30,3 +30,21 @@ describe('enviarEmail', () => {
     expect(sendMail.mock.calls[1][0].from).toBe('Outro <envio@manfac.com.br>')
   })
 })
+
+describe('enviarEmail - endurecimento', () => {
+  beforeEach(() => {
+    sendMail.mockReset().mockResolvedValue({})
+    process.env.SMTP_HOST = 'smtp.x'; process.env.SMTP_USUARIO = 'u'; process.env.SMTP_SENHA = 's'
+    process.env.SMTP_REMETENTE = 'envio@manfac.com.br'
+  })
+  it('nome do remetente sai sem aspas, quebras nem barra', async () => {
+    await enviarEmail({ ...base, nomeRemetente: 'Ga"b\r\nBcc: x\\' })
+    expect(sendMail.mock.calls[0][0].from).toBe('"GabBcc: x" <envio@manfac.com.br>')
+  })
+  it('responderPara inválido não vira replyTo e válido vira', async () => {
+    await enviarEmail({ ...base, responderPara: 'a@b.com\r\nBcc: x@y.com' })
+    expect(sendMail.mock.calls[0][0]).not.toHaveProperty('replyTo')
+    await enviarEmail({ ...base, responderPara: ' gabriel@manfac.com.br ' })
+    expect(sendMail.mock.calls[1][0].replyTo).toBe('gabriel@manfac.com.br')
+  })
+})

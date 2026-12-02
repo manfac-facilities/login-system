@@ -54,10 +54,13 @@ export async function enviarEmail(p: {
     greetingTimeout: TIMEOUT_SMTP_MS,
     socketTimeout: TIMEOUT_SMTP_MS,
   })
+  const respostaTrim = p.responderPara?.trim()
+  const replyTo =
+    respostaTrim && /^[^\s,<>@]+@[^\s,<>@]+\.[^\s,<>@]+$/.test(respostaTrim) ? respostaTrim : undefined
   const r = smtp.remetente.trim()
   const base = {
-    from: r.includes('<') ? r : `"${(p.nomeRemetente ?? 'Manfac').replace(/["\r\n]/g, '')}" <${r}>`,
-    ...(p.responderPara ? { replyTo: p.responderPara } : {}),
+    from: r.includes('<') ? r : `"${(p.nomeRemetente ?? 'Manfac').replace(/["\\\r\n]/g, '')}" <${r}>`,
+    ...(replyTo ? { replyTo } : {}),
     subject: p.assunto,
     html: p.html,
     text: p.texto,
