@@ -132,8 +132,8 @@ Função pura `equipeCanonica(texto)`:
   intervalo `[inicio_plan, fim]` cruza o período; OS sem data só aparecem com período "Todos" (padrão).
 - Cliente · Responsável · Equipe/prestador (com "sem equipe definida") · Etapa · Valor (Todos / ≥ R$ 10 mil / Sem valor).
 - Atalhos com contagem: **Sem equipe** (laranja), Sem data, Vencidas, Remarcadas 2×+, Paralisadas.
-- Estado no link (`?q=&periodo=&de=&ate=&cliente=&resp=&equipe=&etapa=&valor=&atalho=`) com `router.replace`, sem recarregar
-  dados; "limpar filtros". No celular, os filtros secundários ficam em "Mais filtros".
+- Estado no link (`?q=&periodo=&de=&ate=&cliente=&resp=&equipe=&etapa=&valor=&atalho=`) com `window.history.replaceState` (não `router.replace`, que
+  relê o banco; atualizado na construção, 03/12), sem recarregar dados; "limpar filtros". No celular, os filtros secundários ficam em "Mais filtros".
 - Filtragem no navegador sobre os dados já carregados (102 a ~450 linhas).
 
 **Programação · Quadro (`/obras/programacao`):**
@@ -155,11 +155,13 @@ Função pura `equipeCanonica(texto)`:
   **"Manutenção – OS XXX"** ou **"Obra – OS XXX"** (a primeira, e "+N" se houver mais); senão, **"ociosa hoje"** em laranja.
   Conta qualquer atividade de hoje que não esteja cancelada, inclusive já concluída (`done`/`reported`): a equipe trabalhou.
   "Ociosa" não se aplica a prestadores.
+- (atualizado na construção, 03/12) A lista inclui equipes **sem OS**: as ativas do cadastro `equipes` e as com atividade do Field.
+  Equipe inativa nunca é "ociosa hoje".
 
 **Programação · Agenda (`/obras/programacao/agenda`):**
 - Grade equipe × **14 dias corridos** a partir de hoje (sábado e domingo com fundo mais escuro; há OS SPOT com início em fim
   de semana). Linhas: equipes que têm algo no período, prestadores em grupo próprio e "Sem equipe definida" em grupo próprio.
-- Célula: OS SPOT pelo intervalo início–fim (cor por coluna do Quadro) e atividade do Field pelo dia agendado
+- Célula: OS SPOT pelo intervalo `[início, fim]` **inclusive**, com o `fim` da ficha (atualizado na construção, 03/12) (cor por coluna do Quadro) e atividade do Field pelo dia agendado
   ("Manutenção – OS XXX" ou "Obra – OS XXX", listrado). Várias OS no mesmo dia mostram a de maior valor e "+N", sem cor de
   alerta, como no mockup v3: as GLP1 e Garantias vêm em lote (ex.: MANFAC - 13 com 10 OS em 05/12) e um vermelho de
   "conflito" pintaria a grade inteira.
@@ -183,7 +185,7 @@ Cada página é Server Component que lê e entrega ao componente cliente só o n
 - `obras_obra`: `id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade`.
 - `obras_remarcacao`: contagem por `obra_id` das OS do universo.
 - `obras_pessoa` (área Obras): `chave, nome, iniciais`.
-- `equipes`: `codigo, ativo`. A RLS dessa tabela é a da Gestão de Frotas (`sofia_has_access()`), então quem só tem o Obras
+- `equipes`: `codigo, ativo` (leitor `lerEquipesCadastro`, devolve `{ ativas, inativas } | null`; atualizado na construção, 03/12). A RLS dessa tabela é a da Gestão de Frotas (`sofia_has_access()`), então quem só tem o Obras
   leria zero linhas: ler no servidor com service role **depois** de checar `obras_has_access()`, só essas duas colunas.
 - **Field:** `activities` agendadas de hoje a hoje+13 (data de São Paulo), `archived` falso, status ≠ `canceled`, de técnicos
   cujo `technicians.name` começa com `MANFAC`. O vínculo com o hub é **`obras_obra.field_id = activities.order_id`** (o `os`

@@ -412,3 +412,30 @@ Spec: `docs/superpowers/specs/2026-12-02-obras-responsaveis-da-obra-design.md` (
   semanal e relatórios, na ata (e no PDF da ata do portal), no responder e em Configurações: sem a coluna, essas telas
   quebram (42703). Sem as funções novas, coordenador e COP recebem recusa do banco ao gravar. Nunca derrube a coluna sem
   reverter o app antes.
+
+### Programação, Batimento e navegação do SPOT (Frente 2, branch `feat/spots-programacao`, 03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md`; plano
+`docs/superpowers/plans/2026-12-03-spots-frente2-programacao.md`. **SQL `sdd-sql-obras-batimento.sql` NÃO APLICADO** (ver `sql.md`).
+
+- **Rotas novas:** `/obras/programacao` (Quadro), `/obras/programacao/equipes` (Equipes × obras), `/obras/programacao/agenda`
+  (Agenda) e `/obras/batimento` (selo "em teste"). A barra tem dois níveis em `app/obras/_ui/navegacao.ts` (`ITENS_SPOT`,
+  `posicaoDaRota`) e `navegacao-obras.tsx`: SPOT | OBRAS e, no SPOT, Base, Programação, Campo, Ciclo do cliente, Batimento,
+  Painel. O Ciclo mantém o próprio subnav.
+- **Onde fica o código:** `programacao/_lib/*` (`quadro`, `ocupacao`, `agenda`, `equipes-obras`, `equipes`, `field`, `filtros`,
+  `semana`, `formato`, `classificacao`, `leitura`), `programacao/_ui/*` (barra de filtros, `use-filtros`, painel da OS,
+  `equipe-os`), `batimento/_lib/*` (`batimento`, `leitura`), `batimento/_actions.ts` (`conferirAction`, `desconferirAction`,
+  `salvarNotaAction`).
+- **Regras que mordem:**
+  - O **fim** da OS é `fimDaOs`, a mesma soma do `fimCalc` da ficha (início + duração). A Agenda pinta `[início, fim]`
+    inclusive, então OS de 1 dia ocupa 2 células (B8 aberta; ver `docs/DIVIDAS.md`).
+  - Vínculo com o Field: `obras_obra.field_id = activities.order_id` (o `os` do hub não serve: a sincronização troca pelo "OS
+    Cliente" na DPSP). Só técnicos `MANFAC…`; atividade ligada a OS SPOT do hub é ignorada.
+  - **Service role** só para `equipes` e Field, **depois** da porta `obras_has_access()` e só com as colunas listadas
+    (`lerEquipesCadastro`, `lerAtividadesField`).
+  - Falha de leitura do Field = "sem dado do Field hoje", **nunca "ociosa"**. Equipe inativa nunca é "ociosa".
+  - Filtros no link por `window.history.replaceState`, **não** `router.replace` (este relê o banco).
+  - Equipe canônica (`equipeCanonica`) só na **exibição**; o texto gravado na OS não muda. Nada aqui grava em `obras_obra`.
+  - Batimento: universo = SPOT aberta (etapa ≠ faturado/cancelado); conferência por semana (segunda de São Paulo), observação
+    de até 200 caracteres independente da conferência; autor e hora vêm do banco.
+- **Ordem:** SQL antes do app. Sem o SQL só o Batimento mostra erro de leitura; a Programação não depende dele.

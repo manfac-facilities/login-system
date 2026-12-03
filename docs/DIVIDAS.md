@@ -764,3 +764,23 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   antes, salva o engenheiro, o COP volta ao valor antigo. Os dois são administradores (não é furo de autorização) e o
   caso exige duas pessoas editando a mesma obra ao mesmo tempo. Motivo: o plano manda gravar os três juntos e o caso é
   improvável. Consequência: o papel trocado some sem aviso; quem perceber cadastra de novo.
+
+## 03/12/2026 — Obras: Programação e Batimento (`feat/spots-programacao`), deixado de propósito
+
+- **Agenda: OS de 1 dia ocupa 2 células** (`app/obras/programacao/_lib/agenda.ts`): fim = início + duração, como o "Final
+  calculado" da ficha, até a B8 ser decidida.
+- **"Ociosa" depende do espelho do Cockpit estar em dia** (`app/obras/programacao/_lib/leitura.ts`, `lerAtividadesField`):
+  espelho parado sem erro = atividade faltando = equipe aparece ociosa.
+- **`obras_pessoa` e `equipes` lidas sem paginação** (`leitura.ts`): tabelas pequenas.
+- **Falha de leitura do Field ou do cadastro vira `null` sem log no servidor** (`leitura.ts`): a tela avisa, mas não fica
+  rastro do motivo.
+- **`field_identifier` nulo vira "Manutenção – OS " sem número** (`app/obras/programacao/_lib/field.ts`, `rotuloAtividade`).
+- **Contador `maxLength` do navegador conta emoji como 2** (`app/obras/batimento/_batimento.tsx`); o servidor conta 1. O
+  navegador é o mais restrito.
+- **Rascunho da observação pode ser sobrescrito** (`_batimento.tsx`) se a pessoa digitar antes da resposta do servidor.
+- **Virada de segunda com o Batimento aberto** mostra as conferências da semana anterior até recarregar a página.
+- **O Quadro não passa `inativas` ao painel da OS** (`app/obras/programacao/_quadro.tsx`, `_ui/painel-os.tsx`): o selo de
+  inativa não aparece lá.
+- **Normalização de equipe só na exibição** (`app/obras/programacao/_lib/equipes.ts`): a faxina dos textos nas OS fica para
+  depois.
+- **Cadastro `equipes` sem as equipes 16, 23 e 26**, que o Jose aprovou criar (dado, não código).
