@@ -130,8 +130,11 @@ Docs: `docs/relatorio-email/`.
 - **Regras que mordem (todas no banco, não só no app):**
   - Versão salva do cronograma é imutável; mudança = revisão v2, v3… (o rascunho é reaproveitado).
   - Diário: `rascunho → validado → enviado`, máquina de estados forçada por trigger.
-  - Só engenheiro da obra ou admin grava cronograma/execução/`obras_envio`; sem JWT (service role, cron) passa.
-  - Os 4 parâmetros da obra (`modalidade`, `data_base`, `engenheiro_email`, `atividade_trava`) só admin.
+  - Cronograma/execução/histórico de status: engenheiro, coordenador ou controle operacional da obra, ou admin
+    (`obras_responsavel_ou_admin`, desde 03/12/2026); `obras_envio` segue as regras de "Responsáveis da obra" (fim
+    deste arquivo); sem JWT (service role, cron) passa.
+  - Parâmetros da obra só admin (`obras_obra_parametros_guarda`, erro `OBRAS_PARAMETROS`): `modalidade`, `data_base`,
+    `engenheiro_email`, `coordenador_email`, `controle_operacional_email`, `atividade_trava`, `peso_avanco`, `obra_pai_id`.
   - Caminho de foto é canônico (`<obra>/rdo/<data>/<uuid>.jpg`, `<obra>/impedimento/<uuid>.jpg`) e a foto
     congela após a validação (storage write-once em `/rdo/`).
   - E-mail do cliente nunca mostra R$, peso nem item oculto; impedimento oculto vira "outros fatores".
@@ -256,9 +259,10 @@ Spec: `docs/superpowers/specs/2026-11-01-obras-leva6b-faseamento-design.md`.
   react-pdf em `_lib/` (`camadas.ts`, `trava.ts`, `prancha-pdf.tsx`); tela em `page.tsx` → `_tela.tsx` (fases, abas
   "Editar camadas"/"Prancha A3", botões), editor SVG em `_editor.tsx` (arrasto por ponteiro, como o do mapa), desenho em
   `_desenho.tsx`, prévia HTML/SVG da folha em `_previa.tsx`; carga e render do PDF em `_pdf.ts` (rota
-  `[revisaoId]/pdf` e envio); permissão em `_permissao.ts`. Coordenador em Dados da obra (`dados/_coordenador.tsx`).
+  `[revisaoId]/pdf` e envio); permissão em `_permissao.ts`. Coordenador cadastrado em Configurações → Responsáveis da obra
+  (`configuracoes/_responsaveis.tsx`); Dados da obra só mostra.
 - **Quem edita/emite/envia:** admin, ou com acesso `obras` o engenheiro da obra ou o coordenador
-  (`obras_obra.coordenador_email`, só admin grava, direto na tabela). Igual a `obras_pode_fasear` (lower/trim; NULL/vazio
+  (`obras_obra.coordenador_email`, só admin grava, por `salvarResponsaveisAction`). Igual a `obras_pode_fasear` (lower/trim; NULL/vazio
   nunca passa). Os demais veem em leitura; o banco recusa mesmo assim.
 - **Regras que mordem:** coordenadas 0–1; ids únicos por camada (o schema recusa repetido); um rascunho por fase;
   emitida é imutável (trigger) e congela base, fase e trava — PDF e portal da emitida usam `planta_*`/`fase_*` da própria
@@ -367,6 +371,44 @@ pergunta "precisa de material?" antes de o prazo de pedir passar; "precisa" vira
 - **Regras que mordem:** uma divergência segura a OS inteira na conferência (nada é aplicado nela); OS faturada em
   partes soma o valor; divergência já ignorada não volta com o mesmo texto; D1000 começa sem cobrar liberação no extrato;
   o ensaio manda só ao Gabriel e não conta como cobrança; leitura que falha nunca vira zero nem "enviado".
-- **Estado: NADA APLICADO nem no ar.** Ordem: SQL principal → `docs/obras/2026-12-02-verificacao-ciclo-cliente.sql`
-  (rollback forçado) → deploy → e-mails e contatos → `sdd-sql-obras-ciclo-cliente-cron.sql` → iniciar o ensaio. A faxina
-  `docs/obras/2026-12-02-faxina-d1000-aprovadas.sql` é separada e só com o ok do Jose.
+- **Estado: no ar desde 02/12/2026** (SQL, deploy, e-mails/contatos, jobs e faxina D1000 aplicados; ver `.claude/rules/sql.md`).
+  A ordem usada foi: SQL principal → `docs/obras/2026-12-02-verificacao-ciclo-cliente.sql` (rollback forçado) → deploy →
+  e-mails e contatos → `sdd-sql-obras-ciclo-cliente-cron.sql` → ensaio.
+
+### Responsáveis da obra (branch `feat/obras-responsaveis`, SQL aplicado em 03/12/2026)
+
+Spec: `docs/superpowers/specs/2026-12-02-obras-responsaveis-da-obra-design.md` (§6.1 é a matriz). Origem: o Matheus
+(COP) não conseguia editar o cronograma base.
+
+- **Três papéis por OBRA, todos opcionais:** `engenheiro_email`, `coordenador_email` e `controle_operacional_email`
+  (coluna nova). **Só admin cadastra**, em Configurações → Responsáveis da obra (`configuracoes/_responsaveis.tsx`,
+  `salvarResponsaveisAction`: cada e-mail precisa ter acesso `obras` ou ser admin; o trigger `OBRAS_PARAMETROS` confere
+  admin de novo). Dados da obra mostra em leitura (`dados/_responsaveis.tsx`).
+- **Banco:** `obras_responsavel_ou_admin(obra)` (security definer, sem execute para anon/authenticated) = engenheiro ou
+  admin ou coordenador ou COP; devolve sempre t/f; compara com lower/trim; NULL/vazio nunca casa.
+- **Quem faz o quê** (banco e app):
+  - cronograma, execução, status e histórico de status: os três + admin;
+  - rascunho de semanal e de relatórios (mensal/fase/entrega), inclusive apagar o rascunho: os três + admin;
+  - **validar** diário, semanal e relatórios: **só engenheiro ou admin** (`obras_engenheiro_ou_admin`; recusa 42501
+    com "só o engenheiro da obra ou administrador valida…");
+  - **enviar o que já está validado** (marcar `enviado` e gravar `obras_envio`): os três + admin. O responsável que não
+    valida grava ata e comunicação imediata direto (sem coluna de documento) e diário/semanal/mensal/fase/entrega só com o
+    documento **da mesma obra** em `validado`/`enviado`, apontando **só a coluna do próprio tipo** (`rdo_id`,
+    `semanal_id`, `relatorio_id`). Engenheiro/admin gravam qualquer envio, como antes;
+  - responder ao cliente no portal: os três + admin;
+  - faseamento: **inalterado** (`obras_pode_fasear`: engenheiro, coordenador ou admin; o COP não);
+  - Documentos da obra e situação para o cliente: engenheiro ou admin (fora do escopo).
+- **App:** `papelNaObra(obra, email, admin)` e `COLUNAS_RESPONSAVEIS` em `app/obras/obras/_lib/responsaveis.ts`
+  (`validador` = engenheiro/admin; `responsavel` = os três/admin); `autorizarResponsavelDaObra` (preparar/enviar) ×
+  `autorizarEngenheiroDaObra` (validar, situação) em `_lib/autorizar-relatorio.ts`.
+- **Diário:** quem não valida vê "Aguardando a validação do engenheiro (…)" e, depois de validado, o botão Enviar. O
+  e-mail do diário é **montado na hora do envio**, com os números como estão naquele momento (decisão do Jose em
+  02/12/2026), não congelado na validação.
+- **SQL:** `sdd-sql-obras-responsaveis.sql` **aplicado em 03/12/2026** (verificação 12/12 OK; teste
+  `docs/obras/2026-12-02-verificacao-obras-responsaveis.sql` 102/102 OK, com rollback). Rollback das funções:
+  `docs/obras/2026-12-02-responsaveis-funcoes-antes.sql` (restaura os 9 corpos e a lista do trigger; a coluna fica).
+- **Ordem (vale para qualquer reaplicação ou rollback): SQL antes do app; merge no master só com o SQL aplicado e
+  verificado.** O app novo lê `controle_operacional_email` (via `COLUNAS_RESPONSAVEIS`) no cronograma inteiro, em
+  semanal e relatórios, na ata (e no PDF da ata do portal), no responder e em Configurações: sem a coluna, essas telas
+  quebram (42703). Sem as funções novas, coordenador e COP recebem recusa do banco ao gravar. Nunca derrube a coluna sem
+  reverter o app antes.
