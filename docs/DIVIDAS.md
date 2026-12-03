@@ -764,3 +764,62 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   antes, salva o engenheiro, o COP volta ao valor antigo. Os dois são administradores (não é furo de autorização) e o
   caso exige duas pessoas editando a mesma obra ao mesmo tempo. Motivo: o plano manda gravar os três juntos e o caso é
   improvável. Consequência: o papel trocado some sem aviso; quem perceber cadastra de novo.
+
+## 03/12/2026 — Obras: Programação e Batimento (`feat/spots-programacao`), deixado de propósito
+
+- **Agenda: OS de 1 dia ocupa 2 células** (`app/obras/programacao/_lib/agenda.ts`, `montarAgenda`). Motivo: a Agenda pinta
+  `[início, fim]` inclusive com o mesmo `fim` da ficha (`fimDaOs` = `fimCalc` = início + duração; ruling A1 do ramo), para
+  Agenda, Quadro, Equipes e ficha não se contradizerem; qual é o último dia é a B8, decisão de produto. Consequência: a
+  equipe aparece ocupada um dia a mais do que trabalha, e o "livre" do dia seguinte ao último dia de trabalho não aparece.
+- **"Ociosa" depende do espelho do Cockpit estar em dia** (`app/obras/programacao/_lib/leitura.ts`, `lerAtividadesField`).
+  Motivo: o hub não tem a chave da API do Field e lê o espelho (`activities`) que o Cockpit sincroniza a cada 5 min.
+  Consequência: espelho parado sem erro = atividade faltando = equipe aparece "ociosa hoje" (e "livre" na Agenda) sem estar.
+- **`obras_pessoa` e `equipes` lidas sem paginação** (`leitura.ts`, `lerBaseSpot` e `lerEquipesCadastro`). Motivo: tabelas
+  pequenas, longe do corte de 1000 linhas do PostgREST. Consequência: se passarem de 1000 linhas, a leitura vem cortada sem
+  erro (nomes de responsável ou selos de inativa faltando).
+- **Falha de leitura do Field, do cadastro `equipes` ou de `obras_pessoa` só deixa log no servidor** (`leitura.ts`,
+  `console.error('[obras/programacao] …')`, desde a revisão final). Motivo: observabilidade mínima, sem mudar o que a tela
+  recebe. Consequência: só a falha do Field tem aviso na tela ("sem dado do Field hoje"); as outras duas somem com o selo de
+  inativa ou com o nome do responsável sem aviso, e o motivo só aparece no log do app no EasyPanel.
+- **`field_identifier` nulo vira rótulo sem número** ("Manutenção – OS ", "Obra – OS ", "SPOT – OS  no Field";
+  `app/obras/programacao/_lib/field.ts`, `rotuloAtividade`). Motivo: improvável, toda OS do Field tem identificador.
+  Consequência: rótulo sem número; a equipe continua fora de "ociosa" (correto, a atividade existe).
+- **Contador `maxLength` do navegador conta emoji como 2** (`app/obras/batimento/_batimento.tsx`); o servidor conta 1.
+  Motivo: o `maxLength` do HTML conta unidades UTF-16 e trocar exige contador próprio. Consequência: observação com emoji
+  trava antes dos 200 caracteres no navegador; o servidor nunca recusa o que o navegador deixou passar.
+- **Rascunho da observação pode ser sobrescrito** (`_batimento.tsx`) se a pessoa digitar antes da resposta do servidor.
+  Motivo: a gravação é rápida e o caso é improvável; evitar exige controle de versão do campo. Consequência: o que foi
+  digitado durante a gravação some e a pessoa redigita.
+- **Virada de segunda com o Batimento aberto** mostra as conferências da semana anterior até recarregar a página. Motivo: a
+  tela recebe a semana ao abrir; a action calcula a semana na hora de gravar (`batimento/_actions.ts`, `semanaAtual`), então
+  nada grava na semana errada. Consequência: na segunda de manhã, a tela aberta desde domingo mostra "conferida" no que
+  ainda não foi conferido na semana nova, até recarregar.
+- **O Quadro não passa `inativas` ao painel da OS** (`app/obras/programacao/_quadro.tsx`, `_ui/painel-os.tsx`). Motivo: o
+  Quadro lê só pela sessão, sem o service role que o cadastro `equipes` exige. Consequência: o selo "cadastro:
+  inativa" não aparece no painel aberto pelo Quadro; aparece pelo de Equipes e pelo da Agenda.
+- **Normalização de equipe só na exibição** (`app/obras/programacao/_lib/equipes.ts`). Motivo: spec §14 item 4, nada aqui
+  grava em `obras_obra`. Consequência: o texto gravado na OS (o que a ficha mostra) segue com as grafias antigas ("MANFAC-6",
+  "YURI ALAN") até a faxina dos textos nas OS.
+- **Cadastro `equipes` sem as equipes 16, 23 e 26**, que o Jose aprovou criar (dado, não código). Motivo: criar equipe é
+  da Gestão de Frotas, fora deste ramo. Consequência: essas três não aparecem como ociosas quando não têm OS nem atividade.
+- **Leitura do cadastro `equipes` que falha deixa equipe inativa com OS aparecer como "ociosa hoje"**
+  (`app/obras/programacao/equipes/page.tsx:55-56`, `inativas={cadastro?.inativas ?? []}`; o mesmo na Agenda, onde ela
+  pode aparecer "livre"). Motivo: improvável (tabela pequena, mesma conexão das outras leituras) e a falha agora deixa log
+  no servidor. Consequência: nessa falha, a equipe desativada com OS ainda na Programação volta a contar como ociosa.
+- **Voltar no navegador depois de trocar de subaba pode mostrar a tela sem filtro com o link filtrado**
+  (`app/obras/programacao/_ui/use-filtros.ts:9`, `useState(iniciais)` + `replaceState`). Motivo: os filtros vivem no estado
+  do navegador e o link só é reescrito; a página restaurada pelo cache do roteador pode voltar com o estado inicial. Não
+  foi conferido; **conferir à mão** (filtrar, trocar de subaba, voltar). Consequência: a tela mostra todas as OS enquanto o
+  link diz que há filtro; recarregar acerta.
+- **`fimDaOs` ignora `inicio_real`** (`app/obras/programacao/_lib/classificacao.ts`); a ficha usa `inicio_real ||
+  inicio_plan` (`app/obras/_lib/tipos.ts`, `derivar`). Motivo: nas OS SPOT o `inicio_real` não é preenchido (conferido em
+  02/12, spec §6). Consequência: se alguém preencher `inicio_real` numa OS SPOT, o fim e o vencimento da ficha e da
+  Programação divergem.
+- **O embutido do Field (`technicians!inner(name)`, `work_orders(field_identifier)`) depende das FKs
+  `activities.order_id → work_orders` e `activities.technician_id → technicians`** (`leitura.ts`, `lerAtividadesField`),
+  conferidas em produção em 03/12. Motivo: o PostgREST só embute por FK. Consequência: se o Cockpit trocar ou remover uma
+  dessas FKs, a leitura falha (PGRST200), a tela mostra "sem dado do Field hoje" e o log do servidor dá o motivo.
+- **Agenda: dia com só atividade `spot` no Field aparece "livre"** (`app/obras/programacao/_lib/agenda.ts`). Motivo: decisão
+  da revisão final, a Agenda não pinta atividade ligada a OS SPOT do hub (a OS aparece pelas datas do hub). Consequência:
+  quando as datas do hub e do Field diferem, a equipe pode aparecer "livre" na Agenda num dia em que Equipes × obras mostra
+  "SPOT – OS XXX no Field".

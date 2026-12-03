@@ -1,19 +1,19 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
-import AbasObras from './_ui/abas-obras'
+import NavegacaoObras from './_ui/navegacao-obras'
 import ForaDoShellObra, { MainForaDoShellObra } from './_ui/fora-do-shell-obra'
 import FaixaComunicadosServidor from './_ui/faixa-comunicados-servidor'
 
 /**
  * Esqueleto do módulo Controle de Obras.
  *
- * As abas são as do mockup aprovado (`shellHTML`, mockup-obras.html:2415),
- * na ordem: Diário do dia, Tarefas, Base de obras, Painel gerencial (em
- * `_ui/abas-obras.tsx`). A Ficha da obra NÃO é aba — abre a partir de qualquer
+ * A navegação tem dois níveis (SPOT | OBRAS; no SPOT: Base, Programação,
+ * Campo, Ciclo do cliente, Batimento, Painel), em `_ui/navegacao-obras.tsx`,
+ * conforme o mockup v3 da Frente 2. A Ficha da obra NÃO é aba — abre a partir de qualquer
  * uma e volta para a origem. A Triagem também não: é o modo da Ficha quando a
  * etapa é "definir".
  *
- * O layout é Server Component: só as abas são cliente (usePathname). A faixa de
+ * O layout é Server Component: só a navegação é cliente (usePathname). A faixa de
  * comunicados é buscada aqui no servidor, dentro de um Suspense sem fallback,
  * para não atrasar a página.
  *
@@ -38,7 +38,7 @@ export default function ObrasLayout({ children }: { children: React.ReactNode })
             </Link>
             <span className="text-white text-sm font-semibold">Gestão de Obras</span>
           </div>
-          <AbasObras />
+          <NavegacaoObras />
         </header>
         <Suspense fallback={null}>
           <FaixaComunicadosServidor />

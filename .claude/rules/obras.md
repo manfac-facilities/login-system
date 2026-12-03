@@ -28,8 +28,8 @@ perguntar "onde fica X". Este arquivo só registra o que não está óbvio.
 - **`sincronizar/`** — tela e lógica da sincronização com o Field: `_execucao.ts`
   (337 linhas, executa a varredura), `_sincronizacao.ts` (428 linhas, planeja o
   diff), `_criterio-de-entrada.ts` (o filtro do cliente).
-- **`base/`, `diario/`, `tarefas/`** — as três abas do layout (`layout.tsx` client-side,
-  marca aba ativa por `usePathname`).
+- **`base/`, `diario/`, `tarefas/`** — telas do SPOT; a barra de dois níveis (SPOT | OBRAS) vive em
+  `_ui/navegacao-obras.tsx`, item ativo por `posicaoDaRota` (`_ui/navegacao.ts`, por `usePathname`).
 - **`importar/`** — importação manual de planilha; legado, mantido mas não é a fonte.
 - Testes ficam ao lado do código (`__tests__/` em cada subpasta), **mais** um
   `app/obras/__tests__/` de nível de módulo para `_lib/` e componentes de topo
@@ -412,3 +412,32 @@ Spec: `docs/superpowers/specs/2026-12-02-obras-responsaveis-da-obra-design.md` (
   semanal e relatórios, na ata (e no PDF da ata do portal), no responder e em Configurações: sem a coluna, essas telas
   quebram (42703). Sem as funções novas, coordenador e COP recebem recusa do banco ao gravar. Nunca derrube a coluna sem
   reverter o app antes.
+
+### Programação, Batimento e navegação do SPOT (Frente 2, branch `feat/spots-programacao`, 03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md`; plano
+`docs/superpowers/plans/2026-12-03-spots-frente2-programacao.md`. **SQL `sdd-sql-obras-batimento.sql` NÃO APLICADO** (ver `sql.md`).
+
+- **Rotas novas:** `/obras/programacao` (Quadro), `/obras/programacao/equipes` (Equipes × obras), `/obras/programacao/agenda`
+  (Agenda) e `/obras/batimento` (selo "em teste"). A barra tem dois níveis em `app/obras/_ui/navegacao.ts` (`ITENS_SPOT`,
+  `posicaoDaRota`) e `navegacao-obras.tsx`: SPOT | OBRAS e, no SPOT, Base, Programação, Campo, Ciclo do cliente, Batimento,
+  Painel. O Ciclo mantém o próprio subnav.
+- **Onde fica o código:** `programacao/_lib/*` (`quadro`, `ocupacao`, `agenda`, `equipes-obras`, `equipes`, `field`, `filtros`,
+  `semana`, `formato`, `classificacao`, `leitura`), `programacao/_ui/*` (barra de filtros, `use-filtros`, painel da OS,
+  `equipe-os`), `batimento/_lib/*` (`batimento`, `leitura`), `batimento/_actions.ts` (`conferirAction`, `desconferirAction`,
+  `salvarNotaAction`).
+- **Regras que mordem:**
+  - O **fim** da OS é `fimDaOs`, a mesma soma do `fimCalc` da ficha (início + duração). A Agenda pinta `[início, fim]`
+    inclusive, então OS de 1 dia ocupa 2 células (B8 aberta; ver `docs/DIVIDAS.md`).
+  - Vínculo com o Field: `obras_obra.field_id = activities.order_id` (o `os` do hub não serve: a sincronização troca pelo "OS
+    Cliente" na DPSP). Só técnicos `MANFAC…`. Atividade ligada a OS SPOT do hub vira tipo `spot` ("SPOT – OS XXX no Field"):
+    conta para "ociosa" em Equipes × obras (as datas do hub podem diferir das do Field), mas a Agenda não a pinta.
+  - **Service role** só para `equipes` e Field, **depois** da porta `obras_has_access()` e só com as colunas listadas
+    (`lerEquipesCadastro`, `lerAtividadesField`).
+  - Falha de leitura do Field = "sem dado do Field hoje", **nunca "ociosa"** nem "livre" na Agenda. Equipe inativa nunca é
+    "ociosa" nem "livre". O filtro de Período não esconde equipe sem OS em Equipes × obras; os demais escondem.
+  - Filtros no link por `window.history.replaceState`, **não** `router.replace` (este relê o banco).
+  - Equipe canônica (`equipeCanonica`) só na **exibição**; o texto gravado na OS não muda. Nada aqui grava em `obras_obra`.
+  - Batimento: universo = SPOT aberta (etapa ≠ faturado/cancelado); conferência por semana (segunda de São Paulo), observação
+    de até 200 caracteres independente da conferência; autor e hora vêm do banco.
+- **Ordem:** SQL antes do app. Sem o SQL só o Batimento mostra erro de leitura; a Programação não depende dele.
