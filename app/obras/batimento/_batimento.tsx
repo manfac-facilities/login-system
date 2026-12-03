@@ -17,6 +17,7 @@ import { conferirAction, desconferirAction, salvarNotaAction } from './_actions'
 import { montarBatimento, type Conferencia, type Nota, type Ordem } from './_lib/batimento'
 
 const MAX_NOTA = 200
+const FALHA_CONEXAO = 'Falha de conexão. Recarregue antes de tentar de novo.'
 const ORDENS: { k: Ordem; rotulo: string }[] = [
   { k: 'valor', rotulo: 'Valor' },
   { k: 'inicio', rotulo: 'Início' },
@@ -47,32 +48,42 @@ function Linha(p: {
   const [erroNota, setErroNota] = useState('')
   const marcada = pedido ?? Boolean(p.conferencia)
 
+  // A chamada da action pode rejeitar no navegador (rede caiu, deploy com a página aberta): a tela volta ao que está
+  // gravado e avisa, como o `useAcao` de `ciclo/cobrancas/_cobrancas.tsx`.
   async function alternar(marcar: boolean) {
     setErroConf('')
     setPedido(marcar)
-    if (marcar) {
-      const r = await conferirAction(o.id)
+    try {
+      if (marcar) {
+        const r = await conferirAction(o.id)
+        if ('error' in r) setErroConf(r.error)
+        else p.onConferencia(o.id, r.conferencia)
+      } else {
+        const r = await desconferirAction(o.id)
+        if ('error' in r) setErroConf(r.error)
+        else p.onConferencia(o.id, null)
+      }
+    } catch {
+      setErroConf(FALHA_CONEXAO)
+    } finally {
       setPedido(null)
-      if ('error' in r) setErroConf(r.error)
-      else p.onConferencia(o.id, r.conferencia)
-    } else {
-      const r = await desconferirAction(o.id)
-      setPedido(null)
-      if ('error' in r) setErroConf(r.error)
-      else p.onConferencia(o.id, null)
     }
   }
 
   async function salvarNota() {
     if (rascunho.trim() === (p.nota?.texto ?? '')) return
     setErroNota('')
-    const r = await salvarNotaAction(o.id, rascunho)
-    if ('error' in r) {
-      setErroNota(r.error)
-      return
+    try {
+      const r = await salvarNotaAction(o.id, rascunho)
+      if ('error' in r) {
+        setErroNota(r.error)
+        return
+      }
+      p.onNota(o.id, r.nota)
+      setRascunho(r.nota?.texto ?? '')
+    } catch {
+      setErroNota(FALHA_CONEXAO)
     }
-    p.onNota(o.id, r.nota)
-    setRascunho(r.nota?.texto ?? '')
   }
 
   return (

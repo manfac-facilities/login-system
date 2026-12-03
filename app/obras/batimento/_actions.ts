@@ -40,8 +40,8 @@ export async function conferirAction(obraId: string): Promise<{ ok: true; confer
   const a = await autorizar()
   if ('erro' in a) return { error: a.erro }
   if (!idValido(obraId)) return { error: 'OS inválida.' }
-  const semana = semanaAtual()
   try {
+    const semana = semanaAtual()
     const { data, error } = await a.supabase
       .from('obras_batimento_conferencia')
       .insert({ obra_id: obraId, semana })

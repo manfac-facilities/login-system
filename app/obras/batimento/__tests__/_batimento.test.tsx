@@ -128,6 +128,39 @@ it('desconferir chama a action e desmarca; erro mantém a caixa marcada', async 
   expect(screen.getByText(/conferidas esta semana/)).toHaveTextContent('0 de 2 conferidas esta semana')
 })
 
+const CONEXAO = 'Falha de conexão. Recarregue antes de tentar de novo.'
+
+it('conferir que rejeita (rede caiu): alerta de conexão e a caixa volta desmarcada e habilitada', async () => {
+  tela([a, b])
+  conferir.mockRejectedValue(new Error('Failed to fetch'))
+  await user.click(caixa('1126-011291'))
+  expect(screen.getByRole('alert')).toHaveTextContent(CONEXAO)
+  expect(caixa('1126-011291').checked).toBe(false)
+  expect(caixa('1126-011291')).toBeEnabled()
+  expect(screen.getByText(/conferidas esta semana/)).toHaveTextContent('1 de 2 conferidas esta semana')
+})
+
+it('desconferir que rejeita (rede caiu): alerta de conexão e a caixa volta marcada e habilitada', async () => {
+  tela([a, b])
+  desconferir.mockRejectedValue(new Error('Failed to fetch'))
+  await user.click(caixa('1126-011292'))
+  expect(screen.getByRole('alert')).toHaveTextContent(CONEXAO)
+  expect(caixa('1126-011292').checked).toBe(true)
+  expect(caixa('1126-011292')).toBeEnabled()
+  expect(screen.getByText('Maria · 01/12')).toBeInTheDocument()
+})
+
+it('observação que rejeita (rede caiu): alerta de conexão e o texto digitado fica', async () => {
+  tela([a, b])
+  salvarNota.mockRejectedValue(new Error('Failed to fetch'))
+  const campo = screen.getByRole('textbox', { name: 'Observação da OS 1126-011291' })
+  await user.type(campo, 'aguardando material')
+  await user.tab()
+  expect(screen.getByRole('alert')).toHaveTextContent(CONEXAO)
+  expect(campo).toHaveValue('aguardando material')
+  expect(screen.queryByText(/^por /)).toBeNull()
+})
+
 it('observação tem maxLength 200, salva ao sair do campo e mostra quem escreveu', async () => {
   tela([a, b], {}, { [b.id]: { texto: 'cliente pediu', por: 'maria.souza@manfac.com.br', em: '2026-11-28T12:00:00Z' } })
   expect(screen.getByRole('textbox', { name: 'Observação da OS 1126-011292' })).toHaveValue('cliente pediu')
