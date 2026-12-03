@@ -87,6 +87,31 @@ test('identificacao: valor invalido nao vai ao servidor', async () => {
   expect(v).toHaveFocus()
 }, 20000)
 
+test('cronograma: "Final calculado" é o último dia do prazo, início + duração − 1 (decisão B8)', async () => {
+  const u = userEvent.setup()
+  render(
+    <BlocoCronograma
+      obraId="o1"
+      versao="v1"
+      valores={{ resp: 'LUANA', equipe: 'MANFAC-7', prioridade: 'Normal', inicio: '2026-08-24', duracao: '20' }}
+      responsaveis={['LUANA']}
+      equipes={['MANFAC-7']}
+      motivos={['Clima', 'Outro']}
+      rodape={null}
+      salvar={jest.fn()}
+    />
+  )
+  // 24/08 + 20 dias, contando o 24/08: o último dia é 12/09.
+  expect(screen.getByText('12/09/2026')).toBeInTheDocument()
+  expect(screen.queryByText('13/09/2026')).not.toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Editar Cronograma' }))
+  const dur = screen.getByLabelText('Duração em dias')
+  await u.clear(dur)
+  await u.type(dur, '1')
+  // Obra de 1 dia começa e termina no mesmo dia.
+  expect(screen.getByText(/Final calculado:/).textContent).toContain('Final calculado: 12/09/2026 → 24/08/2026')
+}, 20000)
+
 test('cronograma: mudar inicio abre a janela; duracao nao', async () => {
   const u = userEvent.setup()
   const salvar = jest.fn().mockResolvedValue({ success: true })

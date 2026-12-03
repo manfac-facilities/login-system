@@ -14,15 +14,15 @@ it('14 dias corridos com fim de semana', () => {
   expect(d.filter(ehFimDeSemana)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13'])
 })
 
-it('OS pinta cada dia de início a fim (fim da ficha incluso); Reprogramar não entra', () => {
+it('OS pinta cada dia do início ao último dia (o fim da ficha, incluso; OS de 1 dia = 1 célula — decisão B8); Reprogramar não entra', () => {
   const um = osDeTeste({ equipe: 'MANFAC - 13', inicio_plan: '2026-12-05', duracao: 1, loja: 'UM' })
   const tres = osDeTeste({ equipe: 'MANFAC - 14', inicio_plan: '2026-12-07', duracao: 3, loja: 'TRES' })
   const vencida = osDeTeste({ equipe: 'MANFAC - 13', inicio_plan: '2026-11-20', duracao: 1, loja: 'VENCIDA' })
   expect(vencida.coluna).toBe('reprogramar')
   const r = montarAgenda({ ...base, todas: [um, tres, vencida] })
   const ocupados = (n: string) => linha(r, n)!.celulas.filter((c) => c.os).map((c) => c.dia)
-  expect(ocupados('MANFAC - 13')).toEqual(['2026-12-05', '2026-12-06'])
-  expect(ocupados('MANFAC - 14')).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'])
+  expect(ocupados('MANFAC - 13')).toEqual(['2026-12-05'])
+  expect(ocupados('MANFAC - 14')).toEqual(['2026-12-07', '2026-12-08', '2026-12-09'])
   expect(r.grupos.flatMap((g) => g.linhas).flatMap((l) => l.celulas).some((c) => c.os?.loja === 'VENCIDA' || c.outras.some((o) => o.loja === 'VENCIDA'))).toBe(false)
 })
 

@@ -69,6 +69,12 @@ async function abrir(props: Parameters<typeof Palco>[0] = { onConfirmar: jest.fn
 const botaoOk = () => screen.getByRole('button', { name: 'Remarcar e salvar' })
 
 describe('DialogoRemarcar', () => {
+  it('o "Final calculado" é o último dia do prazo, início + duração − 1 (decisão B8)', async () => {
+    await abrir()
+    // 24/08 e 01/09 com 20 dias, contando o dia do início: 12/09 e 20/09.
+    expect(screen.getByText(/Final calculado:/).textContent).toContain('Final calculado: 12/09/2026 → 20/09/2026')
+  })
+
   it('"Remarcar e salvar" nasce desabilitado, e a lista de motivos tem legenda', async () => {
     await abrir()
 

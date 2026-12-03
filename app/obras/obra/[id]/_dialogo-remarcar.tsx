@@ -30,7 +30,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Dialogo, { type BotaoDialogo } from '../../_ui/dialogo'
-import { br, somaDias } from '../../_lib/tipos'
+import { br, ultimoDiaDoPrazo } from '../../_lib/tipos'
 import { ehMotivoOutro, normalizarMotivo } from '../../_lib/ficha-campos'
 
 /**
@@ -145,8 +145,9 @@ export default function DialogoRemarcar({
       : 'Pronto para salvar.'
 
   const dias = /^\d+$/.test(duracao.trim()) ? Number(duracao.trim()) : null
-  const fimAntes = somaDias(de, dias)
-  const fimDepois = somaDias(para, dias)
+  // O último dia do prazo, como o `fimCalc` (decisão B8).
+  const fimAntes = ultimoDiaDoPrazo(de, dias)
+  const fimDepois = ultimoDiaDoPrazo(para, dias)
 
   function escolher(nome: string) {
     setMotivo(nome)

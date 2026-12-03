@@ -349,7 +349,7 @@ describe('paradas, atrasadas e remarcadas (posição de hoje)', () => {
 
   it('% atrasadas e remarcadas das obras em campo', () => {
     const obras = [
-      // atrasada: início 01/09 + 7 dias < hoje
+      // atrasada: início 01/09, 7 dias, último dia 07/09 < hoje
       obra({ id: 'late', etapa: 'andamento', inicio_real: '2026-09-01', duracao: 7 }),
       // no prazo
       obra({ id: 'ok', etapa: 'andamento', inicio_real: '2026-09-25', duracao: 10 }),
@@ -371,8 +371,23 @@ describe('paradas, atrasadas e remarcadas (posição de hoje)', () => {
       ['both', []],
     ])
     const late = a.categorias[2].obras[0]
-    expect(late).toMatchObject({ diasAtraso: 21, fimPrevisto: '2026-09-08' })
+    expect(late).toMatchObject({ diasAtraso: 22, fimPrevisto: '2026-09-07' })
     expect(a.categorias[1].obras[0].remarcacao).toBe('21/09/2026 → 28/09/2026')
+  })
+
+  it('atrasada só no dia seguinte ao último dia do prazo (decisão B8, 03/12/2026)', () => {
+    const obras = [
+      // 1 dia, começa hoje: hoje é o último dia — no prazo
+      obra({ id: 'ultimo', etapa: 'andamento', inicio_real: HOJE, duracao: 1 }),
+      // 1 dia, começou ontem: o último dia foi ontem — atrasada há 1 dia
+      obra({ id: 'ontem', etapa: 'andamento', inicio_real: '2026-09-28', duracao: 1 }),
+    ]
+    const a = montarPainel(entrada(obras), TODOS).atrasos
+    const cat = Object.fromEntries(a.categorias.map((c) => [c.k, c.obras]))
+    expect(cat.ok.map((o) => o.obra.id)).toEqual(['ultimo'])
+    expect(cat.ok[0]).toMatchObject({ fimPrevisto: HOJE, diasAtraso: 0 })
+    expect(cat.late.map((o) => o.obra.id)).toEqual(['ontem'])
+    expect(cat.late[0]).toMatchObject({ fimPrevisto: '2026-09-28', diasAtraso: 1 })
   })
 })
 
@@ -467,7 +482,28 @@ describe('cronograma', () => {
     const campo = c.linhas.find((l) => l.obra.id === 'campo')!
     expect(campo).toMatchObject({ grupo: 'campo', atrasada: true, realFim: HOJE, emCurso: true })
     const fim = c.linhas.find((l) => l.obra.id === 'fim')!
-    expect(fim).toMatchObject({ grupo: 'terminou', atrasada: false, terminouComAtraso: 14 })
+    // último dia 05/09 (01/09 + 5 − 1), terminou 20/09: 15 dias de atraso
+    expect(fim).toMatchObject({ grupo: 'terminou', atrasada: false, terminouComAtraso: 15 })
+  })
+
+  it('decisão B8: a barra de N dias continua com N dias; atrasada e "terminou com atraso" só depois do último dia', () => {
+    const obras = [
+      obra({ id: 'um', etapa: 'levantamento', inicio_plan: '2026-10-02', duracao: 1 }),
+      obra({ id: 'tres', etapa: 'levantamento', inicio_plan: '2026-10-05', duracao: 3 }),
+      obra({ id: 'hoje', etapa: 'andamento', inicio_plan: HOJE, inicio_real: HOJE, duracao: 1 }),
+      obra({ id: 'ontem', etapa: 'andamento', inicio_plan: '2026-09-28', inicio_real: '2026-09-28', duracao: 1 }),
+      obra({ id: 'noUltimo', etapa: 'relatorio', inicio_real: '2026-09-20', duracao: 3, fim_real: '2026-09-22' }),
+      obra({ id: 'umDepois', etapa: 'relatorio', inicio_real: '2026-09-20', duracao: 3, fim_real: '2026-09-23' }),
+    ]
+    const c = montarPainel(entrada(obras), TODOS).cronograma
+    const l = (id: string) => c.linhas.find((x) => x.obra.id === id)!
+    // planFim é EXCLUSIVO (geometria da barra): a largura vale `duracao` dias.
+    expect([l('um').planIni, l('um').planFim]).toEqual(['2026-10-02', '2026-10-03'])
+    expect([l('tres').planIni, l('tres').planFim]).toEqual(['2026-10-05', '2026-10-08'])
+    expect(l('hoje')).toMatchObject({ atrasada: false, diasAtraso: 0 })
+    expect(l('ontem')).toMatchObject({ atrasada: true, diasAtraso: 1 })
+    expect(l('noUltimo').terminouComAtraso).toBeNull()
+    expect(l('umDepois').terminouComAtraso).toBe(1)
   })
 })
 

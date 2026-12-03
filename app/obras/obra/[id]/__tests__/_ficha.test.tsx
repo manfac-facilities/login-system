@@ -101,6 +101,25 @@ function fichaProps(overObra: Partial<ObraRow> = {}, historico: LinhaHistorico[]
   }
 }
 
+describe('Caixa de atraso — último dia do prazo (decisão B8, 03/12/2026)', () => {
+  // Sem aprovação e com liberação/entrada recentes: a obra não é crítica, e a caixa que aparece é a de atraso.
+  const recente = { aprovacao: null, liberado_em: '2026-09-15', created_at: '2026-09-15T12:00:00Z' }
+
+  test('no último dia do prazo não há caixa de atraso', () => {
+    // 19/09 com 3 dias: último dia 21/09 = hoje
+    render(<Ficha {...fichaProps({ ...recente, inicio_plan: '2026-09-19', inicio_real: '2026-09-19', duracao: 3 })} />)
+    expect(screen.queryByText('Passou da duração planejada.')).not.toBeInTheDocument()
+  })
+
+  test('no dia seguinte: 1 dia além do prazo, "deveria ter terminado em" o último dia', () => {
+    // 18/09 com 3 dias: último dia 20/09; hoje 21/09
+    render(<Ficha {...fichaProps({ ...recente, inicio_plan: '2026-09-18', inicio_real: '2026-09-18', duracao: 3 })} />)
+    expect(screen.getByText('Passou da duração planejada.')).toBeInTheDocument()
+    expect(screen.getByText('dias além do prazo').previousSibling).toHaveTextContent('1')
+    expect(screen.getByText(/deveria ter terminado em/).textContent).toContain('deveria ter terminado em 20/09/2026.')
+  })
+})
+
 describe('Quadro "Pedir a partir desta OS" (spec 01/11/2026)', () => {
   it('obra ativa: os 4 links, em nova aba, com a obra', () => {
     const { container } = render(<Ficha {...fichaProps()} />)

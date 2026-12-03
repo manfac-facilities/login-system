@@ -31,9 +31,10 @@ it('mostra as quatro colunas com "N OS" e a soma em R$', () => {
   expect(coluna('Programado')).toHaveTextContent('1 sem valor oculta')
 })
 
-it('em Reprogramar mostra "venceu há 2 dias" e "remarcada 3×"; obra grande ganha "obra grande esperando"; sem equipe ganha selo', () => {
+it('em Reprogramar mostra "venceu há 3 dias" e "remarcada 3×"; obra grande ganha "obra grande esperando"; sem equipe ganha selo', () => {
   tela()
-  expect(coluna('Reprogramar')).toHaveTextContent('venceu há 2 dias')
+  // 26/11 com 5 dias: último dia 30/11 (decisão B8); hoje 03/12.
+  expect(coluna('Reprogramar')).toHaveTextContent('venceu há 3 dias')
   expect(coluna('Reprogramar')).toHaveTextContent('remarcada 3×')
   expect(coluna('Reprogramar')).toHaveTextContent('obra grande esperando')
   expect(coluna('A programar')).toHaveTextContent('sem equipe')

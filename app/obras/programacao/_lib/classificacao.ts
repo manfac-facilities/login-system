@@ -1,4 +1,4 @@
-import { diasDesde, somaDias, type Etapa } from '../../_lib/tipos'
+import { diasDesde, ultimoDiaDoPrazo, type Etapa } from '../../_lib/tipos'
 import { responsavelDe, type MapaResp } from '../../_lib/responsavel'
 import { equipeCanonica, ehPrestadorSemNome, ehSemEquipe } from './equipes'
 import { normalizarBusca } from './formato'
@@ -50,9 +50,12 @@ export type OsSpot = {
   busca: string
 }
 
-/** Mesma soma do `fimCalc` de `derivar`: início + duração (mínimo 1). */
+/**
+ * Mesma conta do `fimCalc` de `derivar`: o último dia do prazo, inclusivo, início + duração − 1 (duração mínima 1;
+ * decisão B8). OS de 1 dia termina no dia do início; vence no dia seguinte (`hoje > fim`).
+ */
 export function fimDaOs(inicio: string | null, duracao: number | null): string | null {
-  return somaDias(inicio, Math.max(1, duracao ?? 1))
+  return ultimoDiaDoPrazo(inicio, Math.max(1, duracao ?? 1))
 }
 
 /** Spec §6, na ordem de teste. Etapa fora da Programação: null. */
