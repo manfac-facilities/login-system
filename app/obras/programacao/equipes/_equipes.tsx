@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Responsavel } from '../../_ui/responsavel'
 import { moeda } from '../../_lib/tipos'
 import type { MapaResp } from '../../_lib/responsavel'
-import { COLUNAS, type OsSpot } from '../_lib/classificacao'
+import { COLUNAS, somaValor, type OsSpot } from '../_lib/classificacao'
 import { montarEquipesObras, type LinhaEquipe } from '../_lib/equipes-obras'
 import type { AtividadeField } from '../_lib/field'
 import { SEM_EQUIPE_DEFINIDA, type Filtros } from '../_lib/filtros'
@@ -105,10 +105,10 @@ function Secao({ titulo, linhas, descricao, onAbrir }: { titulo: string; linhas:
   )
 }
 
-export default function TelaEquipes(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: string; filtrosIniciais: Filtros; atividades: AtividadeField[] | null; inativas: string[] }) {
+export default function TelaEquipes(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: string; filtrosIniciais: Filtros; atividades: AtividadeField[] | null; ativas: string[]; inativas: string[] }) {
   const f = useFiltros(p.oss, p.filtrosIniciais, p.hoje)
   const [aberta, setAberta] = useState<string | null>(null)
-  const m = montarEquipesObras({ todas: p.oss, passa: f.passa, filtroAtivo: f.ativo, atividades: p.atividades, inativas: p.inativas, hoje: p.hoje })
+  const m = montarEquipesObras({ todas: p.oss, passa: f.passa, filtroAtivo: f.ativo, atividades: p.atividades, ativas: p.ativas, inativas: p.inativas, hoje: p.hoje })
   const abrir = (o: OsSpot) => setAberta(o.id)
   const soSemEquipe = f.filtros.equipe === SEM_EQUIPE_DEFINIDA
   const equipeEscolhida = f.filtros.equipe !== '' && !soSemEquipe
@@ -126,7 +126,7 @@ export default function TelaEquipes(p: { oss: OsSpot[]; pessoas: MapaResp; hoje:
       {equipeEscolhida ? null : (
         <section className="rounded-xl border border-[#7a3a24] bg-[#0d2050] p-3">
           <h2 className="text-base font-semibold text-[#e8eef7]">
-            Sem equipe definida <small className="text-[#94a3b8]">{plural(m.semEquipe.length, 'OS', 'OS')} · {moeda(m.semEquipe.reduce((s, o) => s + (o.valor ?? 0), 0))}</small>
+            Sem equipe definida <small className="text-[#94a3b8]">{plural(m.semEquipe.length, 'OS', 'OS')} · {moeda(somaValor(m.semEquipe))}</small>
           </h2>
           <p className={MUTED}>Equipe vazia, DEFINIR, PRESTADOR A CONTRATAR, OUTRO, ou prestador genérico sem nome (PRESTADOR, PARCEIRO).</p>
           {m.semEquipe.length ? (

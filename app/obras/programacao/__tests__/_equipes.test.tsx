@@ -16,7 +16,7 @@ const ATIVIDADES: AtividadeField[] = [
 ]
 const oss = (lista = OSS) => lista
 const tela = (atividades: AtividadeField[] | null, lista = oss()) =>
-  render(<TelaEquipes oss={lista} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={atividades} inativas={[]} />)
+  render(<TelaEquipes oss={lista} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={atividades} ativas={[]} inativas={[]} />)
 
 beforeEach(() => window.history.replaceState({}, '', '/obras/programacao/equipes'))
 
@@ -42,13 +42,33 @@ it('prestador sem OS em execução nunca aparece como "ociosa hoje"', () => {
 })
 
 it('equipe inativa mostra "cadastro: inativa" e "inativa com OS em campo"', () => {
-  render(<TelaEquipes oss={[osDeTeste({ equipe: 'MANFAC - 21' })]} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} inativas={['MANFAC - 21']} />)
+  render(<TelaEquipes oss={[osDeTeste({ equipe: 'MANFAC - 21' })]} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} ativas={[]} inativas={['MANFAC - 21']} />)
   expect(screen.getByText('cadastro: inativa')).toBeInTheDocument()
   expect(screen.getByText('inativa com OS em campo')).toBeInTheDocument()
 })
 
 it('filtro de equipe escolhida esconde o bloco "Sem equipe definida"', () => {
-  render(<TelaEquipes oss={OSS} pessoas={{}} hoje={HOJE} filtrosIniciais={{ ...FILTROS_VAZIOS, equipe: 'MANFAC - 23' }} atividades={[]} inativas={[]} />)
+  render(<TelaEquipes oss={OSS} pessoas={{}} hoje={HOJE} filtrosIniciais={{ ...FILTROS_VAZIOS, equipe: 'MANFAC - 23' }} atividades={[]} ativas={[]} inativas={[]} />)
   expect(screen.queryByRole('heading', { name: /Sem equipe definida/ })).toBeNull()
   expect(screen.getByText('LOJA EM CAMPO')).toBeInTheDocument()
+})
+
+it('equipe ativa do cadastro sem OS aparece como "ociosa hoje" com R$ 0', () => {
+  render(<TelaEquipes oss={[]} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} ativas={['MANFAC - 12']} inativas={[]} />)
+  expect(screen.getByText('MANFAC - 12')).toBeInTheDocument()
+  expect(screen.getByText('ociosa hoje')).toBeInTheDocument()
+  expect(screen.getByText(/^R\$\s*0,00$/)).toBeInTheDocument()
+})
+
+it('equipe inativa sem execução mostra "cadastro: inativa" e nunca "ociosa hoje"', () => {
+  render(<TelaEquipes oss={[osDeTeste({ equipe: 'MANFAC - 21', inicio_plan: '2026-12-08' })]} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} ativas={[]} inativas={['MANFAC - 21']} />)
+  expect(screen.getByText('cadastro: inativa')).toBeInTheDocument()
+  expect(screen.queryByText('ociosa hoje')).toBeNull()
+})
+
+it('filtro "sem equipe definida" esconde as listas Equipes e Prestadores e mantém o bloco', () => {
+  render(<TelaEquipes oss={OSS} pessoas={{}} hoje={HOJE} filtrosIniciais={{ ...FILTROS_VAZIOS, equipe: 'sem-equipe' }} atividades={[]} ativas={[]} inativas={[]} />)
+  expect(screen.queryByRole('heading', { name: /^Equipes/ })).toBeNull()
+  expect(screen.queryByRole('heading', { name: /^Prestadores/ })).toBeNull()
+  expect(screen.getByText('LOJA SEM EQUIPE')).toBeInTheDocument()
 })

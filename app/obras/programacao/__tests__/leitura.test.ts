@@ -1,4 +1,4 @@
-import { COLUNAS_OBRA, lerAtividadesField, lerBaseSpot, lerEquipesInativas } from '../_lib/leitura'
+import { COLUNAS_OBRA, lerAtividadesField, lerBaseSpot, lerEquipesCadastro } from '../_lib/leitura'
 import { HOJE } from './fixtures/os'
 
 type R = { data: unknown; error: { message: string } | null }
@@ -103,14 +103,14 @@ describe('lerBaseSpot', () => {
   })
 })
 
-describe('lerEquipesInativas', () => {
-  it('equipes inativas pelo service role; erro devolve null', async () => {
-    const admin = fake({ equipes: ok([{ codigo: 'MANFAC - 21', ativo: false }, { codigo: 'MANFAC - 3', ativo: true }]) })
-    expect(await lerEquipesInativas(admin.sb)).toEqual(['MANFAC - 21'])
+describe('lerEquipesCadastro', () => {
+  it('equipes ativas e inativas pelo service role, em nome canônico; erro devolve null', async () => {
+    const admin = fake({ equipes: ok([{ codigo: 'MANFAC - 21', ativo: false }, { codigo: 'MANFAC-03', ativo: true }]) })
+    expect(await lerEquipesCadastro(admin.sb)).toEqual({ ativas: ['MANFAC - 3'], inativas: ['MANFAC - 21'] })
     expect(admin.chamadas.equipes).toContainEqual(['select', 'codigo, ativo'])
     expect(Object.keys(admin.chamadas)).toEqual(['equipes'])
 
-    expect(await lerEquipesInativas(fake({ equipes: falha }).sb)).toBeNull()
+    expect(await lerEquipesCadastro(fake({ equipes: falha }).sb)).toBeNull()
   })
 })
 

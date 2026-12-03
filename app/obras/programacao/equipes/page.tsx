@@ -9,7 +9,7 @@ import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { EstadoVazio } from '../../_ui/primitivos'
 import { hojeSaoPaulo } from '../../ciclo/_lib/hoje'
 import { lerFiltros } from '../_lib/filtros'
-import { lerAtividadesField, lerBaseSpot, lerEquipesInativas } from '../_lib/leitura'
+import { lerAtividadesField, lerBaseSpot, lerEquipesCadastro } from '../_lib/leitura'
 import TelaEquipes from './_equipes'
 
 export const dynamic = 'force-dynamic'
@@ -32,9 +32,9 @@ export default async function EquipesPage({ searchParams }: { searchParams: Prom
 
   const admin = createAdminClient()
   const hoje = hojeSaoPaulo()
-  const [base, inativas, atividades] = await Promise.all([
+  const [base, cadastro, atividades] = await Promise.all([
     lerBaseSpot(supabase, 'programacao', hoje),
-    lerEquipesInativas(admin),
+    lerEquipesCadastro(admin),
     lerAtividadesField(admin, supabase, hoje),
   ])
   if ('error' in base) {
@@ -52,7 +52,8 @@ export default async function EquipesPage({ searchParams }: { searchParams: Prom
       hoje={hoje}
       filtrosIniciais={lerFiltros(await searchParams)}
       atividades={atividades}
-      inativas={inativas ?? []}
+      ativas={cadastro?.ativas ?? []}
+      inativas={cadastro?.inativas ?? []}
     />
   )
 }

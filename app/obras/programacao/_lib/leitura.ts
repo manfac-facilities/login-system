@@ -2,7 +2,7 @@
  * Leituras da Programação e do Batimento (spec §9). Nunca lançam: `{ data }`/`{ error }` ou lista/`null`, e `null`
  * quer dizer "a leitura falhou" (a tela trata; nunca vira lista vazia, zero nem "ociosa").
  *
- * PORTA ANTES DO SERVICE ROLE. `lerEquipesInativas` e `lerAtividadesField` recebem o cliente de service role pronto
+ * PORTA ANTES DO SERVICE ROLE. `lerEquipesCadastro` e `lerAtividadesField` recebem o cliente de service role pronto
  * e nunca o criam: quem chama é o Server Component, que já conferiu `hasSystemAccess(supabase, user.email, 'obras')`
  * (como `app/obras/base/page.tsx`) e só então chama `createAdminClient()`. Este módulo não é `'use server'` (não vira
  * ação chamável pelo navegador) e nunca grava. O service role lê só `equipes (codigo, ativo)` e o espelho do Field;
@@ -13,7 +13,7 @@ import { lerTodasAsLinhas } from '../../_lib/ler-paginas'
 import { somaDias } from '../../_lib/tipos'
 import type { MapaResp } from '../../_lib/responsavel'
 import { ETAPAS_PROGRAMACAO, montarOsSpot, type LinhaObraSpot, type OsSpot } from './classificacao'
-import { equipesInativas } from './equipes'
+import { equipesAtivas, equipesInativas } from './equipes'
 import { mapearAtividadesField, type AtividadeField, type LinhaAtividadeField } from './field'
 
 export const COLUNAS_OBRA = 'id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade'
@@ -56,11 +56,12 @@ export async function lerBaseSpot(
   return { data: { oss: obras.data.map((l) => montarOsSpot(l, porObra.get(l.id) ?? 0, mapa, hoje)), pessoas: mapa } }
 }
 
-/** Equipes com `ativo = false`, em nome canônico. Service role (a RLS de `equipes` é a da Gestão de Frotas). */
-export async function lerEquipesInativas(admin: SupabaseClient): Promise<string[] | null> {
+/** Cadastro de equipes em nome canônico: `ativo = true` e `ativo = false`. Service role (a RLS de `equipes` é a da Gestão de Frotas). */
+export async function lerEquipesCadastro(admin: SupabaseClient): Promise<{ ativas: string[]; inativas: string[] } | null> {
   const { data, error } = await admin.from('equipes').select('codigo, ativo')
   if (error || !data) return null
-  return equipesInativas(data as { codigo: string | null; ativo: boolean | null }[])
+  const linhas = data as { codigo: string | null; ativo: boolean | null }[]
+  return { ativas: equipesAtivas(linhas), inativas: equipesInativas(linhas) }
 }
 
 type LinhaActivity = {

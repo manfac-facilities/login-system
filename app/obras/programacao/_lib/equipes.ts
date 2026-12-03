@@ -28,6 +28,10 @@ export function compararEquipes(a: string, b: string): number {
   return a.localeCompare(b, 'pt-BR')
 }
 
+export function equipesAtivas(linhas: { codigo: string | null; ativo: boolean | null }[]): string[] {
+  return linhas.filter((l) => l.ativo === true && l.codigo).map((l) => equipeCanonica(l.codigo))
+}
+
 export function equipesInativas(linhas: { codigo: string | null; ativo: boolean | null }[]): string[] {
   return linhas.filter((l) => l.ativo === false && l.codigo).map((l) => equipeCanonica(l.codigo))
 }

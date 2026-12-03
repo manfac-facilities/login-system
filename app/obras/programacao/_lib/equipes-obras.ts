@@ -22,13 +22,14 @@ export type LinhaEquipe = {
 
 /**
  * Spec §8. "Em execução hoje" para decidir ociosa olha TODAS as OS da equipe; as listas e o total, só as filtradas.
- * Atividades `null` (leitura do Field falhou): nunca `ociosa`, vira `semDadoDoField`. Prestador nunca é ocioso.
+ * Equipe inativa nunca é ociosa. Atividades `null` (leitura do Field falhou): nunca `ociosa`, vira `semDadoDoField`. Prestador nunca é ocioso.
  */
 export function montarEquipesObras(p: {
   todas: OsSpot[]
   passa: (o: OsSpot) => boolean
   filtroAtivo: boolean
   atividades: AtividadeField[] | null
+  ativas: string[]
   inativas: string[]
   hoje: string
 }): { semEquipe: OsSpot[]; equipes: LinhaEquipe[]; prestadores: LinhaEquipe[]; ociosas: string[] } {
@@ -36,7 +37,14 @@ export function montarEquipesObras(p: {
   const filtradas = todas.filter(passa)
   const semEquipe = filtradas.filter((o) => o.semEquipe).sort(ordemPorValor)
 
-  const nomes = [...new Set(todas.filter((o) => !o.semEquipe).map((o) => o.equipe))]
+  // Prestadores: só quem tem OS. Equipes Manfac: as das OS, as ativas do cadastro e as com atividade do Field na janela.
+  const nomes = [
+    ...new Set([
+      ...todas.filter((o) => !o.semEquipe).map((o) => o.equipe),
+      ...p.ativas.filter(ehEquipeManfac),
+      ...(p.atividades ?? []).map((a) => a.equipe),
+    ]),
+  ]
   const linhas: LinhaEquipe[] = []
   for (const nome of nomes) {
     const L = filtradas.filter((o) => o.equipe === nome)
@@ -61,8 +69,8 @@ export function montarEquipesObras(p: {
       quantidade: L.length,
       reprogramar: { quantidade: reprog.length, valor: somaValor(reprog), grandes: reprog.filter(obraGrande).sort(ordemPorValor) },
       hojeFora: doDia.length ? { rotulo: rotuloAtividade(doDia[0]), mais: doDia.length - 1 } : null,
-      ociosa: manfac && semExecucao && p.atividades !== null && doDia.length === 0,
-      semDadoDoField: manfac && semExecucao && p.atividades === null,
+      ociosa: manfac && !inativa && semExecucao && p.atividades !== null && doDia.length === 0,
+      semDadoDoField: manfac && !inativa && semExecucao && p.atividades === null,
       inativa,
       inativaComOsEmCampo: inativa && todas.some((o) => o.equipe === nome),
     })

@@ -2,7 +2,7 @@ import { montarEquipesObras } from '../_lib/equipes-obras'
 import type { AtividadeField } from '../_lib/field'
 import { HOJE, osDeTeste } from './fixtures/os'
 
-const base = { passa: () => true, filtroAtivo: false, atividades: [] as AtividadeField[] | null, inativas: [] as string[], hoje: HOJE }
+const base = { passa: () => true, filtroAtivo: false, atividades: [] as AtividadeField[] | null, ativas: [] as string[], inativas: [] as string[], hoje: HOJE }
 
 it('ociosa: equipe Manfac sem OS SPOT em execução e sem atividade do Field hoje', () => {
   const r = montarEquipesObras({ ...base, todas: [osDeTeste({ equipe: 'MANFAC - 9', inicio_plan: '2026-12-05' })] })
@@ -85,4 +85,33 @@ it('com filtro ativo, só equipes com OS que batem; execução fora do filtro é
   expect(r.equipes.map((e) => e.nome)).toEqual(['MANFAC - 23'])
   expect(r.equipes[0]).toMatchObject({ emExecucaoForaDoFiltro: 1, ociosa: false })
   expect(r.equipes[0].emExecucao).toEqual([])
+})
+
+describe('universo: equipes sem OS na Programação', () => {
+  const comOs = osDeTeste({ equipe: 'MANFAC - 9', inicio_plan: '2026-12-05' })
+  it('equipe ativa do cadastro sem OS e sem atividade é "ociosa" com R$ 0', () => {
+    const r = montarEquipesObras({ ...base, ativas: ['MANFAC - 12'], todas: [comOs] })
+    expect(r.equipes.find((e) => e.nome === 'MANFAC - 12')).toMatchObject({ ociosa: true, total: 0, quantidade: 0, emExecucao: [] })
+    expect(r.ociosas).toContain('MANFAC - 12')
+  })
+  it('equipe sem OS com atividade de hoje no Field entra e mostra "Manutenção – OS 777"', () => {
+    const atividades: AtividadeField[] = [{ equipe: 'MANFAC - 15', dia: HOJE, tipo: 'manutencao', os: '777' }]
+    const r = montarEquipesObras({ ...base, atividades, todas: [comOs] })
+    expect(r.equipes.find((e) => e.nome === 'MANFAC - 15')).toMatchObject({ hojeFora: { rotulo: 'Manutenção – OS 777', mais: 0 }, ociosa: false, total: 0 })
+  })
+  it('equipe inativa sem execução nunca é "ociosa"; inativa sem OS e sem atividade não é listada', () => {
+    const r = montarEquipesObras({ ...base, inativas: ['MANFAC - 9', 'MANFAC - 30'], todas: [comOs] })
+    expect(r.equipes.map((e) => e.nome)).toEqual(['MANFAC - 9'])
+    expect(r.equipes[0]).toMatchObject({ inativa: true, ociosa: false })
+    expect(r.ociosas).toEqual([])
+  })
+  it('cadastro vazio (null na leitura) não quebra e não inventa equipes; prestador do cadastro não entra', () => {
+    const r = montarEquipesObras({ ...base, ativas: ['ANDERSON CRUZ'], todas: [comOs] })
+    expect(r.equipes.map((e) => e.nome)).toEqual(['MANFAC - 9'])
+    expect(r.prestadores).toEqual([])
+  })
+  it('com filtro ativo, equipe sem OS não aparece', () => {
+    const r = montarEquipesObras({ ...base, ativas: ['MANFAC - 12'], filtroAtivo: true, passa: (o) => o.id === comOs.id, todas: [comOs] })
+    expect(r.equipes.map((e) => e.nome)).toEqual(['MANFAC - 9'])
+  })
 })
