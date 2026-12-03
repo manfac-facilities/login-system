@@ -124,7 +124,7 @@ const linhaDe = (n: number) => db.obras_atividade.find((a) => a.numero === n)!
 describe('guardas', () => {
   it('quem não é engenheiro nem admin é recusado, sem gravar', async () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'outro@manfac.com.br' } } })
-    const SEM = { ok: false, erro: 'Só o engenheiro da obra ou um administrador altera o cronograma' }
+    const SEM = { ok: false, erro: 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador altera o cronograma' }
     expect(await definirInicioAction(OBRA, 'v1', 2, '2026-11-04')).toEqual(SEM)
     expect(await definirFimAction(OBRA, 'v1', 1, '2026-11-03')).toEqual(SEM)
     expect(linhaDe(2).inicio_fixo).toBeNull()

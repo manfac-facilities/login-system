@@ -1,27 +1,34 @@
 'use server'
 
 /**
- * Server Actions do relatório semanal (Leva 3 §2.3). Tudo só para o engenheiro
- * da obra ou administrador (o trigger OBRAS_SEMANAL e a guarda de
- * `obras_envio` no banco exigem o mesmo). Guarda falha fechada; a obra é
- * relida do banco pela sessão (RLS) — o id do navegador só escolhe qual.
+ * Server Actions do relatório semanal (Leva 3 §2.3; responsáveis da obra
+ * §6.3). Os responsáveis da obra (engenheiro, coordenador, controle
+ * operacional) e o admin preparam o rascunho e enviam o que já foi validado;
+ * só o engenheiro da obra ou o admin valida (o trigger OBRAS_SEMANAL e a
+ * guarda de `obras_envio` no banco exigem o mesmo). Guarda falha fechada; a
+ * obra é relida do banco pela sessão (RLS) — o id do navegador só escolhe qual.
  *
  * - Salvar observações: só em rascunho (cria o rascunho se não existir).
  * - Sugerir com IA: só devolve o texto para o campo na tela; não grava nem envia.
- * - Validar e enviar: valida o que está SALVO, manda a versão cliente aos
+ * - Validar (só engenheiro/admin): congela o que está SALVO e passa a
+ *   `validado`, sem enviar.
+ * - Validar e enviar: com rascunho, só engenheiro/admin (valida e envia); com
+ *   validado, qualquer responsável (só envia). Manda a versão cliente aos
  *   destinatários `semanal` do cliente e a interna aos internos (PDF cliente
- *   anexo), um `obras_envio` tipo `semanal` por lado; `enviado` quando o
- *   cliente recebeu. Já validado → manda só a quem ainda não recebeu.
+ *   anexo), um `obras_envio` tipo `semanal` por lado (só `semanal_id`);
+ *   `enviado` quando o cliente recebeu. Já validado → manda só a quem ainda
+ *   não recebeu.
  *   Na validação o conteúdo (cliente, interno, fotos) é congelado em
  *   `obras_semanal.conteudo`; o reenvio e o PDF saem dele.
  *
  * Sem `export type` aqui — tipos em `_tipos.ts`.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { hojeISO } from '../../../../_lib/tipos'
 import { montarEmailSemanal, resumoParaIa } from '../../../_lib/email-semanal'
-import { autorizarEngenheiroDaObra } from '../../../_lib/autorizar-relatorio'
+import { autorizarResponsavelDaObra } from '../../../_lib/autorizar-relatorio'
 import { enviarEmail } from '../../../_lib/enviar'
 import { linkPortalObra } from '../../../_lib/link-portal'
 import { SEM_IA, iaDisponivel, sugerirObservacoes } from '../../../_lib/ia-semanal'
@@ -33,10 +40,12 @@ import {
   renderizarSemanal,
   semanaDoRelatorio,
   semanalRowDe,
+  type DadosSemanal,
 } from '../../../_pdf/carregar-semanal'
 import { MAX_OBSERVACOES, type Resultado, type ResultadoEnvio, type ResultadoIa } from './_tipos'
 
-const SO_ENGENHEIRO = 'Só o engenheiro responsável da obra ou um administrador mexe no relatório semanal'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
+const SO_VALIDADOR_RELATORIO = 'Só o engenheiro da obra ou um administrador valida o relatório'
 const JA_VALIDADO = 'Relatório semanal já validado — as observações não mudam mais'
 const SEM_RASCUNHO = 'Salve as observações antes de validar'
 const SEM_DESTINATARIO_CLIENTE =
@@ -50,18 +59,44 @@ type Lado = 'cliente' | 'interno'
 const falha = (erro: string): Erro => ({ ok: false, erro })
 
 function erroBanco(acao: string, e: { message: string; code?: string }): Erro {
-  if (e.code === '42501' || e.message.includes('row-level security')) return falha(SO_ENGENHEIRO)
+  // Trigger obras_semanal_estado (sdd-sql-obras-responsaveis.sql): 42501 com "OBRAS_SEMANAL: só o engenheiro da obra
+  // ou administrador valida o relatório semanal" — antes do 42501 genérico.
+  if (e.code === '42501' && e.message.includes('valida o relatório')) return falha(SO_VALIDADOR_RELATORIO)
+  if (e.code === '42501' || e.message.includes('row-level security')) return falha(SO_RESPONSAVEL_ENVIA)
   if (e.message.includes('OBRAS_SEMANAL')) return falha(JA_VALIDADO)
   if (e.code === '23505') return falha('Outra pessoa criou o relatório desta semana agora. Recarregue a página.')
   return falha(`Não foi possível ${acao}. Tente de novo em instantes. (${e.message})`)
 }
 
-/** Sessão + acesso obras/admin + obra OBRA lida pela sessão + engenheiro da obra ou admin (`autorizar-relatorio.ts`). */
-const autorizar = (obraId: string) => autorizarEngenheiroDaObra(obraId, { soEngenheiro: SO_ENGENHEIRO, erroBanco })
+/** Sessão + acesso obras/admin + obra OBRA lida pela sessão + responsável da obra ou admin; devolve `validador` (`autorizar-relatorio.ts`). */
+const autorizar = (obraId: string) => autorizarResponsavelDaObra(obraId, { soResponsavel: SO_RESPONSAVEL_ENVIA, erroBanco })
 
 const revalidar = (obraId: string) => {
   revalidatePath(`/obras/obras/${obraId}/comunicacao/semanal`)
   revalidatePath(`/obras/obras/${obraId}/comunicacao`)
+}
+
+/**
+ * rascunho → congela (cliente, interno, fotos) → `validado`. Quem chama já
+ * conferiu o validador; validado_por/validado_em: o trigger OBRAS_SEMANAL grava
+ * (e-mail da sessão, now()). Atualiza `dados.semanal` com o congelado.
+ */
+async function congelarEValidar(supabase: SupabaseClient, obraId: string, id: string, dados: DadosSemanal): Promise<Erro | null> {
+  // Congela o conteúdo validado (cliente, interno, fotos): reenvio e "Abrir PDF" saem dele.
+  const conteudo = await congelarSemanal(supabase, dados)
+  const { data, error } = await supabase
+    .from('obras_semanal')
+    .update({ estado: 'validado', conteudo })
+    .eq('id', id)
+    .eq('obra_id', obraId)
+    .eq('estado', 'rascunho')
+    .select('*')
+    .maybeSingle()
+  if (error) return erroBanco('validar o relatório', error)
+  if (!data) return falha(JA_VALIDADO)
+  dados.semanal = { ...semanalRowDe(data as Linha), conteudo }
+  revalidar(obraId)
+  return null
 }
 
 export async function salvarObservacoesSemanalAction(obraId: string, segunda: string, observacoes: string): Promise<Resultado> {
@@ -111,6 +146,34 @@ export async function sugerirObservacoesIaAction(obraId: string, segunda: string
   return sugerirObservacoes(resumoParaIa(conteudoSemanalDe(l.dados, 'cliente')))
 }
 
+/** Só valida (engenheiro/admin): congela o que está SALVO, sem enviar; o envio fica para qualquer responsável. */
+export async function validarSemanalAction(obraId: string, segunda: string): Promise<Resultado> {
+  const a = await autorizar(obraId)
+  if ('ok' in a) return a
+  if (!a.validador) return falha(SO_VALIDADOR_RELATORIO)
+  const hoje = hojeISO()
+  const s = semanaDoRelatorio(String(segunda), hoje)
+  if (!s.ok) return falha(s.erro)
+
+  const { data: rowL, error } = await a.supabase
+    .from('obras_semanal')
+    .select('id, estado')
+    .eq('obra_id', a.obraId)
+    .eq('semana_inicio', segunda)
+    .maybeSingle()
+  if (error) return erroBanco('ler o relatório', error)
+  if (!rowL) return falha(SEM_RASCUNHO)
+  const row = rowL as Linha
+  if (row.estado !== 'rascunho') return falha(JA_VALIDADO)
+
+  // Lido do banco: as observações são as SALVAS, nunca as do navegador.
+  const l = await lerDadosSemanal(a.supabase, a.obraId, String(segunda), hoje)
+  if (!l.ok) return falha(l.erro)
+  const e = await congelarEValidar(a.supabase, a.obraId, row.id, l.dados)
+  if (e) return e
+  return { ok: true }
+}
+
 export async function validarEEnviarSemanalAction(obraId: string, segunda: string): Promise<ResultadoEnvio> {
   const a = await autorizar(obraId)
   if ('ok' in a) return a
@@ -129,6 +192,8 @@ export async function validarEEnviarSemanalAction(obraId: string, segunda: strin
   if (!rowL) return falha(SEM_RASCUNHO)
   const row = rowL as Linha
   let estado = String(row.estado)
+  // Tela velha: quem não valida só envia o que já foi validado.
+  if (estado === 'rascunho' && !a.validador) return falha(SO_VALIDADOR_RELATORIO)
 
   const { data: dest, error: errD } = await supabase
     .from('obras_destinatario')
@@ -147,22 +212,9 @@ export async function validarEEnviarSemanalAction(obraId: string, segunda: strin
   if (!l.ok) return falha(estado === 'rascunho' ? l.erro : `${VALIDADO_MAS}: ${l.erro}`)
 
   if (estado === 'rascunho') {
-    // Congela o conteúdo validado (cliente, interno, fotos): reenvio e "Abrir PDF" saem dele.
-    // validado_por/validado_em: o trigger OBRAS_SEMANAL grava (e-mail da sessão, now()).
-    const conteudo = await congelarSemanal(supabase, l.dados)
-    const { data, error } = await supabase
-      .from('obras_semanal')
-      .update({ estado: 'validado', conteudo })
-      .eq('id', row.id)
-      .eq('obra_id', a.obraId)
-      .eq('estado', 'rascunho')
-      .select('*')
-      .maybeSingle()
-    if (error) return erroBanco('validar o relatório', error)
-    if (!data) return falha(JA_VALIDADO)
+    const e = await congelarEValidar(supabase, a.obraId, row.id, l.dados)
+    if (e) return e
     estado = 'validado'
-    l.dados.semanal = { ...semanalRowDe(data as Linha), conteudo }
-    revalidar(a.obraId)
   }
 
   const { data: envL, error: errE } = await supabase.from('obras_envio').select('lado, destinatarios').eq('semanal_id', row.id)

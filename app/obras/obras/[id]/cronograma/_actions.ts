@@ -4,9 +4,9 @@
  * Server Actions do cronograma da OBRA: editar o rascunho, salvar a base/revisão,
  * criar revisão e atualizar a execução (spec §5.2 e §7.1).
  *
- * Quem pode: o engenheiro da obra (`obras_obra.engenheiro_email`, com acesso ao
- * sistema `obras`) ou administrador. Guarda falha fechada: obra sem engenheiro
- * só aceita admin. Os triggers do banco (OBRAS_VERSAO_SALVA, autoria) são a
+ * Quem pode: o engenheiro, o coordenador ou o controle operacional da obra
+ * (`obras_obra.*_email`, com acesso ao sistema `obras`) ou administrador. Guarda
+ * falha fechada: obra sem responsável só aceita admin. Os triggers do banco (OBRAS_VERSAO_SALVA, autoria) são a
  * segunda barreira; aqui a checagem vem antes e o erro do banco vira mensagem.
  *
  * Sem `export type` aqui — tipos em `_tipos.ts`.
@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
+import { COLUNAS_RESPONSAVEIS, papelNaObra } from '../../_lib/responsaveis'
 import {
   CicloNasPredecessoras,
   calcularCronograma,
@@ -33,7 +34,8 @@ import { hojeISO } from '../../../_lib/tipos'
 import type { Direcao, EdicaoLinha, LinhaStatus, NovaAtividade, Resultado, ResultadoNumero } from './_tipos'
 
 const NAO_AUTENTICADO = 'Não autenticado'
-const SEM_PERMISSAO = 'Só o engenheiro da obra ou um administrador altera o cronograma'
+const SO_RESPONSAVEL_CRONOGRAMA =
+  'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador altera o cronograma'
 const VERSAO_SALVA = 'Versão salva não se altera — crie uma revisão'
 const VERSAO_NAO_ENCONTRADA = 'Versão não encontrada'
 const SEM_BASE = 'Sem cronograma — o status começa quando a base for salva'
@@ -60,18 +62,17 @@ async function autorizar(obraId: string): Promise<Contexto | Erro> {
 
   const { data: obra, error } = await supabase
     .from('obras_obra')
-    .select('id, modalidade, engenheiro_email, atividade_trava, data_base, peso_avanco')
+    .select(`id, modalidade, ${COLUNAS_RESPONSAVEIS}, atividade_trava, data_base, peso_avanco`)
     .eq('id', obraId)
     .maybeSingle()
   if (error) return erroBanco('ler a obra', error)
   if (!obra || obra.modalidade !== 'obra') return falha('Obra não encontrada')
 
   if (await isAdmin(supabase, email)) return { supabase, email, obra }
-  const engenheiro = (obra.engenheiro_email as string | null)?.trim().toLowerCase()
-  if (engenheiro && engenheiro === email && (await hasSystemAccess(supabase, email, 'obras'))) {
+  if (papelNaObra(obra, email, false).responsavel && (await hasSystemAccess(supabase, email, 'obras'))) {
     return { supabase, email, obra }
   }
-  return falha(SEM_PERMISSAO)
+  return falha(SO_RESPONSAVEL_CRONOGRAMA)
 }
 
 function revalidar(obraId: string) {

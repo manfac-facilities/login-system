@@ -2,7 +2,9 @@
 
 /**
  * Server Actions dos relatórios de período (Leva 4 §2.1: mensal, fase,
- * entrega). Tudo só para o engenheiro da obra ou administrador (o trigger
+ * entrega; responsáveis da obra §6.3). Os responsáveis da obra (engenheiro,
+ * coordenador, controle operacional) e o admin preparam o rascunho e enviam o
+ * que já foi validado; só o engenheiro da obra ou o admin valida (o trigger
  * OBRAS_RELATORIO e a guarda de `obras_envio` no banco exigem o mesmo). Guarda
  * falha fechada; tipo e referência conferidos com regex estrita; a obra é
  * relida do banco pela sessão (RLS) — o id do navegador só escolhe qual.
@@ -11,21 +13,26 @@
  *   período que o navegador não mandou como marcados) e o highlight livre; só em rascunho e só com o
  *   relatório disponível (fase: etapa concluída; entrega: obra concluída).
  * - Sugerir com IA: só devolve o texto para o campo; não grava nem envia.
- * - Validar e enviar: mensal só a partir da data da agenda (último dia útil do
- *   mês, feriados da obra); valida o que está SALVO, congela cliente/interno/fotos em
- *   `obras_relatorio.conteudo` e manda a versão cliente aos destinatários do
- *   cliente e a interna aos internos (PDF cliente anexo). Mensal → tipo
- *   `mensal`; fase e entrega → `semanal` OU `mensal`. Um `obras_envio` por lado
- *   (tipo do relatório, `relatorio_id`, `referencia` = data do envio);
- *   `enviado` quando o cliente recebeu. Já validado → só a quem falta.
+ * - Validar (só engenheiro/admin): mensal só a partir da data da agenda (último
+ *   dia útil do mês, feriados da obra); congela o que está SALVO
+ *   (cliente/interno/fotos em `obras_relatorio.conteudo`) e passa a
+ *   `validado`, sem enviar.
+ * - Validar e enviar: com rascunho, só engenheiro/admin (valida como acima e
+ *   envia); com validado, qualquer responsável (só envia). Manda a versão
+ *   cliente aos destinatários do cliente e a interna aos internos (PDF cliente
+ *   anexo). Mensal → tipo `mensal`; fase e entrega → `semanal` OU `mensal`. Um
+ *   `obras_envio` por lado (tipo do relatório, só `relatorio_id`, `referencia`
+ *   = data do envio); `enviado` quando o cliente recebeu. Já validado → só a
+ *   quem falta.
  *
  * Sem `export type` aqui — tipos em `_tipos.ts`.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { hojeISO } from '../../../../../../_lib/tipos'
 import { montarEmailPeriodo, resumoPeriodoParaIa } from '../../../../../_lib/email-periodo'
-import { autorizarEngenheiroDaObra } from '../../../../../_lib/autorizar-relatorio'
+import { autorizarResponsavelDaObra } from '../../../../../_lib/autorizar-relatorio'
 import { enviarEmail } from '../../../../../_lib/enviar'
 import { linkPortalObra } from '../../../../../_lib/link-portal'
 import { SEM_IA, iaDisponivel, instrucoesPeriodo, sugerirObservacoes } from '../../../../../_lib/ia-semanal'
@@ -38,10 +45,13 @@ import {
   relatorioValido,
   renderizarPeriodo,
   validacaoLiberadaEm,
+  type DadosPeriodo,
 } from '../../../../../_pdf/carregar-periodo'
+import type { TipoPeriodo } from '../../../../../_lib/relatorio-periodo'
 import { MAX_HIGHLIGHT_LIVRE, MAX_OBSERVACOES, type EntradaRascunho, type Resultado, type ResultadoEnvio, type ResultadoIa } from './_tipos'
 
-const SO_ENGENHEIRO = 'Só o engenheiro responsável da obra ou um administrador mexe no relatório'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
+const SO_VALIDADOR_RELATORIO = 'Só o engenheiro da obra ou um administrador valida o relatório'
 const JA_VALIDADO = 'Relatório já validado — o conteúdo não muda mais'
 const SEM_RASCUNHO = 'Salve o rascunho antes de validar'
 const INVALIDO = 'Relatório inválido'
@@ -54,18 +64,58 @@ type Lado = 'cliente' | 'interno'
 const falha = (erro: string): Erro => ({ ok: false, erro })
 
 function erroBanco(acao: string, e: { message: string; code?: string }): Erro {
-  if (e.code === '42501' || e.message.includes('row-level security')) return falha(SO_ENGENHEIRO)
+  // Trigger obras_relatorio_estado (sdd-sql-obras-responsaveis.sql): 42501 com "OBRAS_RELATORIO: só o engenheiro da
+  // obra ou administrador valida o relatório" — antes do 42501 genérico.
+  if (e.code === '42501' && e.message.includes('valida o relatório')) return falha(SO_VALIDADOR_RELATORIO)
+  if (e.code === '42501' || e.message.includes('row-level security')) return falha(SO_RESPONSAVEL_ENVIA)
   if (e.message.includes('OBRAS_RELATORIO')) return falha(JA_VALIDADO)
   if (e.code === '23505') return falha('Outra pessoa criou este relatório agora. Recarregue a página.')
   return falha(`Não foi possível ${acao}. Tente de novo em instantes. (${e.message})`)
 }
 
-/** Sessão + acesso obras/admin + obra OBRA lida pela sessão + engenheiro da obra ou admin (`autorizar-relatorio.ts`). */
-const autorizar = (obraId: string) => autorizarEngenheiroDaObra(obraId, { soEngenheiro: SO_ENGENHEIRO, erroBanco })
+/** Sessão + acesso obras/admin + obra OBRA lida pela sessão + responsável da obra ou admin; devolve `validador` (`autorizar-relatorio.ts`). */
+const autorizar = (obraId: string) => autorizarResponsavelDaObra(obraId, { soResponsavel: SO_RESPONSAVEL_ENVIA, erroBanco })
 
 const revalidar = (obraId: string, tipo: string, referencia: string) => {
   revalidatePath(`/obras/obras/${obraId}/comunicacao/relatorio/${tipo}/${referencia}`)
   revalidatePath(`/obras/obras/${obraId}/comunicacao`)
+}
+
+/**
+ * rascunho → congela (cliente, interno, fotos) → `validado`. Quem chama já
+ * conferiu o validador e que `d.relatorio` (`id`) é rascunho; mensal só a
+ * partir do último dia útil do mês. validado_por/validado_em: o trigger
+ * OBRAS_RELATORIO grava (e-mail da sessão, now()). Atualiza `d.relatorio` com
+ * o congelado.
+ */
+async function congelarEValidar(
+  supabase: SupabaseClient,
+  obraId: string,
+  id: string,
+  d: DadosPeriodo,
+  tipo: TipoPeriodo,
+  referencia: string,
+  hoje: string,
+): Promise<Erro | null> {
+  const liberaEm = validacaoLiberadaEm(d.og, tipo, referencia)
+  if (liberaEm && hoje < liberaEm) {
+    return falha(`O relatório mensal só pode ser validado a partir de ${liberaEm.slice(8, 10)}/${liberaEm.slice(5, 7)}/${liberaEm.slice(0, 4)} (último dia útil do mês)`)
+  }
+  // Congela o conteúdo validado (cliente, interno, fotos): reenvio e "Abrir PDF" saem dele.
+  const conteudo = await congelarPeriodo(supabase, d)
+  const { data, error } = await supabase
+    .from('obras_relatorio')
+    .update({ estado: 'validado', conteudo, periodo_inicio: d.inicio, periodo_fim: d.fim })
+    .eq('id', id)
+    .eq('obra_id', obraId)
+    .eq('estado', 'rascunho')
+    .select('*')
+    .maybeSingle()
+  if (error) return erroBanco('validar o relatório', error)
+  if (!data) return falha(JA_VALIDADO)
+  d.relatorio = { ...relatorioRowDe(data as Linha, tipo, referencia), conteudo }
+  revalidar(obraId, tipo, referencia)
+  return null
 }
 
 export async function salvarRascunhoRelatorioAction(
@@ -127,6 +177,24 @@ export async function sugerirObservacoesRelatorioIaAction(obraId: string, tipo: 
   })
 }
 
+/** Só valida (engenheiro/admin): congela o rascunho SALVO, sem enviar; o envio fica para qualquer responsável. */
+export async function validarRelatorioAction(obraId: string, tipo: string, referencia: string): Promise<Resultado> {
+  const a = await autorizar(obraId)
+  if ('ok' in a) return a
+  if (!a.validador) return falha(SO_VALIDADOR_RELATORIO)
+  if (!relatorioValido(tipo, referencia)) return falha(INVALIDO)
+  const hoje = hojeISO()
+  // Lido do banco: o rascunho é o SALVO, nunca o do navegador.
+  const l = await lerDadosPeriodo(a.supabase, a.obraId, tipo, referencia, hoje)
+  if (!l.ok) return falha(l.erro)
+  const d = l.dados
+  if (!d.relatorio) return falha(SEM_RASCUNHO)
+  if (d.relatorio.estado !== 'rascunho') return falha(JA_VALIDADO)
+  const e = await congelarEValidar(a.supabase, a.obraId, d.relatorio.id, d, tipo, referencia, hoje)
+  if (e) return e
+  return { ok: true }
+}
+
 export async function validarEEnviarRelatorioAction(obraId: string, tipo: string, referencia: string): Promise<ResultadoEnvio> {
   const a = await autorizar(obraId)
   if ('ok' in a) return a
@@ -141,6 +209,8 @@ export async function validarEEnviarRelatorioAction(obraId: string, tipo: string
   if (!d.relatorio) return falha(SEM_RASCUNHO)
   const id = d.relatorio.id
   let estado = d.relatorio.estado
+  // Tela velha: quem não valida só envia o que já foi validado.
+  if (estado === 'rascunho' && !a.validador) return falha(SO_VALIDADOR_RELATORIO)
 
   const tiposDest = tipo === 'mensal' ? ['mensal'] : ['semanal', 'mensal']
   const { data: dest, error: errD } = await supabase
@@ -165,28 +235,10 @@ export async function validarEEnviarRelatorioAction(obraId: string, tipo: string
     )
   }
 
-  const liberaEm = validacaoLiberadaEm(d.og, tipo, referencia)
-  if (estado === 'rascunho' && liberaEm && hoje < liberaEm) {
-    return falha(`O relatório mensal só pode ser validado a partir de ${liberaEm.slice(8, 10)}/${liberaEm.slice(5, 7)}/${liberaEm.slice(0, 4)} (último dia útil do mês)`)
-  }
-
   if (estado === 'rascunho') {
-    // Congela o conteúdo validado (cliente, interno, fotos): reenvio e "Abrir PDF" saem dele.
-    // validado_por/validado_em: o trigger OBRAS_RELATORIO grava (e-mail da sessão, now()).
-    const conteudo = await congelarPeriodo(supabase, d)
-    const { data, error } = await supabase
-      .from('obras_relatorio')
-      .update({ estado: 'validado', conteudo, periodo_inicio: d.inicio, periodo_fim: d.fim })
-      .eq('id', id)
-      .eq('obra_id', a.obraId)
-      .eq('estado', 'rascunho')
-      .select('*')
-      .maybeSingle()
-    if (error) return erroBanco('validar o relatório', error)
-    if (!data) return falha(JA_VALIDADO)
+    const e = await congelarEValidar(supabase, a.obraId, id, d, tipo, referencia, hoje)
+    if (e) return e
     estado = 'validado'
-    d.relatorio = { ...relatorioRowDe(data as Linha, tipo, referencia), conteudo }
-    revalidar(a.obraId, tipo, referencia)
   }
 
   const { data: envL, error: errE } = await supabase.from('obras_envio').select('lado, destinatarios').eq('relatorio_id', id)

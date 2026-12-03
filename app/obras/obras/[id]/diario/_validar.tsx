@@ -1,17 +1,21 @@
 'use client'
 
 /**
- * "Validar e enviar" do diário (Task 9b). Só aparece para o engenheiro da obra
- * ou admin (a action confere de novo no servidor). "Ver prévia" mostra o e-mail
- * do lado cliente num iframe isolado, montado com o que está salvo.
+ * "Validar e enviar" do diário (Task 9b; responsáveis da obra, 02/12/2026).
+ * Aparece para os responsáveis da obra (engenheiro, coordenador, controle
+ * operacional) e admin; as actions conferem de novo no servidor. Em rascunho,
+ * só o validador (engenheiro ou admin) tem "Validar" (sem enviar) e "Validar e
+ * enviar"; os demais veem a prévia e quem falta validar. Validado: qualquer
+ * responsável envia. "Ver prévia" mostra o e-mail do lado cliente num iframe
+ * isolado, montado com o que está salvo.
  *
- * Item 10 da reunião de 31/10: em rascunho, "Validar e enviar" primeiro grava o
- * que está na tela (`salvarAntes`, a mesma action do rascunho, com a mesma
- * validação) e só então valida e envia — nunca manda dado velho.
+ * Item 10 da reunião de 31/10: em rascunho, "Validar" e "Validar e enviar"
+ * primeiro gravam o que está na tela (`salvarAntes`, a mesma action do
+ * rascunho, com a mesma validação) — nunca validam dado velho.
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { validarEEnviarAction } from './_actions'
+import { validarDiarioAction, validarEEnviarAction } from './_actions'
 import type { EstadoRdo } from './_tipos'
 
 export default function ValidarDiario({
@@ -21,6 +25,9 @@ export default function ValidarDiario({
   previaHtml,
   pendentes = null,
   salvarAntes,
+  podeValidar,
+  podeEnviar,
+  engenheiroEmail,
 }: {
   obraId: string
   data: string
@@ -31,47 +38,69 @@ export default function ValidarDiario({
   salvarAntes?: () => Promise<boolean>
   /** Já enviado: quantos destinatários ainda não receberam. */
   pendentes?: number | null
+  /** Engenheiro da obra ou admin. */
+  podeValidar: boolean
+  /** Qualquer responsável da obra ou admin. */
+  podeEnviar: boolean
+  /** Para "Aguardando a validação do engenheiro (…)"; null = obra sem engenheiro. */
+  engenheiroEmail: string | null
 }) {
   const router = useRouter()
   const [previa, setPrevia] = useState(false)
-  const [enviando, setEnviando] = useState(false)
+  const [ocupado, setOcupado] = useState<'validar' | 'enviar' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
 
-  async function enviar() {
-    setEnviando(true)
+  async function executar(acao: 'validar' | 'enviar') {
+    setOcupado(acao)
     setErro(null)
     setAviso(null)
     try {
       if (estado === 'rascunho' && salvarAntes && !(await salvarAntes())) {
-        setErro('O diário não foi salvo — corrija o que aparece acima e tente de novo. Nada foi enviado.')
+        setErro(
+          `O diário não foi salvo — corrija o que aparece acima e tente de novo. Nada foi ${acao === 'validar' ? 'validado' : 'enviado'}.`,
+        )
         return
       }
-      const r = await validarEEnviarAction(obraId, data)
-      if (r.ok) {
-        setAviso(r.enviados ? `Diário enviado para ${r.enviados} destinatário(s).` : 'Nada pendente: todos os destinatários já receberam.')
-      } else setErro(r.erro)
+      if (acao === 'validar') {
+        const r = await validarDiarioAction(obraId, data)
+        if (r.ok) setAviso('Diário validado. O avanço do dia foi para o cronograma; falta enviar.')
+        else setErro(r.erro)
+      } else {
+        const r = await validarEEnviarAction(obraId, data)
+        if (r.ok) {
+          setAviso(r.enviados ? `Diário enviado para ${r.enviados} destinatário(s).` : 'Nada pendente: todos os destinatários já receberam.')
+        } else setErro(r.erro)
+      }
       router.refresh()
     } catch {
-      setErro('Não deu para validar e enviar. Confira a conexão e tente de novo.')
+      setErro(`Não deu para ${acao === 'validar' ? 'validar' : 'enviar'}. Confira a conexão e tente de novo.`)
     } finally {
-      setEnviando(false)
+      setOcupado(null)
     }
   }
 
   const botao =
     'flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
+  const rascunho = estado === 'rascunho'
+  const aguardando = `${
+    engenheiroEmail
+      ? `Aguardando a validação do engenheiro (${engenheiroEmail}).`
+      : 'Aguardando a validação de um administrador (a obra não tem engenheiro).'
+  } Depois de validado, o botão Enviar aparece aqui.`
 
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col gap-3 rounded-xl border border-[#dadad8] bg-[#f6f6f5] p-3">
       <div>
-        <h3 className="font-bold text-[#00345e]">Validar e enviar</h3>
+        <h3 className="font-bold text-[#00345e]">{!rascunho ? 'Enviar' : podeValidar ? 'Validar e enviar' : 'Validação'}</h3>
         <p className="text-sm text-[#5a7380]">
           {estado === 'enviado'
             ? `Diário enviado, mas ${pendentes ?? 0} destinatário(s) ainda não receberam. Enviar de novo manda só para eles.`
             : estado === 'validado'
-            ? 'Diário já validado, mas o e-mail não saiu. Enviar de novo manda só para quem ainda não recebeu.'
-            : 'Ao validar, o avanço do dia vai para o cronograma e o diário não pode mais ser alterado. O que está na tela é salvo antes de enviar.'}
+            ? 'Diário validado. Enviar manda o e-mail só para quem ainda não recebeu.'
+            : podeValidar
+            ? 'Ao validar, o avanço do dia vai para o cronograma e o diário não pode mais ser alterado. O que está na tela é salvo antes.'
+            : aguardando}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -84,9 +113,36 @@ export default function ValidarDiario({
             {previa ? 'Fechar prévia' : 'Ver prévia'}
           </button>
         ) : null}
-        <button type="button" onClick={enviar} disabled={enviando} className={`${botao} bg-[#b94606] text-white`}>
-          {enviando ? 'Enviando…' : estado === 'rascunho' ? 'Validar e enviar' : 'Enviar de novo'}
-        </button>
+        {rascunho && podeValidar ? (
+          <>
+            <button
+              type="button"
+              onClick={() => executar('validar')}
+              disabled={ocupado !== null}
+              className={`${botao} border border-(--obra-orange-texto) text-(--obra-orange-texto)`}
+            >
+              {ocupado === 'validar' ? 'Validando…' : 'Validar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => executar('enviar')}
+              disabled={ocupado !== null}
+              className={`${botao} bg-[#b94606] text-white`}
+            >
+              {ocupado === 'enviar' ? 'Enviando…' : 'Validar e enviar'}
+            </button>
+          </>
+        ) : null}
+        {!rascunho && podeEnviar ? (
+          <button
+            type="button"
+            onClick={() => executar('enviar')}
+            disabled={ocupado !== null}
+            className={`${botao} bg-[#b94606] text-white`}
+          >
+            {ocupado === 'enviar' ? 'Enviando…' : estado === 'validado' ? 'Enviar' : 'Enviar de novo'}
+          </button>
+        ) : null}
       </div>
       {erro ? (
         <p role="alert" className="rounded-lg border border-[#b23232] bg-[#b232321a] px-3 py-2 text-sm text-[#b23232]">
@@ -99,8 +155,9 @@ export default function ValidarDiario({
       {previa && previaHtml !== null ? (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-[#5a7380]">
-            Prévia do e-mail do cliente com o que está salvo. Os percentuais ainda não incluem o avanço de hoje — ele
-            entra no cronograma na validação.
+            {rascunho
+              ? 'Prévia do e-mail do cliente com o que está salvo. Os percentuais ainda não incluem o avanço de hoje — ele entra no cronograma na validação.'
+              : 'Prévia de como o e-mail sai agora. Os percentuais são os do cronograma no momento do envio.'}
           </p>
           <iframe
             title="Prévia do e-mail do cliente"

@@ -6,8 +6,9 @@
  * - Registro manual (reunião/ligação/visita/outro): qualquer usuário com
  *   acesso `obras` (ou admin) cria. Editar/apagar: autor até 24 h após criado
  *   ou admin — conferido aqui e de novo no banco (trigger obras_registro_guarda).
- * - Enviar ata e comunicação imediata: só o engenheiro da obra ou admin (a
- *   guarda de `obras_envio` no banco exige o mesmo).
+ * - Enviar ata e comunicação imediata: engenheiro, coordenador, controle
+ *   operacional da obra ou admin (a guarda de `obras_envio` no banco exige o
+ *   mesmo; o envio de ata/imediata deixa rdo_id/semanal_id/relatorio_id nulos).
  *
  * Guarda falha fechada. Sem `export type` aqui — tipos em `_tipos.ts`.
  */
@@ -18,6 +19,7 @@ import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
 import { hojeISO } from '../../../_lib/tipos'
+import { papelNaObra } from '../../_lib/responsaveis'
 import { lerObraGrande } from '../../_lib/leitura'
 import { codigosDeAtividades } from '../../_lib/cronograma'
 import { enviarEmail } from '../../_lib/enviar'
@@ -29,7 +31,7 @@ import type { Ata, ImediataEntrada, RegistroEntrada, Resultado } from './_tipos'
 
 const NAO_AUTENTICADO = 'Não autenticado'
 const SEM_ACESSO = 'Sem acesso ao Gestão de Obras'
-const SO_ENGENHEIRO = 'Só o engenheiro responsável da obra ou um administrador envia comunicação'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 const FORA_DA_JANELA = 'Só o autor, até 24 h depois de registrar, ou um administrador altera ou apaga o registro'
 const NAO_ENCONTRADO = 'Registro não encontrado'
 const MAX_DESTINATARIOS = 40
@@ -60,13 +62,12 @@ function erroBanco(acao: string, e: { message: string; code?: string }): Erro {
 
 const revalidar = (obraId: string) => revalidatePath(`/obras/obras/${obraId}/comunicacao`)
 
-const ehEngenheiroOuAdmin = (s: Sessao, engenheiroEmail: string | null | undefined) =>
-  s.admin || (!!engenheiroEmail && engenheiroEmail.trim().toLowerCase() === s.email)
+const ehResponsavel = (s: Sessao, obra: Linha) => papelNaObra(obra, s.email, s.admin).responsavel
 
 async function obraDaModalidade(supabase: SupabaseClient, obraId: string): Promise<{ obra: Linha } | Erro> {
   const { data, error } = await supabase
     .from('obras_obra')
-    .select('id, modalidade, engenheiro_email')
+    .select('id, modalidade')
     .eq('id', obraId)
     .maybeSingle()
   if (error) return erroBanco('ler a obra', error)
@@ -216,7 +217,7 @@ export async function enviarAtaAction(
 
   const c = await carregarPdfAta(s.supabase, obraId, registroId)
   if (!c.ok) return falha(c.erro)
-  if (!ehEngenheiroOuAdmin(s, c.obra.engenheiro_email)) return falha(SO_ENGENHEIRO)
+  if (!ehResponsavel(s, c.obra)) return falha(SO_RESPONSAVEL_ENVIA)
 
   const { data: dest, error } = await s.supabase
     .from('obras_destinatario')
@@ -289,7 +290,7 @@ export async function enviarImediataAction(
   if (!lida.ok) return falha(lida.erro)
   const og = lida.dados
   if (og.obra.modalidade !== 'obra') return falha('Obra não encontrada')
-  if (!ehEngenheiroOuAdmin(s, og.obra.engenheiro_email)) return falha(SO_ENGENHEIRO)
+  if (!ehResponsavel(s, og.obra)) return falha(SO_RESPONSAVEL_ENVIA)
 
   const { impedimentoId, atividadeNumero } = v.valor
   const impedimento = impedimentoId ? (og.impedimentos.find((i) => i.id === impedimentoId) ?? null) : null

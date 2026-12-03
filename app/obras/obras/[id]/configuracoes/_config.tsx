@@ -19,7 +19,6 @@ export default function ConfigObraForm({
   admin: boolean
 }) {
   const router = useRouter()
-  const [eng, setEng] = useState(inicial.engenheiroEmail ?? '')
   const [base, setBase] = useState(inicial.dataBase ?? '')
   const [trava, setTrava] = useState(inicial.atividadeTrava?.toString() ?? '')
   const [erro, setErro] = useState<string | null>(null)
@@ -31,7 +30,6 @@ export default function ConfigObraForm({
     setErro(null)
     setOk(false)
     const r = await salvarConfigObraAction(obraId, {
-      engenheiroEmail: eng.trim() || null,
       dataBase: base || null,
       atividadeTrava: trava.trim() ? Number(trava) : null,
     })
@@ -44,10 +42,6 @@ export default function ConfigObraForm({
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-bold text-[#00345e]">Configuração</h2>
-      <label className="flex flex-col gap-1 text-xs text-[#5a7380]">
-        Engenheiro (valida o diário)
-        <input type="email" className={campo} disabled={!admin} value={eng} onChange={(e) => setEng(e.target.value)} />
-      </label>
       <label className="flex flex-col gap-1 text-xs text-[#5a7380]">
         Data-base {baseSalva ? '(base já salva — não muda)' : ''}
         <input type="date" className={campo} disabled={!admin || baseSalva} value={base} onChange={(e) => setBase(e.target.value)} />

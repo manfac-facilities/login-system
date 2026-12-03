@@ -142,7 +142,7 @@ describe('permissão e versão salva', () => {
   it('quem não é engenheiro nem admin é recusado em todas as actions novas, sem gravar', async () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'outro@manfac.com.br' } } })
     const antes = JSON.stringify(db)
-    const SEM = { ok: false, erro: 'Só o engenheiro da obra ou um administrador altera o cronograma' }
+    const SEM = { ok: false, erro: 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador altera o cronograma' }
     expect(await adicionarEtapaAction(OBRA, 'v1', 'Nova')).toEqual(SEM)
     expect(await renomearEtapaAction(OBRA, 'v1', 'Estrutura', 'X')).toEqual(SEM)
     expect(await moverEtapaAction(OBRA, 'v1', 'Estrutura', 'cima')).toEqual(SEM)

@@ -755,3 +755,12 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   `analista_cliente`, que liga o contato às OS daquele analista na fila. Em 02/12/2026 os 6 analistas (DPSP: LEANDRO,
   AMANDA, ALINE, JUAN; D1000: FELIPE, LETICIA) foram ligados por SQL, a pedido do Jose. Contato novo de analista precisa do
   mesmo ajuste até a tela ganhar o campo.
+
+## 03/12/2026 — Obras: responsáveis da obra (`feat/obras-responsaveis`), deixado de propósito
+
+- **Dois admins com a tela velha podem sobrescrever os responsáveis um do outro**
+  (`app/obras/obras/[id]/configuracoes/_actions.ts`, `salvarResponsaveisAction`): o formulário grava os três e-mails de
+  uma vez, sem conferir se a linha mudou desde que a tela abriu. Se o admin A troca o COP e o admin B, com a tela aberta
+  antes, salva o engenheiro, o COP volta ao valor antigo. Os dois são administradores (não é furo de autorização) e o
+  caso exige duas pessoas editando a mesma obra ao mesmo tempo. Motivo: o plano manda gravar os três juntos e o caso é
+  improvável. Consequência: o papel trocado some sem aviso; quem perceber cadastra de novo.

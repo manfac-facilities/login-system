@@ -1,14 +1,17 @@
 'use client'
 
 /**
- * Observações da engenharia + Salvar / Sugerir com IA / Validar e enviar
- * (Leva 3 §2.3). A IA só preenche o campo; validar exige o texto SALVO
+ * Observações da engenharia + Salvar / Sugerir com IA / Validar / Validar e
+ * enviar / Enviar (Leva 3 §2.3; responsáveis da obra §6.3). Responsável
+ * (engenheiro, coordenador, controle operacional ou admin) prepara o rascunho e
+ * envia o validado; só o validador (engenheiro ou admin) vê "Validar" e
+ * "Validar e enviar". A IA só preenche o campo; validar exige o texto SALVO
  * (o botão fica desabilitado com alteração não salva, e a action relê do banco).
  */
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { salvarObservacoesSemanalAction, sugerirObservacoesIaAction, validarEEnviarSemanalAction } from './_actions'
+import { salvarObservacoesSemanalAction, sugerirObservacoesIaAction, validarEEnviarSemanalAction, validarSemanalAction } from './_actions'
 import { botaoPrincipal, botaoSecundario, campoCls, rotuloCls } from '../_registro-form'
 import { MAX_OBSERVACOES } from './_tipos'
 
@@ -19,7 +22,8 @@ export default function FormSemanal({
   segunda,
   estado,
   observacoes,
-  podeEnviar,
+  podeEditar,
+  podeValidar,
   ia,
   temClienteSemanal,
 }: {
@@ -27,8 +31,10 @@ export default function FormSemanal({
   segunda: string
   estado: EstadoTela
   observacoes: string
-  /** Engenheiro da obra ou admin. */
-  podeEnviar: boolean
+  /** Responsável da obra (engenheiro, coordenador, controle operacional) ou admin: rascunho e envio. */
+  podeEditar: boolean
+  /** Engenheiro da obra ou admin: validar. */
+  podeValidar: boolean
   /** OPENAI_API_KEY configurada no servidor. */
   ia: boolean
   temClienteSemanal: boolean
@@ -36,10 +42,10 @@ export default function FormSemanal({
   const router = useRouter()
   const [texto, setTexto] = useState(observacoes)
   const [salvo, setSalvo] = useState(observacoes)
-  const [ocupado, setOcupado] = useState<null | 'salvar' | 'ia' | 'enviar'>(null)
+  const [ocupado, setOcupado] = useState<null | 'salvar' | 'ia' | 'validar' | 'enviar'>(null)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
 
-  const editavel = podeEnviar && (estado === 'nao_iniciado' || estado === 'rascunho')
+  const editavel = podeEditar && (estado === 'nao_iniciado' || estado === 'rascunho')
   const sujo = texto.trim() !== salvo.trim()
   const existe = estado !== 'nao_iniciado'
 
@@ -68,6 +74,20 @@ export default function FormSemanal({
         setTexto(r.texto)
         setMsg({ ok: true, texto: 'Sugestão da IA no campo. Revise, ajuste e salve antes de enviar.' })
       } else setMsg({ ok: false, texto: r.erro })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  async function validar() {
+    if (!window.confirm('Validar o relatório semanal sem enviar? Depois de validado as observações não mudam mais.')) return
+    setOcupado('validar')
+    setMsg(null)
+    try {
+      const r = await validarSemanalAction(obraId, segunda)
+      if (r.ok) setMsg({ ok: true, texto: 'Relatório validado. Falta enviar.' })
+      else setMsg({ ok: false, texto: r.erro })
+      router.refresh()
     } finally {
       setOcupado(null)
     }
@@ -112,21 +132,24 @@ export default function FormSemanal({
           </button>
           {ia ? (
             <button type="button" onClick={sugerir} disabled={!!ocupado} className={botaoSecundario}>
-              {ocupado === 'ia' ? 'Escrevendo…' : 'Sugerir texto com IA'}
+              {ocupado === 'ia' ? 'Escrevendo…' : 'Sugerir com IA'}
             </button>
           ) : null}
         </div>
       ) : null}
-      {podeEnviar && estado !== 'enviado' && estado !== 'nao_iniciado' ? (
+      {editavel && !podeValidar ? (
+        <p className="text-xs text-(--obra-muted-texto)">Você pode preparar o rascunho. O engenheiro valida; depois o botão Enviar aparece aqui.</p>
+      ) : null}
+      {podeEditar && podeValidar && estado === 'rascunho' ? (
         <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            onClick={enviar}
-            disabled={!!ocupado || sujo || !temClienteSemanal}
-            className={botaoPrincipal}
-          >
-            {ocupado === 'enviar' ? 'Enviando…' : estado === 'rascunho' ? 'Validar e enviar' : 'Enviar a quem falta'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={validar} disabled={!!ocupado || sujo} className={botaoSecundario}>
+              {ocupado === 'validar' ? 'Validando…' : 'Validar'}
+            </button>
+            <button type="button" onClick={enviar} disabled={!!ocupado || sujo || !temClienteSemanal} className={botaoPrincipal}>
+              {ocupado === 'enviar' ? 'Enviando…' : 'Validar e enviar'}
+            </button>
+          </div>
           {sujo ? <p className="text-xs text-[#5a7380]">Salve as observações antes de validar.</p> : null}
           {!temClienteSemanal ? (
             <p className="text-xs text-[#b23232]">
@@ -135,7 +158,19 @@ export default function FormSemanal({
           ) : null}
         </div>
       ) : null}
-      {podeEnviar && estado === 'enviado' ? (
+      {podeEditar && estado === 'validado' ? (
+        <div className="flex flex-col gap-1">
+          <button type="button" onClick={enviar} disabled={!!ocupado || !temClienteSemanal} className={botaoPrincipal}>
+            {ocupado === 'enviar' ? 'Enviando…' : 'Enviar'}
+          </button>
+          {!temClienteSemanal ? (
+            <p className="text-xs text-[#b23232]">
+              Nenhum destinatário do cliente com o tipo Semanal em Configurações da obra.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {podeEditar && estado === 'enviado' ? (
         <button type="button" onClick={enviar} disabled={!!ocupado} className={botaoSecundario}>
           Enviar a quem falta
         </button>

@@ -139,13 +139,14 @@ describe('PassosDiario', () => {
   })
 
   describe('Validar e enviar salva antes o que está na tela (item 10)', () => {
+    const VALIDADOR = { podeValidar: true, podeEnviar: true, engenheiroEmail: 'eng@manfac.com.br' }
     beforeEach(() => jest.clearAllMocks())
 
     it('sem ter salvo o rascunho: salva o estado atual e só então valida', async () => {
       const ordem: string[] = []
       ;(salvarRascunhoAction as jest.Mock).mockImplementationOnce(async () => (ordem.push('salvar'), { ok: true, rdoId: 'r1' }))
       ;(validarEEnviarAction as jest.Mock).mockImplementationOnce(async () => (ordem.push('validar'), { ok: true, enviados: 2 }))
-      montar({ validacao: { previaHtml: null, pendentes: null } })
+      montar({ validacao: { ...VALIDADOR, previaHtml: null, pendentes: null } })
       abrirPasso(/O que andou/)
       fireEvent.change(within(screen.getByTestId('atividade-6')).getByRole('spinbutton'), { target: { value: '70' } })
       fireEvent.click(screen.getByRole('button', { name: 'Validar e enviar' }))
@@ -160,14 +161,14 @@ describe('PassosDiario', () => {
 
     it('se salvar falhar (validação ou servidor), não valida nem envia', async () => {
       ;(salvarRascunhoAction as jest.Mock).mockImplementationOnce(async () => ({ ok: false, erro: 'Atividade 6: travada' }))
-      montar({ validacao: { previaHtml: null, pendentes: null } })
+      montar({ validacao: { ...VALIDADOR, previaHtml: null, pendentes: null } })
       fireEvent.click(screen.getByRole('button', { name: 'Validar e enviar' }))
       expect(await screen.findByText('Atividade 6: travada')).toBeInTheDocument()
       expect(validarEEnviarAction).not.toHaveBeenCalled()
     })
 
     it('passo "Vem aí" é opcional: envia sem responder', async () => {
-      montar({ validacao: { previaHtml: null, pendentes: null }, vemAi: <p>Vem aí: precisa de material?</p> })
+      montar({ validacao: { ...VALIDADOR, previaHtml: null, pendentes: null }, vemAi: <p>Vem aí: precisa de material?</p> })
       abrirPasso(/Vem aí/)
       expect(screen.getByText('Vem aí: precisa de material?')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Validar e enviar' }))
@@ -176,8 +177,8 @@ describe('PassosDiario', () => {
     })
 
     it('já validado (reenvio): não tenta salvar', async () => {
-      montar({ estado: 'validado', rdoId: 'r1', validacao: { previaHtml: '<p>x</p>', pendentes: null } })
-      fireEvent.click(screen.getByRole('button', { name: 'Enviar de novo' }))
+      montar({ estado: 'validado', rdoId: 'r1', validacao: { ...VALIDADOR, previaHtml: '<p>x</p>', pendentes: null } })
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
       await screen.findByText(/Diário enviado para 2/)
       expect(salvarRascunhoAction).not.toHaveBeenCalled()
     })

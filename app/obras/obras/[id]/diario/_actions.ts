@@ -5,8 +5,9 @@
  *
  * Quem preenche: qualquer usuário com acesso `obras` (ou administrador). Guarda
  * falha fechada. O rascunho só mexe no RDO; aplicar o avanço em
- * `obras_atividade_exec` acontece na validação (`validarEEnviarAction`, só o
- * engenheiro da obra ou admin).
+ * `obras_atividade_exec` acontece na validação (`validarDiarioAction` ou
+ * `validarEEnviarAction` com o RDO em rascunho, só o engenheiro da obra ou
+ * admin). O diário já validado é enviado por qualquer responsável da obra.
  *
  * O banco é a segunda barreira (trigger OBRAS_RDO_ESTADO: conteúdo fora de
  * rascunho é imutável; RLS de avanço/foto: só com o RDO pai em rascunho). A
@@ -21,7 +22,8 @@ import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
 import { hojeISO } from '../../../_lib/tipos'
-import { lerAvisosMaterial, lerObraGrande, lerRestricoes } from '../../_lib/leitura'
+import { lerAvisosMaterial, lerObraGrande, lerRestricoes, type ObraGrande } from '../../_lib/leitura'
+import { papelNaObra } from '../../_lib/responsaveis'
 import { podeIniciar } from '../../_lib/cronograma'
 import { diasUteisEntre } from '../../_lib/calendario'
 import { montarEmailDiario, type RdoCompleto } from '../../_lib/email-diario'
@@ -313,17 +315,162 @@ export async function removerFotoAction(fotoId: string): Promise<Resultado> {
 
 // ---------------------------------------------------------------------------
 // Validar e enviar (Task 9b, spec §5.3 "Validar e enviar", §5.4, §5.5, §7.2)
+// Responsáveis da obra (spec 2026-12-02 §6.3 item 5): valida o engenheiro da
+// obra ou admin; o diário validado é enviado por qualquer responsável.
 // ---------------------------------------------------------------------------
 
-const SO_ENGENHEIRO = 'Só o engenheiro responsável da obra ou um administrador valida o diário'
+const SO_VALIDADOR_DIARIO = 'Só o engenheiro da obra ou um administrador valida o diário'
+const SO_RESPONSAVEL_ENVIA = 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador envia'
 const SEM_DESTINATARIO_CLIENTE = 'Cadastre os destinatários em Configurações da obra (peça a um administrador)'
 const VALIDADO_MAS = 'Diário validado, mas o e-mail não saiu'
 const MAX_FOTOS = 6
 /** Sem biblioteca de imagem no projeto: foto acima disso fica fora do e-mail. */
 const MAX_BYTES_FOTO = 1_500_000
 
+const avancosDe = (linhas: Linha[] | null): AvancoRdo[] =>
+  (linhas ?? []).map((a) => ({
+    numero: Number(a.numero),
+    de: Number(a.de ?? 0),
+    para: Number(a.para ?? 0),
+    concluida: !!a.concluida,
+    causa: CAUSAS.includes(a.causa) ? (a.causa as CausaNaoAndou) : null,
+  }))
+
 /**
- * 1. só o engenheiro da obra (com acesso `obras`) ou admin;
+ * RDO em rascunho → aplica o avanço em `obras_atividade_exec` e valida. Usada
+ * por "Validar" e "Validar e enviar": quem chama já conferiu que a sessão valida
+ * (engenheiro da obra com acesso `obras`, ou admin) e que o RDO está em rascunho.
+ */
+async function aplicarEValidar(
+  supabase: SupabaseClient,
+  obraId: string,
+  data: string,
+  { obra, plano, exec }: ObraGrande,
+  rdo: Linha,
+  avancos: AvancoRdo[],
+  email: string,
+): Promise<{ validadoPor: string; validadoEm: string } | Erro> {
+  // Aplica o diário na execução (spec §7.2) ANTES de validar: se falhar no
+  // meio, o RDO segue rascunho e repetir reaplica os mesmos valores.
+  // Nunca para trás (ruling do controlador): percentual = max(atual, para);
+  // atividade já concluída fica concluída. O rastro é obras_rdo_avanco +
+  // atualizado_por/em da execução (sem linha em obras_historico).
+  const agora = new Date().toISOString()
+  const execDe = (n: number) => exec.find((e) => e.numero === n)
+  // A trava concluída neste mesmo diário libera as que dependem dela.
+  const concluidasHoje = new Set(rdo.sem_execucao ? [] : avancos.filter((a) => a.concluida).map((a) => a.numero))
+  const execParaTrava = exec.map((e) => (concluidasHoje.has(e.numero) ? { ...e, status: 'concluido' as const } : e))
+  if (obra.atividade_trava !== null && concluidasHoje.has(obra.atividade_trava) && !execDe(obra.atividade_trava)) {
+    execParaTrava.push({ numero: obra.atividade_trava, status: 'concluido', percentual: 1, inicioReal: null, fimReal: null })
+  }
+  const linhas: Linha[] = []
+  for (const a of rdo.sem_execucao ? [] : avancos) {
+    const atual = execDe(a.numero)
+    if (atual?.status === 'concluido') continue
+    const antes = atual?.percentual ?? 0
+    const percentual = a.concluida ? 1 : Math.max(antes, a.para)
+    if (!a.concluida && percentual === antes) continue
+    const trava = podeIniciar(a.numero, plano, execParaTrava, obra.atividade_trava ?? null)
+    if (!trava.ok) return falha(`Atividade ${a.numero}: ${trava.motivo.charAt(0).toLowerCase()}${trava.motivo.slice(1)}`)
+    let status: string
+    if (a.concluida) status = 'concluido'
+    else if (atual?.status === 'bloqueado') status = 'bloqueado'
+    else status = 'em_andamento'
+    linhas.push({
+      obra_id: obraId,
+      numero: a.numero,
+      status,
+      percentual,
+      inicio_real: atual?.inicioReal ?? data,
+      fim_real: a.concluida ? (atual?.fimReal ?? data) : (atual?.fimReal ?? null),
+      // Dias restantes informados antes não podem seguir mandando na projeção.
+      dias_restantes: null,
+      atualizado_em: agora,
+    })
+  }
+  if (linhas.length) {
+    // Histórico para as curvas (Leva 1): uma linha por atividade aplicada, na data do RDO.
+    // Grava ANTES do exec: se falhar, o exec não muda e repetir grava os dois
+    // (uma duplicata no retry tem a mesma data e %, e a curva a absorve).
+    const { error: errH } = await supabase.from('obras_atividade_status_hist').insert(
+      linhas.map((l) => ({
+        obra_id: obraId,
+        numero: l.numero,
+        data_status: data,
+        percentual: l.percentual,
+        dias_restantes: null,
+        status: l.status,
+        origem: 'diario',
+      })),
+    )
+    if (errH) return erroBanco('gravar o histórico do avanço', errH)
+    const { error } = await supabase.from('obras_atividade_exec').upsert(linhas, { onConflict: 'obra_id,numero' })
+    if (error) return erroBanco('aplicar o avanço no cronograma', error)
+  }
+
+  // validado_por/validado_em: o trigger OBRAS_RDO_ESTADO grava (e-mail da sessão, now()).
+  const { data: validado, error: errV } = await supabase
+    .from('obras_rdo')
+    .update({ estado: 'validado', atualizado_em: agora })
+    .eq('id', rdo.id)
+    .eq('estado', 'rascunho')
+    .select('validado_por, validado_em')
+    .maybeSingle()
+  if (errV) return errV.code === '42501' ? falha(SO_VALIDADOR_DIARIO) : erroBanco('validar o diário', errV)
+  if (!validado) return falha(JA_VALIDADO) // outra pessoa validou no meio do caminho
+  revalidar(obraId)
+  return {
+    validadoPor: ((validado as Linha).validado_por as string | null) ?? email,
+    validadoEm: ((validado as Linha).validado_em as string | null) ?? agora,
+  }
+}
+
+/**
+ * "Validar" sem enviar: só o engenheiro da obra (com acesso `obras`) ou admin.
+ * Aplica o avanço do dia no cronograma e valida o RDO; o e-mail sai depois, no
+ * "Enviar" de qualquer responsável da obra.
+ */
+export async function validarDiarioAction(obraId: string, data: string): Promise<Resultado> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  const email = user?.email?.trim().toLowerCase()
+  if (!email) return falha(NAO_AUTENTICADO)
+  const admin = await isAdmin(supabase, email)
+  if (!admin && !(await hasSystemAccess(supabase, email, 'obras'))) return falha(SO_VALIDADOR_DIARIO)
+  if (!ISO.test(data)) return falha('Data inválida')
+
+  const lida = await lerObraGrande(supabase, obraId, data)
+  if (!lida.ok) return lida
+  const { obra, versaoBase } = lida.dados
+  if (obra.modalidade !== 'obra') return falha('Obra não encontrada')
+  if (!papelNaObra(obra, email, admin).validador) return falha(SO_VALIDADOR_DIARIO)
+  if (!versaoBase?.salvaEm) return falha(SEM_BASE)
+
+  const { data: rdoL, error: errR } = await supabase
+    .from('obras_rdo')
+    .select('*')
+    .eq('obra_id', obraId)
+    .eq('data', data)
+    .maybeSingle()
+  if (errR) return erroBanco('ler o diário', errR)
+  if (!rdoL) return falha(RDO_NAO_ENCONTRADO)
+  const rdo = rdoL as Linha
+  const travado = estadoTravado(rdo.estado)
+  if (travado) return travado
+
+  const avR = await supabase.from('obras_rdo_avanco').select('*').eq('rdo_id', rdo.id)
+  if (avR.error) return erroBanco('ler o avanço', avR.error)
+  const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancosDe(avR.data), email)
+  if ('ok' in v) return v
+  return { ok: true }
+}
+
+/**
+ * 1. qualquer responsável da obra (engenheiro, coordenador, controle
+ *    operacional; com acesso `obras`) ou admin; com o RDO em rascunho, só o
+ *    validador (engenheiro da obra ou admin);
  * 2. RDO do dia em rascunho → aplica o avanço em `obras_atividade_exec` (nunca
  *    para trás) e valida. RDO validado/enviado → só manda a quem ainda não recebeu;
  * 3. até 6 fotos por CID (baixadas com a service role);
@@ -343,15 +490,16 @@ export async function validarEEnviarAction(
   const email = user?.email?.trim().toLowerCase()
   if (!email) return falha(NAO_AUTENTICADO)
   const admin = await isAdmin(supabase, email)
-  if (!admin && !(await hasSystemAccess(supabase, email, 'obras'))) return falha(SEM_ACESSO)
+  // Responsável que perdeu o acesso ao Obras e continua na coluna: recusado.
+  if (!admin && !(await hasSystemAccess(supabase, email, 'obras'))) return falha(SO_RESPONSAVEL_ENVIA)
   if (!ISO.test(data)) return falha('Data inválida')
 
   const lida = await lerObraGrande(supabase, obraId, data)
   if (!lida.ok) return lida
-  const { obra, versaoBase, plano, exec } = lida.dados
+  const { obra, versaoBase } = lida.dados
   if (obra.modalidade !== 'obra') return falha('Obra não encontrada')
-  const engenheiro = obra.engenheiro_email?.trim().toLowerCase() ?? ''
-  if (!admin && !(engenheiro !== '' && engenheiro === email)) return falha(SO_ENGENHEIRO)
+  const papel = papelNaObra(obra, email, admin)
+  if (!papel.responsavel) return falha(SO_RESPONSAVEL_ENVIA)
   if (!versaoBase?.salvaEm) return falha(SEM_BASE)
 
   const { data: rdoL, error: errR } = await supabase
@@ -364,6 +512,8 @@ export async function validarEEnviarAction(
   if (!rdoL) return falha(RDO_NAO_ENCONTRADO)
   const rdo = rdoL as Linha
   let estado = rdo.estado as string
+  // RDO em rascunho (inclusive tela velha mostrando "Enviar"): só o validador valida e envia.
+  if (estado === 'rascunho' && !papel.validador) return falha(SO_VALIDADOR_DIARIO)
 
   const [avR, foR] = await Promise.all([
     supabase.from('obras_rdo_avanco').select('*').eq('rdo_id', rdo.id),
@@ -371,90 +521,17 @@ export async function validarEEnviarAction(
   ])
   if (avR.error) return erroBanco('ler o avanço', avR.error)
   if (foR.error) return erroBanco('ler as fotos', foR.error)
-  const avancos = ((avR.data ?? []) as Linha[]).map((a) => ({
-    numero: Number(a.numero),
-    de: Number(a.de ?? 0),
-    para: Number(a.para ?? 0),
-    concluida: !!a.concluida,
-    causa: CAUSAS.includes(a.causa) ? (a.causa as CausaNaoAndou) : null,
-  }))
+  const avancos = avancosDe(avR.data)
 
   let validadoPor = (rdo.validado_por as string | null) ?? email
   let validadoEm = (rdo.validado_em as string | null) ?? new Date().toISOString()
 
   if (estado === 'rascunho') {
-    // Aplica o diário na execução (spec §7.2) ANTES de validar: se falhar no
-    // meio, o RDO segue rascunho e repetir reaplica os mesmos valores.
-    // Nunca para trás (ruling do controlador): percentual = max(atual, para);
-    // atividade já concluída fica concluída. O rastro é obras_rdo_avanco +
-    // atualizado_por/em da execução (sem linha em obras_historico).
-    const agora = new Date().toISOString()
-    const execDe = (n: number) => exec.find((e) => e.numero === n)
-    // A trava concluída neste mesmo diário libera as que dependem dela.
-    const concluidasHoje = new Set(rdo.sem_execucao ? [] : avancos.filter((a) => a.concluida).map((a) => a.numero))
-    const execParaTrava = exec.map((e) => (concluidasHoje.has(e.numero) ? { ...e, status: 'concluido' as const } : e))
-    if (obra.atividade_trava !== null && concluidasHoje.has(obra.atividade_trava) && !execDe(obra.atividade_trava)) {
-      execParaTrava.push({ numero: obra.atividade_trava, status: 'concluido', percentual: 1, inicioReal: null, fimReal: null })
-    }
-    const linhas: Linha[] = []
-    for (const a of rdo.sem_execucao ? [] : avancos) {
-      const atual = execDe(a.numero)
-      if (atual?.status === 'concluido') continue
-      const antes = atual?.percentual ?? 0
-      const percentual = a.concluida ? 1 : Math.max(antes, a.para)
-      if (!a.concluida && percentual === antes) continue
-      const trava = podeIniciar(a.numero, plano, execParaTrava, obra.atividade_trava ?? null)
-      if (!trava.ok) return falha(`Atividade ${a.numero}: ${trava.motivo.charAt(0).toLowerCase()}${trava.motivo.slice(1)}`)
-      let status: string
-      if (a.concluida) status = 'concluido'
-      else if (atual?.status === 'bloqueado') status = 'bloqueado'
-      else status = 'em_andamento'
-      linhas.push({
-        obra_id: obraId,
-        numero: a.numero,
-        status,
-        percentual,
-        inicio_real: atual?.inicioReal ?? data,
-        fim_real: a.concluida ? (atual?.fimReal ?? data) : (atual?.fimReal ?? null),
-        // Dias restantes informados antes não podem seguir mandando na projeção.
-        dias_restantes: null,
-        atualizado_em: agora,
-      })
-    }
-    if (linhas.length) {
-      // Histórico para as curvas (Leva 1): uma linha por atividade aplicada, na data do RDO.
-      // Grava ANTES do exec: se falhar, o exec não muda e repetir grava os dois
-      // (uma duplicata no retry tem a mesma data e %, e a curva a absorve).
-      const { error: errH } = await supabase.from('obras_atividade_status_hist').insert(
-        linhas.map((l) => ({
-          obra_id: obraId,
-          numero: l.numero,
-          data_status: data,
-          percentual: l.percentual,
-          dias_restantes: null,
-          status: l.status,
-          origem: 'diario',
-        })),
-      )
-      if (errH) return erroBanco('gravar o histórico do avanço', errH)
-      const { error } = await supabase.from('obras_atividade_exec').upsert(linhas, { onConflict: 'obra_id,numero' })
-      if (error) return erroBanco('aplicar o avanço no cronograma', error)
-    }
-
-    // validado_por/validado_em: o trigger OBRAS_RDO_ESTADO grava (e-mail da sessão, now()).
-    const { data: validado, error: errV } = await supabase
-      .from('obras_rdo')
-      .update({ estado: 'validado', atualizado_em: agora })
-      .eq('id', rdo.id)
-      .eq('estado', 'rascunho')
-      .select('validado_por, validado_em')
-      .maybeSingle()
-    if (errV) return errV.code === '42501' ? falha(SO_ENGENHEIRO) : erroBanco('validar o diário', errV)
-    if (!validado) return falha(JA_VALIDADO) // outra pessoa validou no meio do caminho
+    const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancos, email)
+    if ('ok' in v) return v
     estado = 'validado'
-    validadoPor = ((validado as Linha).validado_por as string | null) ?? email
-    validadoEm = ((validado as Linha).validado_em as string | null) ?? agora
-    revalidar(obraId)
+    validadoPor = v.validadoPor
+    validadoEm = v.validadoEm
   }
 
   const [destR, envR] = await Promise.all([

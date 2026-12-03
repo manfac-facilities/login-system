@@ -9,6 +9,7 @@ import { linkPortalObra } from '../../../_lib/link-portal'
 import { iaDisponivel } from '../../../_lib/ia-semanal'
 import { dataEnvioSemanal, segundaDaSemana } from '../../../_lib/last-planner'
 import { conteudoSemanalDe, lerDadosSemanal, semanaDoRelatorio } from '../../../_pdf/carregar-semanal'
+import { papelNaObra } from '../../../_lib/responsaveis'
 import { segundaValida, somarDias } from '../../lookahead/_plano-tipos'
 import { lerObraDaRequisicao } from '../../_obra-da-requisicao'
 import { botaoSecundario } from '../_registro-form'
@@ -25,8 +26,9 @@ const ROTULO: Record<EstadoTela, string> = {
 }
 
 /**
- * Relatório semanal (Leva 3 §2.3): rascunho das observações, prévia do e-mail
- * (versão cliente ou interna), validar e enviar (engenheiro/admin) e PDF.
+ * Relatório semanal (Leva 3 §2.3; responsáveis da obra §6.3): rascunho das
+ * observações e envio do validado (responsáveis da obra ou admin), validar
+ * (engenheiro/admin), prévia do e-mail (versão cliente ou interna) e PDF.
  */
 export default async function SemanalPage({
   params,
@@ -61,8 +63,7 @@ export default async function SemanalPage({
   const l = await lerDadosSemanal(supabase, id, segunda, hoje, og)
   if (!l.ok) return <EstadoVazio>{l.erro}</EstadoVazio>
   const d = l.dados
-  const engenheiro = d.og.obra.engenheiro_email?.trim().toLowerCase() ?? ''
-  const podeEnviar = admin || (engenheiro !== '' && engenheiro === email)
+  const papel = papelNaObra(d.og.obra, email, admin)
 
   const { data: dest, error: errD } = await supabase
     .from('obras_destinatario')
@@ -142,8 +143,9 @@ export default async function SemanalPage({
             segunda={segunda}
             estado={estado}
             observacoes={d.semanal?.observacoes ?? ''}
-            podeEnviar={podeEnviar}
-            ia={podeEnviar && iaDisponivel()}
+            podeEditar={papel.responsavel}
+            podeValidar={papel.validador}
+            ia={papel.responsavel && iaDisponivel()}
             temClienteSemanal={nCliente > 0}
           />
           {estado === 'validado' || estado === 'enviado' ? (

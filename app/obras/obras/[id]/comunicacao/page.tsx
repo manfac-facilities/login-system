@@ -15,6 +15,7 @@ import LinhaDoTempo from './_linha-do-tempo'
 import ResponderForm from './_responder-form'
 import DocumentosObra from '../configuracoes/_documentos'
 import type { DocumentoLinha } from '../configuracoes/_tipos-portal'
+import { papelNaObra } from '../../_lib/responsaveis'
 import FormRegistro, { botaoSecundario } from './_registro-form'
 import { FILTROS, filtroDe, montarLinhaDoTempo } from './_regras'
 import type { DestinatarioOpcao, Envio, Mensagem, Registro } from './_tipos'
@@ -26,7 +27,7 @@ type Linha = Record<string, any> // eslint-disable-line @typescript-eslint/no-ex
 /**
  * Comunicação = histórico (Leva 2 §3.1): linha do tempo única, mais recente
  * primeiro, com filtro por tipo; Novo registro (qualquer acesso obras) e
- * Comunicação imediata (engenheiro/admin). Destinatários moram em /configuracoes.
+ * Comunicação imediata (engenheiro, coordenador, controle operacional ou admin). Destinatários moram em /configuracoes.
  */
 export default async function ComunicacaoPage({
   params,
@@ -51,8 +52,8 @@ export default async function ComunicacaoPage({
   const lida = await lerObraDaRequisicao(id, hoje)
   if (!lida.ok) return <EstadoVazio>{lida.erro}</EstadoVazio>
   const { obra, plano, impedimentos } = lida.dados
-  const engenheiro = obra.engenheiro_email?.trim().toLowerCase() ?? ''
-  const podeEnviar = admin || (engenheiro !== '' && engenheiro === email)
+  const papel = papelNaObra(obra, email, admin)
+  const podeEnviar = papel.responsavel
 
   const COLUNAS_ENVIO = 'id, tipo, referencia, lado, enviado_por, enviado_em, destinatarios, resultado, detalhe, registro_id, relatorio_id'
   const lerEnvios = (comFase: boolean) =>
@@ -149,7 +150,7 @@ export default async function ComunicacaoPage({
     texto: String(m.texto),
     criadoEm: String(m.criado_em),
   }))
-  // Documentos (dado opcional): o engenheiro, que não abre as Configurações (só admin), sobe e apaga por aqui.
+  // Documentos (dado opcional): o engenheiro, que não abre as Configurações (só admin), sobe e apaga por aqui (o banco só aceita engenheiro ou admin).
   const documentos: DocumentoLinha[] = (docR.error ? [] : ((docR.data ?? []) as Linha[])).map((d) => ({
     id: String(d.id),
     pasta: String(d.pasta),
@@ -258,7 +259,7 @@ export default async function ComunicacaoPage({
             <ResponderForm obraId={id} />
           </section>
         ) : null}
-        {podeEnviar ? (
+        {papel.validador ? (
           <section className="rounded-xl border border-[#dadad8] bg-[#ffffff] p-3">
             <DocumentosObra obraId={id} itens={documentos} pode />
           </section>

@@ -22,8 +22,13 @@ export type DestinatarioEntrada = {
 
 export type Destinatario = DestinatarioEntrada & { id: string }
 
-export type ConfigObra = {
+export type Responsaveis = {
   engenheiroEmail: string | null
+  coordenadorEmail: string | null
+  controleOperacionalEmail: string | null
+}
+
+export type ConfigObra = {
   dataBase: string | null
   atividadeTrava: number | null
 }

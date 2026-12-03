@@ -155,7 +155,10 @@ beforeEach(() => {
 })
 
 describe('permissão', () => {
-  const SEM = { ok: false, erro: 'Só o engenheiro da obra ou um administrador altera o cronograma' }
+  const SEM = {
+    ok: false,
+    erro: 'Só o engenheiro, o coordenador, o controle operacional da obra ou um administrador altera o cronograma',
+  }
 
   it('quem não é engenheiro nem admin é recusado em todas as actions, sem gravar', async () => {
     getUserMock.mockResolvedValue({ data: { user: { email: 'outro@manfac.com.br' } } })
@@ -180,6 +183,37 @@ describe('permissão', () => {
     expect(await salvarVersaoAction(OBRA, 'v1', null)).toEqual(SEM)
     getUserMock.mockResolvedValue({ data: { user: null } })
     expect(await salvarVersaoAction(OBRA, 'v1', null)).toEqual({ ok: false, erro: 'Não autenticado' })
+  })
+
+  it('controle operacional com acesso altera o cronograma', async () => {
+    db.obras_obra[0].controle_operacional_email = 'Cop@Manfac.com.br'
+    getUserMock.mockResolvedValue({ data: { user: { email: 'cop@manfac.com.br' } } })
+    expect(await salvarLinhaRascunhoAction(OBRA, 'v1', linha())).toEqual({ ok: true })
+  })
+
+  it('coordenador com acesso altera o cronograma', async () => {
+    db.obras_obra[0].coordenador_email = 'coord@manfac.com.br'
+    getUserMock.mockResolvedValue({ data: { user: { email: 'coord@manfac.com.br' } } })
+    expect(await salvarLinhaRascunhoAction(OBRA, 'v1', linha())).toEqual({ ok: true })
+  })
+
+  it('responsável sem acesso ao Obras é recusado', async () => {
+    db.obras_obra[0].coordenador_email = 'coord@manfac.com.br'
+    getUserMock.mockResolvedValue({ data: { user: { email: 'coord@manfac.com.br' } } })
+    ;(hasSystemAccess as jest.Mock).mockResolvedValue(false)
+    expect(await salvarLinhaRascunhoAction(OBRA, 'v1', linha())).toEqual(SEM)
+  })
+
+  it('usuário sem papel é recusado', async () => {
+    getUserMock.mockResolvedValue({ data: { user: { email: 'qualquer@manfac.com.br' } } })
+    expect(await salvarLinhaRascunhoAction(OBRA, 'v1', linha())).toEqual(SEM)
+  })
+
+  it('responsável removido entre a leitura da tela e o clique é recusado', async () => {
+    db.obras_obra[0].controle_operacional_email = null
+    getUserMock.mockResolvedValue({ data: { user: { email: 'cop@manfac.com.br' } } })
+    expect(await salvarLinhaRascunhoAction(OBRA, 'v1', linha())).toEqual(SEM)
+    expect(db.obras_atividade.find((a) => a.numero === 3)!.duracao).toBe(2)
   })
 })
 

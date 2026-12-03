@@ -1,16 +1,19 @@
 /**
  * Formulário do relatório de período: desmarcar destaque e escrever o livre
  * vão para o rascunho; validar fica bloqueado até salvar; validado mostra só
- * os textos congelados.
+ * os textos congelados. Responsável prepara o rascunho e envia o validado; só
+ * quem valida (engenheiro/admin) vê "Validar".
  */
 const salvarMock = jest.fn()
 const sugerirMock = jest.fn()
 const validarMock = jest.fn()
+const validarEEnviarMock = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }))
 jest.mock('../_actions', () => ({
   salvarRascunhoRelatorioAction: (...a: unknown[]) => salvarMock(...a),
   sugerirObservacoesRelatorioIaAction: (...a: unknown[]) => sugerirMock(...a),
-  validarEEnviarRelatorioAction: (...a: unknown[]) => validarMock(...a),
+  validarRelatorioAction: (...a: unknown[]) => validarMock(...a),
+  validarEEnviarRelatorioAction: (...a: unknown[]) => validarEEnviarMock(...a),
 }))
 jest.mock('../../../../_actions', () => ({}))
 
@@ -23,7 +26,7 @@ const destaques = [
 ]
 const props = {
   obraId: 'o1', tipo: 'fase', referencia: '10', estado: 'rascunho' as const, observacoes: 'Salvo.', destaques,
-  marcados: destaques.map((h) => h.id), livre: '', congelados: [], podeEnviar: true, ia: false, temCliente: true,
+  marcados: destaques.map((h) => h.id), livre: '', congelados: [], podeEditar: true, podeValidar: true, ia: false, temCliente: true,
   rotuloDestinatarios: 'Semanal ou Mensal',
 }
 
@@ -47,6 +50,7 @@ describe('FormRelatorio', () => {
   it('mensal antes do último dia útil: validar bloqueado com a data', () => {
     render(<FormRelatorio {...props} tipo="mensal" referencia="2026-11" validarAPartirDe="30/11/2026" />)
     expect(screen.getByRole('button', { name: 'Validar e enviar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Validar' })).toBeDisabled()
     expect(screen.getByText(/a partir de 30\/11\/2026/)).toBeInTheDocument()
   })
 
@@ -56,5 +60,38 @@ describe('FormRelatorio', () => {
     expect(screen.queryByRole('button', { name: 'Salvar rascunho' })).toBeNull()
     expect(screen.getByText('Só o que foi')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Observações/ })).toHaveAttribute('readonly')
+  })
+
+  it('responsável que não valida, em rascunho: salva e sugere, sem Validar', () => {
+    render(<FormRelatorio {...props} podeValidar={false} ia />)
+    expect(screen.getByRole('button', { name: 'Salvar rascunho' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sugerir com IA' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Validar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Validar e enviar' })).toBeNull()
+    expect(screen.getByText(/O engenheiro valida/)).toBeInTheDocument()
+  })
+
+  it('quem valida, em rascunho: Validar (sem enviar) e Validar e enviar', async () => {
+    validarMock.mockResolvedValue({ ok: true })
+    render(<FormRelatorio {...props} />)
+    expect(screen.getByRole('button', { name: 'Validar e enviar' })).toBeInTheDocument()
+    jest.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
+    await waitFor(() => expect(validarMock).toHaveBeenCalledWith('o1', 'fase', '10'))
+    expect(validarEEnviarMock).not.toHaveBeenCalled()
+  })
+
+  it('validado + podeEditar (sem validar): botão Enviar', async () => {
+    validarEEnviarMock.mockResolvedValue({ ok: true, enviados: 3 })
+    render(<FormRelatorio {...props} estado="validado" destaques={[]} marcados={[]} congelados={['Só o que foi']} podeValidar={false} />)
+    expect(screen.queryByRole('button', { name: 'Validar' })).toBeNull()
+    jest.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => expect(validarEEnviarMock).toHaveBeenCalledWith('o1', 'fase', '10'))
+  })
+
+  it('quem não é responsável não vê ações', () => {
+    render(<FormRelatorio {...props} podeEditar={false} podeValidar={false} ia />)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 })
