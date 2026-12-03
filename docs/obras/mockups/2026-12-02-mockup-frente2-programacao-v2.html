@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programação das equipes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Programação das equipes, v2: Quadro, Equipes x obras, Agenda e proposta do Painel gerencial.
+   Mesmo visual do v1 da agenda. Dados reais da base de 02/12/2026 injetados em DADOS. */
+:root{color-scheme:dark;--bg:#0a1628;--navy:#0d2050;--pan:#0c1b33;--card:#10254a;--line:#1e3a5f;--soft:#142a47;--ink:#e8eef8;--mut:#94a3b8;--dim:#6f87a8;--or:#f05a28;--or2:#ff9e78;--grn:#35c98a;--grn2:#9af0c8;--amb2:#fde68a;--spot:#183a80;--spot2:#2149a0;--fbg:repeating-linear-gradient(135deg,#0f2a40 0 6px,#133250 6px 12px)}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:13.5px}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+
+/* topo */
+.top{background:#081226;border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:10px 14px;padding-block:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--or);display:grid;place-items:center;font-weight:700;color:#fff;flex:none}
+.crumb{color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb b{color:var(--ink);font-weight:600}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);flex:none}
+.who i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--navy);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 24px;flex-wrap:wrap;padding-block:22px 14px}
+h1{font-size:clamp(26px,3.2vw,36px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+.head p{margin:0;color:var(--mut);max-width:72ch}
+.stamp{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px;white-space:nowrap}
+.stamp i{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+
+/* abas e filtros */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tab{border:0;background:none;color:var(--mut);padding:10px 14px;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--or)}
+.tab small{font-weight:500;font-size:12px;color:var(--or2);border:1px solid #5a3a2e;border-radius:999px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding-block:16px 12px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--pan);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:6px;color:var(--mut);min-height:36px}
+.seg button b{font-weight:500;color:var(--dim);margin-left:4px}
+.seg button[aria-pressed=true]{background:#1a3563;color:var(--ink)}
+.seg button[aria-pressed=true] b{color:var(--or2)}
+.sel{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
+select{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px;font-size:15px;max-width:100%}
+.tgl{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--pan);border-radius:999px;padding:5px 14px 5px 6px;min-height:38px;font-size:14px;margin-left:auto}
+.tgl i{width:34px;height:20px;border-radius:999px;background:#2a3f5e;position:relative;flex:none;transition:background .15s}
+.tgl i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cfd9e6;transition:transform .15s}
+.tgl[aria-checked=true] i{background:var(--or)}
+.tgl[aria-checked=true] i::after{transform:translateX(14px);background:#fff}
+.tgl b{color:var(--or2);font-weight:600}
+
+/* faixa execução x esperando */
+.band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.bx{padding:14px 18px;display:grid;gap:2px;align-content:start}
+.bx+.bx{border-left:1px solid var(--line)}
+.bl{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.bl i{width:10px;height:10px;border-radius:3px;flex:none}
+.bx.ex .bl i{background:var(--grn)}
+.bx.es .bl i{background:var(--or)}
+.bx b{font-size:clamp(24px,2.8vw,34px);letter-spacing:-.02em;line-height:1.12}
+.bx.ex b{color:var(--grn2)}
+.bx.es b{color:var(--or2)}
+.bs{color:var(--mut);font-size:14px}
+.bar{grid-column:1/-1;display:flex;height:8px;background:var(--soft)}
+.bar i{display:block;height:100%}
+.bar i:first-child{background:var(--grn)}
+.bar i:last-child{background:var(--or)}
+.bn{grid-column:1/-1;margin:0;padding:10px 18px;font-size:14px;color:#c3cfdf}
+.bn b{color:var(--ink)}
+
+/* caixa obras grandes paradas */
+.gap{margin-top:14px;background:linear-gradient(180deg,rgba(240,90,40,.08),rgba(240,90,40,.02));border:1px solid #5a2f22;border-radius:12px;padding:14px 16px}
+.gap h2{font-size:18px;margin:0;letter-spacing:-.01em}
+.gap>p{margin:2px 0 10px;color:var(--mut);font-size:14px}
+.gl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gp{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1.35fr);gap:10px;align-items:center;background:rgba(10,22,40,.6);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.gpo{text-align:left;background:none;border:0;padding:0;display:grid;gap:1px}
+.gpo:hover b{text-decoration:underline}
+.gpo i{font-style:normal;color:var(--mut);font-size:13px;margin-left:4px}
+.gpo strong{font-size:20px;letter-spacing:-.01em;color:var(--or2)}
+.gpo .s{font-size:13px;color:var(--mut)}
+.gar{color:var(--dim);font-size:20px;text-align:center}
+.gar::before{content:"→"}
+.gpe{display:grid;gap:5px;font-size:14px;justify-items:start}
+.gpe small{color:var(--mut);font-size:13px}
+.lk{background:none;border:0;padding:0;color:#bcd0f0;text-decoration:underline;text-decoration-color:#4f6789;text-underline-offset:3px;text-align:left}
+.lk:hover{color:var(--ink)}
+.vd{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:600}
+.vd.or{background:rgba(240,90,40,.16);color:var(--or2)}
+.vd.ok{background:rgba(148,163,184,.14);color:#c3cfdf}
+.gsum{margin:10px 0 0;font-size:13.5px;color:#c3cfdf}
+
+/* quadro */
+.colsel{display:none;margin-top:16px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;align-items:start}
+.col{background:var(--pan);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;max-height:max(560px,84vh)}
+.col header{padding:11px 14px 10px;border-bottom:1px solid var(--line);border-top:3px solid var(--x,#2b4c86);border-radius:11px 11px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:baseline}
+.col-aprogramar{--x:#d9a48c}.col-reprogramar{--x:var(--or)}.col-programado{--x:#4f7fd1}.col-execucao{--x:var(--grn)}
+.col h3{margin:0;font-size:16px}
+.col header .n{color:var(--mut);font-size:14px}
+.col header .cs{grid-column:1/-1;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.col header .ch{grid-column:1/-1;font-size:13px;color:var(--dim)}
+.cnote{margin:10px 10px 0;padding:8px 10px;border:1px dashed #5a3a2e;border-radius:8px;font-size:13px;color:#d9a48c}
+.cb{padding:10px;display:grid;gap:8px;overflow:auto;overscroll-behavior:contain}
+.cd{display:grid;gap:3px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cd:hover{border-color:#2d5687;background:#13305c}
+.cd.big{border-color:#7a3a24;border-left:4px solid var(--or);background:linear-gradient(90deg,rgba(240,90,40,.16),var(--card) 75%)}
+.cd.zero{background:#0e2142}
+.cv{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.15;font-variant-numeric:tabular-nums}
+.sv{font-size:13px;font-weight:500;color:var(--dim);letter-spacing:0}
+.bg{display:inline-block;width:fit-content;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--or2)}
+.cl{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl i{font-style:normal;color:var(--mut);font-size:13px;margin-left:4px}
+.co{font-size:12.5px;color:#9fb4d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ce{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#c3cfdf;margin-top:3px}
+.ce .eqn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdt{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.tg{font-size:12.5px;padding:1px 7px;border-radius:999px;background:rgba(148,163,184,.13);color:#c3cfdf;white-space:nowrap;font-weight:500}
+.tg.late{background:rgba(240,90,40,.16);color:var(--or2)}
+.tg.par{background:rgba(245,158,11,.14);color:var(--amb2)}
+.rp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:#c3cfdf}
+.av{font-style:normal;width:24px;height:24px;border-radius:50%;background:#16306b;border:1px solid #2b4c86;display:grid;place-items:center;font-size:10px;font-weight:700;color:#dfe8ff;flex:none;letter-spacing:.02em}
+.rp.nil{color:var(--dim)}
+.rp.nil .av{background:none;border-style:dashed;color:var(--dim)}
+.empty{color:var(--mut);padding:14px;margin:0;font-size:14px}
+
+/* equipes x obras */
+.sumline{margin:2px 0 6px;color:#c3cfdf;font-size:14px}
+.sumline b{color:var(--or2)}
+.tl h2{font-size:18px;margin:18px 0 8px;display:flex;gap:8px;align-items:baseline}
+.tl h2 small{color:var(--mut);font-weight:500;font-size:14px}
+.tdesc{margin:-4px 0 8px;color:var(--mut);font-size:13.5px}
+.tt{background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.th,.trw{display:grid;grid-template-columns:minmax(150px,.85fr) minmax(0,1.4fr) minmax(0,1.4fr) minmax(140px,.7fr) minmax(160px,.85fr);gap:16px;padding:12px 14px}
+.th{background:var(--navy);font-size:13px;color:var(--mut);padding-block:9px}
+.th .r,.t4{text-align:right}
+.trw{border-top:1px solid var(--soft);align-items:start}
+.trw.idle{box-shadow:inset 3px 0 0 var(--or)}
+.lab{display:none;font-size:12.5px;color:var(--mut);margin-bottom:2px}
+.t1 b{font-size:15px}
+.t1 small{display:block;color:var(--mut);font-size:13px}
+.t4 b{font-size:18px;display:block}
+.t4 small,.t5 small{display:block;color:var(--mut);font-size:13px}
+.t5 b{display:block;font-size:14px}
+.orv{color:var(--or2)!important}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:rgba(148,163,184,.14);color:#c3cfdf;margin:4px 4px 0 0}
+.li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;background:none;border:0;padding:3px 0;font-size:14px;align-items:baseline}
+.li:hover .ll{text-decoration:underline}
+.ld{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.ll{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lval{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.lval.z{font-weight:500;color:var(--dim);font-size:13px}
+.idt{display:inline-block;color:var(--or2);background:rgba(240,90,40,.15);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.mr{background:none;border:0;color:var(--or2);padding:3px 0;font-size:13px;font-weight:600}
+.mr:hover{text-decoration:underline}
+
+/* agenda (base no v1) */
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mut);font-size:13px;padding:0 0 12px}
+.leg>span{display:inline-flex;align-items:center;gap:6px}
+.lg{width:18px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.lg.s{background:var(--spot)}
+.lg.z{background:#13284d;box-shadow:inset 0 0 0 1px #20406f}
+.lg.and{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+.lg.f{background:var(--fbg)}
+.lg.fr{border:1px dashed var(--or);background:rgba(240,90,40,.1)}
+.lgn{color:#c3cfdf}
+.agwrap{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:min(72vh,780px);background:var(--pan);overscroll-behavior:contain}
+.ag{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content}
+.ag col.cn{width:150px}
+.ag col.dc{width:116px}
+.ag col.hj{background:rgba(240,90,40,.06)}
+.ag th,.ag td{border-right:1px solid var(--soft);border-bottom:1px solid var(--soft);padding:3px}
+.ag td{height:52px;vertical-align:middle}
+.ag thead th{position:sticky;top:0;z-index:3;background:var(--navy);font-weight:500;font-size:13px;color:var(--mut);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ag thead th .wd{color:var(--ink);font-weight:600}
+.ag thead th small{display:block;font-size:12.5px;color:#4f6789}
+.ag thead th small.n{color:var(--or2)}
+.ag thead th.hj{box-shadow:inset 0 -3px 0 var(--or)}
+.ag thead th.wk{border-left:2px solid var(--line)}
+.ag .tn{position:sticky;left:0;z-index:2;background:var(--pan);text-align:left;padding:6px 10px;font-weight:600;font-size:14px;white-space:nowrap;border-right:1px solid var(--line)}
+.ag .tn small{display:block;font-weight:400;font-size:12.5px;color:var(--mut)}
+.ag thead .tn{z-index:5;background:var(--navy)}
+.ag .gh{background:#0a1a33;text-align:left;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line)}
+.ag .gh span{position:sticky;left:10px}
+.c{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:4px 7px;background:var(--spot);font-size:13px;line-height:1.25;min-height:40px}
+.c:hover{background:var(--spot2)}
+.c b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c>span{display:block;color:#b9c8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;font-variant-numeric:tabular-nums}
+.c.z{background:#13284d;color:#a9bad6;box-shadow:inset 0 0 0 1px #20406f}
+.c.z>span{color:#7f94b6}
+.c.ex>span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grn);margin-right:5px;vertical-align:1px}
+.c.f{background:var(--fbg);color:#9ccbe3}
+.c.f>span{color:#86b1ca}
+.c.dim{opacity:.28}
+.exb{font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:#f0b429;color:#1a1300;border-radius:3px;padding:0 4px;margin-right:5px}
+.mc{display:grid;gap:3px}
+.mm{border:1px solid #2b4c86;background:#0f2346;border-radius:5px;font-size:12px;padding:2px 6px;text-align:left;color:#c9d6ee;width:100%}
+.mm:hover{border-color:var(--or)}
+.frt{display:grid;place-items:center;min-height:40px;border:1px dashed #33405a;border-radius:6px;color:#5f7391;font-size:12.5px}
+.frt.td{border-color:var(--or);color:var(--or2);background:rgba(240,90,40,.09)}
+.nada{color:#4d6380}
+.dv{display:none}
+.dstrip{display:flex;align-items:center;gap:6px}
+.dlist{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:2px;scrollbar-width:none;flex:1}
+.dp{flex:0 0 auto;scroll-snap-align:center;border:1px solid var(--line);background:var(--pan);border-radius:9px;padding:6px 8px;display:grid;justify-items:center;min-width:66px;line-height:1.25}
+.dp span{font-size:13px;color:var(--mut)}
+.dp b{font-size:15px}
+.dp small{font-size:12.5px;color:var(--or2)}
+.dp.on{border-color:var(--or);background:rgba(240,90,40,.13)}
+.nb{border:1px solid var(--line);background:var(--pan);border-radius:9px;width:40px;height:62px;flex:0 0 auto;font-size:20px}
+.dhd{font-size:17px;margin:16px 0 4px}
+.drow{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--soft);align-items:center}
+.dn b{display:block;font-size:14px;white-space:nowrap}
+.dn small{color:var(--mut);font-size:12.5px}
+.ds{display:grid;gap:4px}
+.agnote{color:var(--dim);font-size:13px;margin:8px 0 0}
+
+/* painel gerencial (proposta) */
+.pintro{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:16px 0 14px;font-size:14px;color:#c3cfdf}
+.pintro b{color:var(--ink)}
+.pintro .tg{margin-left:4px}
+.pcols,.pgh{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(120px,auto) 24px;gap:12px;align-items:center}
+.pcols{padding:0 16px 6px;font-size:13px;color:var(--mut)}
+.r{text-align:right}
+.pg{background:var(--pan);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.pgh{width:100%;text-align:left;background:none;border:0;padding:14px 16px}
+.pgh:hover{background:rgba(255,255,255,.025)}
+.pgn{font-weight:600;font-size:16px}
+.pgn small{font-weight:500;font-size:13px;color:var(--grn2);margin-left:6px}
+.pgq,.pgv{text-align:right;font-variant-numeric:tabular-nums}
+.pgv{font-weight:700}
+.pgc{color:var(--mut);font-size:20px;transition:transform .15s;text-align:center}
+.pgh[aria-expanded=true] .pgc{transform:rotate(90deg)}
+.pgb{border-top:1px solid var(--line);padding:10px 12px 14px}
+.pgtools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mut)}
+.tw{overflow-x:auto;border:1px solid var(--soft);border-radius:8px;max-height:70vh;overscroll-behavior:contain}
+.pt{width:100%;border-collapse:collapse;font-size:14px;min-width:1040px}
+.pt th{background:var(--navy);color:var(--mut);font-weight:500;font-size:13px;text-align:left;padding:8px 10px;position:sticky;top:0;z-index:1;vertical-align:bottom}
+.pt td{padding:7px 10px;border-top:1px solid var(--soft);white-space:nowrap}
+.pt td.lj{white-space:normal;min-width:130px}
+.pt th.r,.pt td.r{text-align:right}
+.pt tr.ok td{background:rgba(53,201,138,.08)}
+.pt th button{background:none;border:0;color:inherit;padding:0;font-size:13px}
+.pt th button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.ckc{width:92px;text-align:center!important}
+.ckc small{display:block;font-size:11px;color:var(--or2);font-weight:500}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--grn);cursor:pointer}
+.osb{background:none;border:0;padding:0;color:#bcd0f0;text-decoration:underline;text-decoration-color:#4f6789;text-underline-offset:3px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom;font-size:13px}
+
+/* painel lateral */
+.ov{position:fixed;inset:0;z-index:50;background:rgba(2,8,20,.62);display:flex;justify-content:flex-end}
+.drw{width:min(460px,100%);height:100%;overflow:auto;background:var(--navy);border-left:1px solid var(--line);padding:18px 18px 0;display:flex;flex-direction:column}
+.drw:focus{outline:none}
+.dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.dh h2{font-size:21px;margin:0;letter-spacing:-.01em;line-height:1.2}
+.dh p{margin:3px 0 0;color:var(--mut);font-size:14px}
+.dos{font-size:13px;color:#9fb4d6!important;word-break:break-all}
+.x{border:1px solid var(--line);background:none;border-radius:8px;width:40px;height:40px;font-size:20px;flex:0 0 auto}
+.dvl{display:grid;gap:4px;padding:12px 14px;background:var(--pan);border:1px solid var(--line);border-radius:10px}
+.dvl>b{font-size:28px;letter-spacing:-.02em;line-height:1.1}
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:14px 0 4px}
+.dd div{display:grid;gap:1px}
+.dd dt{font-size:12.5px;color:var(--mut)}
+.dd dd{margin:0;font-size:14.5px}
+.dh3{font-size:15px;margin:16px 0 4px;display:flex;gap:8px;align-items:baseline}
+.dh3 small{color:var(--mut);font-weight:500;font-size:13px}
+.dl{display:grid;border-top:1px solid var(--soft)}
+.dl .li{border-bottom:1px solid var(--soft);padding:7px 0}
+.dnone{color:var(--mut);font-size:14px;margin:4px 0}
+.df{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding:14px 0 16px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--navy)}
+.dfs{flex:1;min-height:12px}
+.bt{border:1px solid var(--line);background:var(--pan);border-radius:8px;padding:9px 16px;min-height:42px;font-weight:600}
+.bt.pri{background:var(--or);border-color:var(--or);color:#fff}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;max-width:calc(100vw - 32px);width:max-content;background:#132a4f;border:1px solid #2d5687;border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.base{color:var(--dim);font-size:13px;margin:22px 0 40px;padding-top:12px;border-top:1px solid var(--soft)}
+
+@media(max-width:1099px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:899px){.th{display:none}.trw{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px}.t1,.t2,.t3{grid-column:1/-1}.t4{text-align:left}.lab{display:block}}
+@media(max-width:759px){
+  .colsel{display:grid;grid-template-columns:1fr 1fr}
+  .board{grid-template-columns:minmax(0,1fr)}
+  .col{display:none;max-height:none}.col.on{display:flex}
+  .agwrap{display:none}.dv{display:block}.leg{display:none}
+  .gp{grid-template-columns:minmax(0,1fr)}.gar{text-align:left;line-height:1}.gar::before{content:"↓"}
+  .who span{display:none}
+  .tgl{margin-left:0}
+}
+@media(max-width:600px){
+  .band{grid-template-columns:minmax(0,1fr)}.bx+.bx{border-left:0;border-top:1px solid var(--line)}
+  .ov{align-items:flex-end}
+  .drw{height:auto;max-height:92svh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
+  .pcols,.pgh{grid-template-columns:minmax(0,1fr) 44px minmax(0,auto) 18px;gap:8px}
+  .pgh{padding:12px}.pcols{padding:0 12px 6px}
+  .dd{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){.pgc,.tgl i,.tgl i::after{transition:none}}
+</style>
+
+<header class="top">
+  <div class="wrap topin">
+    <div class="logo">M</div>
+    <div class="crumb">Hub Manfac / Gestão de Obras / <b>Programação das equipes</b></div>
+    <div class="who"><span>Matheus · COP</span><i>M</i></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="head">
+    <div>
+      <h1>Programação das equipes</h1>
+      <p>Onde o COP e os responsáveis estão colocando energia: o que está em execução, o que foi programado e o que espera, com o valor de cada obra.</p>
+    </div>
+    <div class="stamp"><i></i>Base de 02/12/2026</div>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Visões"></nav>
+
+  <div class="tools" id="tools">
+    <div class="seg" id="fcli" role="group" aria-label="Cliente"></div>
+    <label class="sel">Responsável <select id="fresp"></select></label>
+    <label class="sel">Equipe <select id="feq"></select></label>
+    <button class="tgl" id="h0" role="switch" data-act="hide0"></button>
+  </div>
+
+  <section id="v-quadro" role="tabpanel" aria-labelledby="t-quadro">
+    <div class="band" id="band"></div>
+    <div class="gap" id="gap"></div>
+    <div class="seg colsel" id="colsel" role="group" aria-label="Coluna do quadro"></div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section id="v-equipes" role="tabpanel" aria-labelledby="t-equipes" hidden></section>
+
+  <section id="v-agenda" role="tabpanel" aria-labelledby="t-agenda" hidden>
+    <div class="leg" id="agleg"></div>
+    <div class="agwrap" id="ag" role="region" aria-label="Agenda das equipes, 14 dias úteis" tabindex="0"></div>
+    <div class="dv" id="dv"></div>
+    <p class="agnote" id="agnote"></p>
+  </section>
+
+  <section id="v-painel" role="tabpanel" aria-labelledby="t-painel" hidden></section>
+
+  <p class="base">Dados reais da base de 02/12/2026: 102 OS de SPOT abertas e as 15 maiores pendentes de faturamento. Só "Manutenção – OS XXX", na Agenda, é exemplo. Mockup: nenhum botão salva nada.</p>
+</main>
+
+<div class="ov" id="ov" hidden><aside class="drw" id="drw" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dT"></aside></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const DADOS = {"hoje":"2026-12-02","campos":["os","loja","cliente","etapa","valor","equipe","pcm","inicio","dur","desde","rem","col"],"obras":[["1126-011291","DP PENHA 2","DPSP","andamento",56818.76,"MANFAC - 23","YURI","2026-11-26",5,"2026-11-26",0,"reprogramar"],["0926-016193","DP BARRA DA TIJUCA 7","DPSP","andamento",47423.50,"MANFAC - 19","YURI","2026-12-02",6,"2026-11-24",4,"execucao"],["0926-016196","DP BARRA PENINSULA","DPSP","andamento",30148.15,"PRESTADOR","YURI","2026-12-04",6,"2026-11-30",2,"programado"],["1126-009487","DP BACAXA","DPSP","andamento",28234.55,"MANFAC - 23","YURI","2026-12-07",9,"2026-11-30",1,"programado"],["1126-018986","DP IPANEMA 4","DPSP","andamento",21216.90,"MANFAC - 21","YURI","2026-12-02",2,"2026-12-02",1,"execucao"],["1126-010824","DP PRACA DO O","DPSP","levantamento",17812.00,"MANFAC - 28","YURI","2026-12-17",1,"2026-11-27",0,"programado"],["3274596","TMO-133","D1000","paralisado",13911.80,"PARCEIRO ERLI","LUANA","2026-12-02",5,"2026-12-01",1,"reprogramar"],["1126-017463","DP COPACABANA 9","DPSP","andamento",13134.65,"MANFAC - 21","YURI","2026-12-02",2,"2026-12-02",2,"execucao"],["1126-012925","DP NOVA FRIBURGO","DPSP","andamento",12544.96,"MANFAC - 28","YURI","2026-12-01",2,"2026-12-01",2,"execucao"],["0926-010503","DP COPACABANA 12","DPSP","paralisado",10224.05,"MANFAC - 19","YURI","2026-12-08",5,"2026-11-03",3,"reprogramar"],["3199487","DML-56","D1000","andamento",9416.80,"MANFAC- 6","LUANA","2026-12-04",1,"2026-11-05",3,"programado"],["1026-011361","DP NOVA FRIBURGO 3","DPSP","levantamento",8390.50,"MANFAC - 28","YURI","2026-12-30",1,"2026-11-27",0,"programado"],["1126-009523","DP JARDIM BOTANICO","DPSP","andamento",8236.85,"MANFAC - 19","YURI","2026-12-01",1,"2026-12-01",2,"reprogramar"],["3041046","TMO-115","D1000","levantamento",8008.25,"MANFAC - 20","LUANA","2026-11-20",1,"2026-11-12",0,"reprogramar"],["1126-013396","DP FLAMENGO","DPSP","andamento",7463.25,"MANFAC - 20","YURI","2026-12-04",1,"2026-11-26",1,"programado"],["1126-013400","DP RIO BRANCO","DPSP","andamento",7228.25,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-25",3,"execucao"],["1126-011332","DP ITAPERUNA","DPSP","andamento",6176.00,"ANDERSON CRUZ","YURI","2026-12-05",2,"2026-11-26",2,"programado"],["0926-016122","DP COPACABANA 13","DPSP","andamento",4856.00,"MANFAC - 26","YURI","2026-12-03",1,"2026-11-26",3,"programado"],["3352133","TMO-106","D1000","andamento",4399.00,"MANFAC - 22","LUANA","2026-12-05",1,"2026-12-01",0,"programado"],["3348548","TMO-224","D1000","andamento",4399.00,"MANFAC - 11","LUANA","2026-12-04",1,"2026-11-30",0,"programado"],["3266192","TMO-166","D1000","andamento",3867.88,"MANFAC - 11","LUANA","2026-11-30",2,"2026-11-04",2,"reprogramar"],["3341720","DML-629","D1000","paralisado",3833.57,"MANFAC- 6","LUANA","2026-11-30",1,"2026-11-26",0,"reprogramar"],["3273101","DML-12","D1000","andamento",3795.44,"MANFAC - 6","LUANA","2026-11-05",2,"2026-11-26",0,"reprogramar"],["3337153","TMO-134","D1000","andamento",3071.82,"MANFAC-7","LUANA","2026-12-02",1,"2026-11-30",0,"execucao"],["civil","DML-18","D1000","paralisado",2721.86,"MANFAC - 19","LUANA","2026-11-30",2,"2026-11-05",1,"reprogramar"],["1026-015407","DP COPACABANA 8","DPSP","andamento",2536.40,"MANFAC - 6","YURI","2026-12-02",1,"2026-12-02",1,"execucao"],["VISA995","TMO-995","D1000","andamento",2525.10,"MANFAC-6","LUANA","2026-11-30",2,"2026-11-29",3,"reprogramar"],["3290552","TMO-123","D1000","paralisado",2148.74,"MANFAC-7","LUANA","2026-11-27",1,"2026-11-26",0,"reprogramar"],["1126-019034","DP SETE DE SETEMBRO 4","DPSP","andamento",2000.37,"Manfac - 3","YURI","2026-12-01",1,"2026-12-01",0,"reprogramar"],["3276843","TMO-130","D1000","levantamento",1827.00,"MANFAC - 6","LUANA","2026-11-03",5,"2026-11-03",2,"reprogramar"],["0926-018148","DP JARDIM BOTANICO","DPSP","levantamento",1565.80,"MANFAC - 5","YURI","2026-12-04",1,"2026-12-01",0,"programado"],["0926-010637","DP BARCAS","DPSP","andamento",1562.54,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-23",3,"execucao"],["1026-010953","DP RIO DAS OSTRAS 3","DPSP","andamento",1338.96,"MANFAC - 13","YURI","2026-12-06",1,"2026-11-23",3,"programado"],["0826-005767","DP SHOPPING DOWNTOWN","DPSP","andamento",982.94,"MANFAC - 20","YURI","2026-12-03",1,"2026-11-17",2,"programado"],["0626-014867","DP COPACABANA 8","DPSP","andamento",982.94,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-17",2,"execucao"],["0826-008396","DPSP Matriz","DPSP","andamento",982.94,"MANFAC - 20","YURI","2026-12-01",1,"2026-11-17",1,"reprogramar"],["0926-010857","DP COPACABANA 12","DPSP","paralisado",967.80,"MANFAC - 5","YURI","2026-12-07",15,"2026-11-03",3,"reprogramar"],["0826-003857","DP ALCANTARA 5","DPSP","andamento",884.94,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-17",2,"programado"],["0926-014946","DP COPACABANA 6","DPSP","andamento",677.60,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["1026-015362","DP GUAPIMIRIM","DPSP","levantamento",672.80,"MANFAC-9","YURI","2026-12-09",1,"2026-12-02",0,"programado"],["3288038","FML-45","D1000","andamento",562.37,"MANFAC - 18","LUANA","2026-12-02",1,"2026-11-05",1,"execucao"],["2592561","DML-42","D1000","paralisado",431.63,"MANFAC- 19","LUANA","2026-12-04",1,"2026-11-03",1,"reprogramar"],["3340466","DML-57","D1000","andamento",368.26,"MANFAC - 6","LUANA","2026-12-08",1,"2026-12-02",0,"programado"],["GLP1 - DP SENADOR DANTAS 2 - M21","DP SENADOR DANTAS 2","DPSP","andamento",0.00,"MANFAC - 21","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP BACAXA 2 - M20","DP BACAXA 2","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-11-28",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP NOVA FRIBURGO - M20","DP NOVA FRIBURGO","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["1126-010490","DP PENHA 2","DPSP","andamento",0.00,"MANFAC - 19","YURI","2026-11-07",9,"2026-11-13",0,"reprogramar"],["Garantia Jardim Oceanico","DP JARDIM OCEANICO 2","DPSP","andamento",0.00,"MANFAC- 28","YURI","2026-12-07",3,"2026-10-14",4,"programado"],["GLP1 - DP RIO BONITO - M20","DP RIO BONITO","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP ALCANTARA 7 - M23","DP ALCANTARA 7","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP COPACABANA 13 - M26","DP COPACABANA 13","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP ROCINHA - M26","DP ROCINHA","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP ITABORAI - M23","DP ITABORAI","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP IPANEMA 6 - M26","DP IPANEMA 6","DPSP","andamento",0.00,"MANFAC - 21","YURI","2026-12-02",1,"2026-11-23",3,"execucao"],["GLP1 - DP ICARAI 4 - M23","DP ICARAI 4","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP TAQUARA 4 - M26","DP TAQUARA 4","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-11-03",1,"2026-11-23",2,"reprogramar"],["1226-004521","DP ENGENHO DE DENTRO","DPSP","definir",0.00,"","",null,1,null,0,"aprogramar"],["Garantia Araruama","DP ARARUAMA","DPSP","levantamento",0.00,"MANFAC - 28","YURI","2026-12-14",2,"2026-09-22",2,"programado"],["GLP1 - DP ARARUAMA 2 - M20","DP ARARUAMA 2","DPSP","paralisado",0.00,"MANFAC - 20","YURI","2026-11-30",1,"2026-12-02",1,"reprogramar"],["GLP1 - DP BUZIOS - M20","DP BUZIOS","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-06",1,"2026-11-23",2,"programado"],["GLP1 - DP ICARAI 2 - M23","DP ICARAI 2","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP PRESIDENTE VARGAS - M21","DP PRESIDENTE VARGAS","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["GLP1 - DP CAMPOS 2 - M20","DP CAMPOS 2","DPSP","andamento",0.00,"MANFAC - 11","YURI","2026-11-25",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP MACAE 1 - M20","DP MACAE 1","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP LEME - M26","DP LEME","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP NITEROI 4 - M23","DP NITEROI 4","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-11-02",1,"2026-11-23",2,"reprogramar"],["GLP1 - DP CABO FRIO 2 - M20","DP CABO FRIO 2","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-06",1,"2026-11-23",2,"programado"],["GLP1 - DP BARRA DA TIJUCA 3 - M26","DP BARRA DA TIJUCA 3","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP PARADA ANGELICA - M23","DP PARADA ANGELICA","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP SANTA ROSA 3 - M23","DP SANTA ROSA 3","DPSP","andamento",0.00,"MANFAC - 23","YURI","2026-11-30",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP ALCANTARA 6 - M23","DP ALCANTARA 6","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP COLUBANDE - M23","DP COLUBANDE","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP BARCAS - M23","DP BARCAS","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["GLP1 - DP SAQUAREMA ITAUNA - M20","DP SAQUAREMA ITAUNA","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-11-30",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP COPACABANA 15 - M26","DP COPACABANA 15","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP COPACABANA 9 - M26","DP COPACABANA 9","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP NITEROI 15 - M23","NITEROI 15","DPSP","andamento",0.00,"MANFAC - 23","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["GLP1 - DP SAO GONCALO 1 - M23","DP SAO GONCALO 1","DPSP","andamento",0.00,"MANFAC - 23","YURI","2026-12-06",1,"2026-11-23",2,"programado"],["GLP1 - DP CABO FRIO SAO CRISTOVAO - M20","DP CABO FRIO - SAO CRISTOVAO","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-11-26",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP ARARUAMA 3 - M20","DP ARARUAMA 3","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-11-30",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP BUZIOS 2 - M20","DP BUZIOS 2","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-06",1,"2026-11-23",2,"programado"],["GLP1 - DP ITAPERUNA - M20","DP ITAPERUNA","DPSP","andamento",0.00,"MANFAC - 26","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP ALCANTARA 5 - M23","DP ALCANTARA 5","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP TRINDADE - M23","DP TRINDADE","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP PARQUE GUARUS 2 - M20","DP PARQUE GUARUS 2","DPSP","andamento",0.00,"MANFAC - 11","YURI","2026-11-27",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP URUGUAIANA - M21","DP URUGUAIANA","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP SANTA LUZIA - M23","DP SANTA LUZIA","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP PIABETA 1 - M23","DP PIABETA 1","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP ANDRADAS - M21","DP ANDRADAS","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["GLP1 - DP TAQUARA 2 - M26","DP TAQUARA 2","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP SAO JOSE RJ - M21","DP SAO JOSE RJ","DPSP","andamento",0.00,"MANFAC - 21","YURI","2026-12-04",1,"2026-11-23",2,"programado"],["GLP1 - DP NITEROI 9 - M23","DP NITEROI 9","DPSP","andamento",0.00,"MANFAC - 23","YURI","2026-11-02",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP SAO GONCALO - M23","DSP SAO GONCALO","DPSP","andamento",0.00,"MANFAC - 23","YURI","2026-12-06",1,"2026-11-23",2,"programado"],["GLP1 - DP ALCANTARA 4 - M23","DP ALCANTARA 4","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",3,"programado"],["GLP1 - DP ALCANTARA 3 - M23","DP ALCANTARA 3","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",3,"programado"],["GLP1 - DP SAO GONCALO 3 - M23","DP SAO GONCALO 3","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP ICARAI 1 - M23","DP ICARAI 1","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-05",1,"2026-11-23",2,"programado"],["GLP1 - DP CAMPOS 8 - M20","DP CAMPOS 8","DPSP","andamento",0.00,"MANFAC - 11","YURI","2026-11-26",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP INGA 1 - M23","DP INGA 1","DPSP","andamento",0.00,"MANFAC - 20","YURI","2026-12-02",1,"2026-11-23",2,"execucao"],["GLP1 - DP ARARUAMA - M20","DP ARARUAMA","DPSP","andamento",0.00,"MANFAC - 13","YURI","2026-11-30",1,"2026-11-23",1,"reprogramar"],["GLP1 - DP COPACABANA 5 - M26","DP COPACABANA 5","DPSP","andamento",0.00,"MANFAC - 3","YURI","2026-12-03",1,"2026-11-23",2,"programado"],["GLP1 - DP RIO BRANCO 2 - M21","DP RIO BRANCO 2","DPSP","andamento",0.00,"MANFAC - 21","YURI","2026-12-02",1,"2026-11-23",2,"execucao"]],"pendfat_campos":["os","loja","cliente","valor","equipe","pcm","inicio","dur","desde"],"pendfat":[["1026-010243","DP COPACABANA 6","DPSP",39414.00,"MANFAC - 1","YURI","2026-11-05",1,"2026-11-04"],["0526-013724","DP NILOPOLIS 5","DPSP",35399.80,"ALEX","YURI","2026-10-26",22,"2026-11-30"],["0626-005880","DP BARRA DA TIJUCA 10","DPSP",34078.20,"MANFAC - 1","YURI",null,1,null],["0726-011532","DP BARRA DA TIJUCA 6","DPSP",29711.60,"MANFAC - 1","YURI",null,1,null],["0526-013742","DP SANTA CRUZ 4","DPSP",28445.55,"GABRIEL CARDOSO","YURI","2026-07-06",20,"2026-11-27"],["0926-013146","DP SEROPEDICA","DPSP",14425.70,"MANFAC-19","YURI","2026-09-21",5,"2026-10-06"],["0826-006388","DP LEME","DPSP",13436.90,"MANFAC - 5","YURI",null,1,null],["0926-011678","DP TERESOPOLIS 2","DPSP",11174.52,"MANFAC - 9","YURI","2026-11-27",4,"2026-11-27"],["0826-012134","DP MACAE 1","DPSP",9522.95,"ANDERSON CRUZ","YURI","2026-10-03",1,"2026-10-28"],["0126-013538","DP ICARAI 8","DPSP",8349.10,"MANFAC 2","YURI","2026-09-23",1,"2026-11-18"],["0926-010491","DP COPACABANA 12","DPSP",8135.75,"MANFAC - 5","YURI","2026-10-02",1,"2026-11-03"],["0926-011413","DP ICARAI 4","DPSP",7830.00,"MANFAC - 7","YURI","2026-11-03",11,"2026-11-18"],["3101107","TMO-107","D1000",7542.40,"","",null,1,"2026-10-30"],["1126-008766","DP RIO BRANCO","DPSP",6876.75,"MANFAC - 21","YURI","2026-11-05",5,"2026-11-18"],["1126-008764","DP BOTAFOGO 1","DPSP",6843.57,"MANFAC - 21","YURI","2026-11-06",1,"2026-11-11"]],"pessoas":{"YURI":["Yuri Moreira","YM"],"LUANA":["Luana Silva","LS"],"AMANDA":["Amanda Gomes","AG"],"ALEXANDRE":["Alexandre Monteiro","AM"],"MATHEUS":["Matheus Oliveira","MO"],"GABRIEL":["Gabriel Vidal","GV"],"ANDERSON":["Anderson Pessanha","AP"]}};
+{
+const $=s=>document.querySelector(s);
+const H=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const dif=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—';
+const WD=['dom','seg','ter','qua','qui','sex','sáb'];
+const wd=s=>WD[pd(s).getDay()];
+const HOJE=DADOS.hoje;
+const FMT=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const brl=v=>FMT.format(v);
+const brlK=v=>v>=1000?'R$ '+(v/1000).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mil':brl(v);
+const val=v=>v?brl(v):'<span class="sv">sem valor</span>';
+const soma=a=>a.reduce((s,o)=>s+o.valor,0);
+const pl=(n,s,p)=>n+' '+(n===1?s:(p||s+'s'));
+const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
+const norm=s=>{s=(s||'').trim();const m=s.match(/^manfac\s*-?\s*(\d+)$/i);return m?'MANFAC - '+m[1]:s};
+const isEq=t=>/^MANFAC - \d+$/.test(t);
+const eqN=t=>+t.slice(9);
+const INATIVAS=['MANFAC - 21'];
+const BIG=10000;
+
+function mk(campos,r,i,p){const o={};campos.forEach((c,j)=>{o[c]=r[j]});o.k=p+i;o.eq=norm(o.equipe);o.fim=o.inicio?addD(o.inicio,(o.dur||1)-1):null;o.venc=o.fim&&o.fim<HOJE?dif(HOJE,o.fim):0;o.dias=o.desde?dif(HOJE,o.desde):null;return o}
+const OB=DADOS.obras.map((r,i)=>mk(DADOS.campos,r,i,'o'));
+const PF=DADOS.pendfat.map((r,i)=>Object.assign(mk(DADOS.pendfat_campos,r,i,'p'),{rem:null,col:'pendfat',etapa:'pendfat'}));
+const BYK=new Map([...OB,...PF].map(o=>[o.k,o]));
+const byVal=(a,b)=>b.valor-a.valor||(a.inicio||'9').localeCompare(b.inicio||'9')||a.loja.localeCompare(b.loja);
+const byIni=(a,b)=>(a.inicio||'9').localeCompare(b.inicio||'9')||b.valor-a.valor;
+const COLS=[['aprogramar','A programar'],['reprogramar','Reprogramar'],['programado','Programado'],['execucao','Em execução']];
+const CN=Object.fromEntries(COLS);CN.pendfat='Pendente faturamento';
+const ETAPA={andamento:'Em andamento',levantamento:'Levantamento',paralisado:'Paralisado',definir:'Aguardando definição',pendfat:'Pendente faturamento'};
+const TEAMS=[...new Set(OB.map(o=>o.eq).filter(Boolean))].sort((a,b)=>isEq(a)!==isEq(b)?(isEq(a)?-1:1):isEq(a)?eqN(a)-eqN(b):a.localeCompare(b));
+const PCMS=[...new Set(OB.map(o=>o.pcm))].sort((a,b)=>OB.filter(o=>o.pcm===b).length-OB.filter(o=>o.pcm===a).length);
+const DAYS=(()=>{const a=[],d=pd(HOJE);while(a.length<14){if(d.getDay())a.push(iso(d));d.setDate(d.getDate()+1)}return a})();
+
+const S={tab:'quadro',cli:'',resp:'',eq:'',hide0:true,mcol:'reprogramar',day:0,psort:{},open:new Set(['andamento']),conf:new Set()};
+const pass=o=>(!S.cli||o.cliente===S.cli)&&(!S.resp||(S.resp==='__none'?!o.pcm:o.pcm===S.resp))&&(!S.eq||(S.eq==='__none'?!o.eq:o.eq===S.eq));
+
+function av(k){const p=DADOS.pessoas[k];if(!p)return `<span class="rp nil"><i class="av" aria-hidden="true">–</i>${k?H(k):'sem responsável'}</span>`;return `<span class="rp" title="${H(p[0])}"><i class="av" aria-hidden="true">${H(p[1])}</i>${H(p[0].split(' ')[0])}</span>`}
+const periodo=o=>o.inicio?dm(o.inicio)+(o.fim!==o.inicio?' – '+dm(o.fim):''):'sem data';
+function sit(o){
+  const a=[];
+  if(o.etapa==='paralisado')a.push('<span class="tg par">paralisada</span>');
+  if(o.col==='reprogramar'){if(o.venc>0)a.push(`<span class="tg late">venceu há ${pl(o.venc,'dia')}</span>`);else if(o.fim)a.push(`<span class="tg">prazo até ${dm(o.fim)}</span>`)}
+  if(o.rem)a.push(`<span class="tg">remarcada ${o.rem}×</span>`);
+  return a.join('');
+}
+const li=o=>`<button class="li" data-act="os" data-k="${o.k}"><span class="ld">${o.inicio?dm(o.inicio):'—'}</span><span class="ll">${H(o.loja)}</span><span class="lval${o.valor?'':' z'}">${o.valor?brl(o.valor):'sem valor'}</span></button>`;
+
+/* ---------- Quadro ---------- */
+function card(o){
+  const big=o.valor>=BIG&&(o.col==='reprogramar'||o.col==='aprogramar');
+  return `<button class="cd${big?' big':''}${o.valor?'':' zero'}" data-act="os" data-k="${o.k}">`
+    +`<span class="cv">${val(o.valor)}</span>${big?'<span class="bg">obra grande esperando</span>':''}`
+    +`<span class="cl"><b>${H(o.loja)}</b><i>${o.cliente}</i></span>`
+    +`<span class="co mono">OS ${H(o.os)}</span>`
+    +`<span class="ce"><span class="eqn">${H(o.eq||'sem equipe')}</span>${av(o.pcm)}</span>`
+    +`<span class="cdt">${periodo(o)}${o.inicio?' · '+pl(o.dur,'dia'):''}</span>`
+    +(o.col==='reprogramar'?`<span class="tgs">${sit(o)}</span>`:'')
+    +`</button>`;
+}
+function quadro(){
+  const L=OB.filter(pass);
+  const ex=L.filter(o=>o.col==='execucao'),es=L.filter(o=>o.col==='reprogramar'||o.col==='aprogramar');
+  const sx=soma(ex),se=soma(es),t=sx+se||1,zx=ex.filter(o=>!o.valor).length,ze=es.filter(o=>!o.valor).length;
+  const bw=es.filter(o=>o.valor>=BIG),sb=soma(bw);
+  let bn=se>sx?`Tem <b>${brl(se-sx)}</b> a mais esperando do que em execução.`:(sx>se?`Em execução está <b>${brl(sx-se)}</b> a mais do que esperando.`:'Execução e espera empatadas.');
+  if(bw.length)bn+=` ${bw.length===1?'A obra':'As '+bw.length+' obras'} de R$ 10 mil ou mais que ${bw.length===1?'espera soma':'esperam somam'} <b>${brl(sb)}</b>${se?` (${Math.round(sb/se*100)}% do que espera)`:''}.`;
+  $('#band').innerHTML=`<div class="bx ex"><span class="bl"><i></i>Em execução agora</span><b class="num">${brl(sx)}</b><span class="bs">em ${ex.length} OS${zx?` · ${zx} sem valor`:''}</span></div>`
+    +`<div class="bx es"><span class="bl"><i></i>Esperando</span><b class="num">${brl(se)}</b><span class="bs">em ${es.length} OS (reprogramar + a programar)${ze?` · ${ze} sem valor`:''}</span></div>`
+    +`<div class="bar" aria-hidden="true"><i style="width:${(sx/t*100).toFixed(1)}%"></i><i style="width:${(se/t*100).toFixed(1)}%"></i></div><p class="bn">${bn}</p>`;
+  gapBox();
+  $('#colsel').innerHTML=COLS.map(([c,l])=>`<button data-act="mcol" data-v="${c}" aria-pressed="${S.mcol===c}">${l}<b>${L.filter(o=>o.col===c).length}</b></button>`).join('');
+  $('#board').innerHTML=COLS.map(([c,l])=>{
+    const all=L.filter(o=>o.col===c).sort(byVal);
+    const vis=S.hide0&&c!=='aprogramar'?all.filter(o=>o.valor>0):all,hid=all.length-vis.length;
+    return `<section class="col col-${c}${S.mcol===c?' on':''}" aria-label="${l}"><header><h3>${l}</h3><span class="n">${all.length} OS</span><span class="cs num">${brl(soma(all))}</span>${hid?`<span class="ch">${hid} sem valor ${hid===1?'oculta':'ocultas'}</span>`:''}</header>`
+      +(c==='aprogramar'?'<p class="cnote">OS nova do Field sem equipe ou data cai aqui. O interruptor "sem valor" não esconde esta coluna.</p>':'')
+      +`<div class="cb">${vis.map(card).join('')||'<p class="empty">Nada aqui com estes filtros.</p>'}</div></section>`;
+  }).join('');
+}
+function gapBox(){
+  const L=OB.filter(o=>pass(o)&&o.col==='reprogramar'&&o.valor>=BIG).sort(byVal);
+  let ruins=0;
+  const items=L.map(o=>{
+    const now=o.eq?OB.filter(x=>x.eq===o.eq&&x.col==='execucao').sort(byVal):[];
+    const pg=o.eq?OB.filter(x=>x.eq===o.eq&&x.col==='programado'):[],nv=pg.filter(x=>x.valor>0).sort(byVal)[0],nx=nv||pg.sort(byIni)[0];
+    const v=!now.length?['or','sem OS em execução hoje']:now[0].valor<o.valor?['or','equipe em obra menor']:['ok','equipe em obra maior'];
+    if(v[0]==='or')ruins++;
+    const st=[o.venc>0?`venceu há ${pl(o.venc,'dia')}`:(o.fim?`prazo até ${dm(o.fim)}`:''),o.etapa==='paralisado'?'paralisada':'',o.rem?`remarcada ${o.rem}×`:''].filter(Boolean).join(' · ');
+    const eqTxt=now.length?`<span><b>${H(o.eq)}</b> está em ${now.map(x=>`<button class="lk" data-act="os" data-k="${x.k}">${H(x.loja)} (${x.valor?brl(x.valor):'sem valor'})</button>`).join(', ')}</span>`:`<span><b>${H(o.eq||'sem equipe')}</b></span>`;
+    return `<li class="gp"><button class="gpo" data-act="os" data-k="${o.k}"><span><b>${H(o.loja)}</b><i>${o.cliente} · ${H(o.os)}</i></span><strong class="num">${brl(o.valor)}</strong><span class="s">${st}</span></button><span class="gar" aria-hidden="true"></span><div class="gpe">${eqTxt}<span class="vd ${v[0]}">${v[1]}</span>${nx?`<small>${nv?"Maior programada da equipe":"Próxima programada da equipe"}: ${H(nx.loja)} em ${dm(nx.inicio)}, ${nx.valor?brl(nx.valor):'sem valor'}</small>`:''}</div></li>`;
+  });
+  $('#gap').innerHTML=`<h2>Obras grandes paradas × equipes em obras pequenas</h2><p>Cada OS de R$ 10 mil ou mais em Reprogramar, e o que a equipe dela está fazendo agora.</p>`
+    +(L.length?`<ul class="gl">${items.join('')}</ul><p class="gsum">${ruins} de ${L.length} com a equipe em obra menor ou sem nada em execução hoje.</p>`:'<p class="empty">Nenhuma OS de R$ 10 mil ou mais em Reprogramar com estes filtros.</p>');
+}
+
+/* ---------- Equipes x obras ---------- */
+function equipes(){
+  const exAll=t=>OB.filter(o=>o.eq===t&&o.col==='execucao');
+  const idle=TEAMS.filter(t=>isEq(t)&&!exAll(t).length);
+  const filt=S.cli||S.resp;
+  const R=TEAMS.filter(t=>!S.eq||t===S.eq).map(t=>{
+    const all=OB.filter(o=>o.eq===t),L=all.filter(pass);
+    if(filt&&!L.length)return null;
+    return {t,eq:isEq(t),L,xa:all.filter(o=>o.col==='execucao'),ex:L.filter(o=>o.col==='execucao').sort(byVal),pr:L.filter(o=>o.col==='programado').sort(byIni),rp:L.filter(o=>o.col==='reprogramar').sort(byVal)};
+  }).filter(Boolean).map(r=>Object.assign(r,{tot:soma(r.ex)+soma(r.pr)}))
+    .sort((a,b)=>b.tot-a.tot||b.L.length-a.L.length||(a.eq&&b.eq?eqN(a.t)-eqN(b.t):a.t.localeCompare(b.t)));
+  const row=r=>{
+    const inat=INATIVAS.includes(r.t),id=r.eq&&!r.xa.length,tA=H(r.t);
+    const bdg=inat?'<span class="badge">cadastro: inativa</span>'+(r.xa.length?'<span class="badge">inativa com OS em campo</span>':(r.L.length?'<span class="badge">inativa com OS abertas</span>':'')):'';
+    const exH=r.ex.length?r.ex.slice(0,3).map(li).join('')+(r.ex.length>3?`<button class="mr" data-act="team" data-t="${tA}">+${r.ex.length-3} em execução</button>`:'')
+      :(id?'<span class="idt" title="Sem OS de SPOT em execução hoje. Manutenção do Field não entra nesta base.">ociosa hoje</span>':(r.xa.length?`<span class="mut">${r.xa.length} em execução fora do filtro</span>`:'<span class="mut">nada em execução hoje</span>'));
+    const prH=r.pr.length?r.pr.slice(0,3).map(li).join('')+(r.pr.length>3?`<button class="mr" data-act="team" data-t="${tA}">+${r.pr.length-3} programada${r.pr.length-3>1?"s":""}</button>`:''):'<span class="mut">nenhuma</span>';
+    const z=[...r.ex,...r.pr].filter(o=>!o.valor).length,rb=r.rp.filter(o=>o.valor>=BIG);
+    const rpH=r.rp.length?`<b class="num${rb.length?' orv':''}">${r.rp.length} OS · ${brl(soma(r.rp))}</b>${rb.length?`<small class="orv">inclui ${rb.map(o=>H(o.loja)+' '+brl(o.valor)).join(', ')}</small>`:''}<button class="mr" data-act="team" data-t="${tA}">ver todas da equipe</button>`:'<span class="mut">nada</span>';
+    return `<div class="trw${id?' idle':''}"><div class="t1"><b>${tA}</b><small>${pl(r.L.length,'OS aberta','OS abertas')}</small>${bdg}</div>`
+      +`<div class="t2"><span class="lab">Em execução agora</span>${exH}</div><div class="t3"><span class="lab">Próximas programadas</span>${prH}</div>`
+      +`<div class="t4"><span class="lab">Programado + execução</span><b class="num">${brl(r.tot)}</b><small>${r.ex.length+r.pr.length} OS${z?` · ${z} sem valor`:''}</small></div>`
+      +`<div class="t5"><span class="lab">Reprogramar pendente</span>${rpH}</div></div>`;
+  };
+  const sec=(lab,a,desc)=>a.length?`<section class="tl"><h2>${lab} <small>${a.length}</small></h2>${desc}<div class="tt"><div class="th" aria-hidden="true"><span>${lab==='Equipes'?'Equipe':'Prestador'}</span><span>Em execução agora</span><span>Próximas programadas</span><span class="r">Programado + execução</span><span>Reprogramar pendente</span></div>${a.map(row).join('')}</div></section>`:'';
+  const sem=OB.filter(o=>!o.eq);
+  $('#v-equipes').innerHTML=`<p class="sumline"><b>${pl(idle.length,'equipe','equipes')} sem OS de SPOT em execução hoje</b>: ${lista(idle.map(t=>t.slice(9)).map((n,i)=>i?n:'MANFAC - '+n))}. Ordem: maior valor programado + em execução primeiro.</p>`
+    +sec('Equipes',R.filter(r=>r.eq),'<p class="tdesc">"Ociosa hoje" = sem OS de SPOT em execução hoje. Manutenção do Field não entra nesta base.</p>')
+    +sec('Prestadores',R.filter(r=>!r.eq),'<p class="tdesc">Prestador sem OS em execução não conta como ocioso.</p>')
+    +(R.length?'':'<p class="empty">Nenhuma equipe com estes filtros.</p>')
+    +(sem.length?`<p class="tdesc" style="margin-top:14px">${pl(sem.length,'OS sem equipe','OS sem equipe')} (${sem.map(o=>H(o.loja)).join(', ')}) ${sem.length===1?'fica':'ficam'} em A programar, no Quadro.</p>`:'');
+}
+
+/* ---------- Agenda ---------- */
+function agMap(){
+  const M=new Map(),add=(k,v)=>{if(!M.has(k))M.set(k,[]);M.get(k).push(v)};
+  OB.forEach(o=>{if((o.col!=='programado'&&o.col!=='execucao')||!o.eq||!o.inicio)return;DAYS.forEach(d=>{if(d>=o.inicio&&d<=o.fim)add(o.eq+'|'+d,o)})});
+  M.forEach(a=>a.sort((x,y)=>(pass(y)-pass(x))||byVal(x,y)));
+  const ek='MANFAC - 9|'+DAYS[1];
+  if(!M.has(ek))M.set(ek,[{ex:true,k:'ex',valor:0}]);
+  return M;
+}
+const nameCell=t=>`<b>${H(t)}</b>${INATIVAS.includes(t)?'<small>cadastro: inativa</small>':isEq(t)?'':'<small>prestador</small>'}`;
+function chip(o,span){
+  if(o.ex)return `<button class="c f" data-act="exemplo" title="Exemplo: manutenção agendada no Field Control"><b>Manutenção – OS XXX</b><span><em class="exb">exemplo</em>Field</span></button>`;
+  const l2=(o.valor?brlK(o.valor):'sem valor')+(o.dur>1?' · '+(span>1?dm(o.inicio)+'–'+dm(o.fim):o.dur+' dias'):'');
+  const tip=`${o.loja} · ${o.cliente} · OS ${o.os} · ${o.valor?brl(o.valor):'sem valor'} · ${periodo(o)}${o.col==='execucao'?' · em execução':''}`;
+  return `<button class="c${o.col==='execucao'?' ex':''}${o.valor?'':' z'}${pass(o)?'':' dim'}" data-act="os" data-k="${o.k}" title="${H(tip)}"><b>${H(o.loja)}</b><span>${l2}</span></button>`;
+}
+const livres=(M,teams,d)=>teams.filter(t=>isEq(t)&&!(M.get(t+'|'+d)||[]).length).length;
+function cellHTML(t,d,it,i){
+  if(!it.length)return isEq(t)?`<span class="frt${i?'':' td'}">livre</span>`:'<span class="nada">—</span>';
+  if(it.length===1)return chip(it[0],1);
+  return `<div class="mc">${chip(it[0],1)}<button class="mm" data-act="cell" data-t="${H(t)}" data-d="${d}" title="${H(it.length+' OS neste dia · '+brl(soma(it)))}">+${it.length-1} OS</button></div>`;
+}
+function agTable(M,teams){
+  let h=`<table class="ag" style="width:${150+DAYS.length*116}px"><colgroup><col class="cn">${DAYS.map((d,i)=>`<col class="dc${i?'':' hj'}">`).join('')}</colgroup><thead><tr><th class="tn">Equipe</th>`;
+  h+=DAYS.map((d,i)=>{const n=livres(M,teams,d);return `<th class="${i?'':'hj'}${i&&wd(d)==='seg'?' wk':''}"><span class="wd">${i?wd(d):'hoje'}</span> ${dm(d)}<small class="${n?'n':''}">${n?n+' livre'+(n>1?'s':''):'nenhuma livre'}</small></th>`}).join('')+'</tr></thead><tbody>';
+  let prev=null;
+  teams.forEach(t=>{
+    const g=isEq(t)?'Equipes':'Prestadores';
+    if(g!==prev){h+=`<tr><th class="gh" colspan="${DAYS.length+1}" scope="rowgroup"><span>${g}</span></th></tr>`;prev=g}
+    h+=`<tr><th class="tn" scope="row">${nameCell(t)}</th>`;
+    let i=0;
+    while(i<DAYS.length){
+      const d=DAYS[i],it=M.get(t+'|'+d)||[];
+      if(it.length===1){let j=i+1;while(j<DAYS.length){const n2=M.get(t+'|'+DAYS[j])||[];if(n2.length===1&&n2[0]===it[0])j++;else break}h+=`<td${j-i>1?` colspan="${j-i}"`:''}>${chip(it[0],j-i)}</td>`;i=j;continue}
+      h+=`<td>${cellHTML(t,d,it,i)}</td>`;i++;
+    }
+    h+='</tr>';
+  });
+  return h+'</tbody></table>';
+}
+function dayView(M,teams){
+  const d=DAYS[S.day];
+  const strip=DAYS.map((x,i)=>{const n=livres(M,teams,x);return `<button class="dp${i===S.day?' on':''}" data-act="day" data-v="${i}" aria-pressed="${i===S.day}"><span>${i?wd(x):'hoje'}</span><b>${dm(x)}</b><small>${n?n+' livre'+(n>1?'s':''):'&nbsp;'}</small></button>`}).join('');
+  const rows=teams.map(t=>{const it=M.get(t+'|'+d)||[];return `<div class="drow"><div class="dn">${nameCell(t)}</div><div class="ds">${it.length?it.slice(0,3).map(o=>chip(o,1)).join('')+(it.length>3?`<button class="mm" data-act="cell" data-t="${H(t)}" data-d="${d}">+${it.length-3} OS neste dia</button>`:''):(isEq(t)?`<span class="frt${S.day?'':' td'}">livre${S.day?'':' hoje'}</span>`:'<span class="nada">—</span>')}</div></div>`}).join('');
+  return `<div class="dstrip"><button class="nb" data-act="dnav" data-v="-1" aria-label="Dia anterior">‹</button><div class="dlist" id="dlist">${strip}</div><button class="nb" data-act="dnav" data-v="1" aria-label="Próximo dia">›</button></div><h3 class="dhd">${S.day?wd(d):'Hoje, '+wd(d)} ${dm(d)}</h3>${rows}`;
+}
+function agenda(){
+  const M=agMap(),teams=TEAMS.filter(t=>!S.eq||t===S.eq);
+  $('#agleg').innerHTML='<span><i class="lg s"></i>OS com valor</span><span><i class="lg z"></i>OS sem valor (GLP1, Garantia)</span><span><i class="lg and"></i>em execução</span><span><i class="lg f"></i>Manutenção no Field (exemplo)</span><span><i class="lg fr"></i>livre hoje</span><span class="lgn">Cliente e responsável fora do filtro ficam apagados.</span>';
+  const ag=$('#ag'),sl=ag.scrollLeft,st=ag.scrollTop;
+  ag.innerHTML=teams.length?agTable(M,teams):'<p class="empty">OS sem equipe não entram na agenda: estão em A programar, no Quadro.</p>';
+  ag.scrollLeft=sl;ag.scrollTop=st;
+  $('#dv').innerHTML=teams.length?dayView(M,teams):'<p class="empty">OS sem equipe não entram na agenda: estão em A programar, no Quadro.</p>';
+  const rep=OB.filter(o=>o.col==='reprogramar'&&pass(o)).length;
+  $('#agnote').textContent=`Programado e Em execução, do início ao fim (fim = início + duração − 1, em dias corridos; domingo fica fora da grade). As ${rep} OS de Reprogramar não entram na grade: estão no Quadro.`;
+  const l=$('#dlist');if(l){const b=l.querySelector('.on');if(b)l.scrollLeft=b.offsetLeft-l.clientWidth/2+b.offsetWidth/2}
+}
+
+/* ---------- Painel gerencial (proposta) ---------- */
+const GRP=['andamento','levantamento','paralisado','definir','pendfat'];
+const grpL=g=>g==='pendfat'?PF:OB.filter(o=>o.etapa===g);
+const confTxt=L=>{const n=L.filter(o=>S.conf.has(o.k)).length;return n?`${n} de ${L.length} conferidas`:''};
+function pgBody(g,L){
+  const s=S.psort[g]||'valor',A=L.slice().sort(s==='valor'?byVal:byIni);
+  const sb=(v,l)=>`<button data-act="ps" data-g="${g}" data-v="${v}" aria-pressed="${s===v}">${l}${s===v?(v==='valor'?' ↓':' ↑'):''}</button>`;
+  return `<div class="pgb"><div class="pgtools"><span>Ordenar por</span><div class="seg">${sb('valor','Valor')}${sb('inicio','Início')}</div></div>`
+    +`<div class="tw"><table class="pt"><thead><tr><th class="ckc">Conferida<small>proposta: diga se quer</small></th><th>OS</th><th>Loja</th><th>Cliente</th><th>Equipe</th><th>Responsável</th><th>${sb('inicio','Início')}</th><th>Fim</th><th class="r">${sb('valor','Valor')}</th><th class="r">Dias na etapa</th><th class="r">Remarcações</th></tr></thead><tbody>`
+    +A.map(o=>`<tr${S.conf.has(o.k)?' class="ok"':''}><td class="ckc"><input type="checkbox" data-ck="${o.k}" data-g="${g}"${S.conf.has(o.k)?' checked':''} aria-label="Conferida: OS ${H(o.os)}"></td><td><button class="osb mono" data-act="os" data-k="${o.k}" title="${H(o.os)}">${H(o.os)}</button></td><td class="lj">${H(o.loja)}</td><td>${o.cliente}</td><td>${H(o.eq||'—')}</td><td>${av(o.pcm)}</td><td class="num">${dm(o.inicio)}</td><td class="num">${dm(o.fim)}</td><td class="r num">${val(o.valor)}</td><td class="r num">${o.dias==null?'—':o.dias}</td><td class="r num">${o.rem==null?'—':o.rem}</td></tr>`).join('')
+    +'</tbody></table></div></div>';
+}
+function painel(){
+  let h=`<div class="pintro">Hoje o <b>Resumo por status</b> mostra só a quantidade e o valor de cada status. Proposta: abrir o status e ver obra a obra, com <b>início, fim e valor</b> na tabela, e ir marcando as que já bateu. <span class="tg">a marcação fica só neste navegador</span></div>`;
+  h+='<div class="pcols" aria-hidden="true"><span>Status</span><span class="r">Qtd</span><span class="r">Valor</span><span></span></div>';
+  GRP.forEach(g=>{
+    const L=grpL(g),op=S.open.has(g),z=L.filter(o=>!o.valor).length;
+    h+=`<div class="pg"><button class="pgh" data-act="pg" data-v="${g}" aria-expanded="${op}"><span class="pgn">${ETAPA[g]}${g==='pendfat'?` <span class="tg">${L.length} maiores</span>`:''}${z?` <span class="tg">${z} sem valor</span>`:''}<small id="pc-${g}">${confTxt(L)}</small></span><span class="pgq num">${L.length}</span><span class="pgv num">${brl(soma(L))}</span><span class="pgc" aria-hidden="true">›</span></button>${op?pgBody(g,L):''}</div>`;
+  });
+  $('#v-painel').innerHTML=h;
+}
+
+/* ---------- painel lateral ---------- */
+const ov=$('#ov'),drw=$('#drw');
+let LAST=null,tt=0;
+function show(html){drw.innerHTML=html;ov.hidden=false;drw.scrollTop=0;drw.focus()}
+function closeD(){ov.hidden=true;if(LAST&&document.body.contains(LAST))LAST.focus()}
+function toast(msg){const el=$('#toast');el.textContent=msg;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true},5000)}
+const X='<button class="x" data-act="close" aria-label="Fechar">×</button>';
+function osDrawer(k){
+  const o=BYK.get(k);if(!o)return;
+  const team=o.eq?OB.filter(x=>x.eq===o.eq&&x!==o):[];
+  const now=team.filter(x=>x.col==='execucao').sort(byVal),nx=team.filter(x=>x.col==='programado').sort(byIni).slice(0,3);
+  const big=o.valor>=BIG&&(o.col==='reprogramar'||o.col==='aprogramar');
+  const rows=[['Coluna',CN[o.col]],['Etapa',ETAPA[o.etapa]||'—'],['Equipe',H(o.eq||'sem equipe')+(INATIVAS.includes(o.eq)?'<br><span class="badge">cadastro: inativa</span>':'')],['Responsável',av(o.pcm)],['Início',o.inicio?wd(o.inicio)+' '+dm(o.inicio):'sem data'],['Fim',o.fim?wd(o.fim)+' '+dm(o.fim):'—'],['Prazo',o.inicio?pl(o.dur,'dia'):'—'],['Dias na etapa',o.dias==null?'—':o.dias],['Remarcações',o.rem==null?'—':o.rem]];
+  const tags=sit(o);
+  show(`<div class="dh"><div><p class="mono dos">OS ${H(o.os)}</p><h2 id="dT">${H(o.loja)}</h2><p>${o.cliente}</p></div>${X}</div>`
+    +`<div class="dvl"><b class="num">${o.valor?brl(o.valor):'<span class="sv" style="font-size:18px">sem valor</span>'}</b>${big?'<span class="bg">obra grande esperando</span>':''}${tags?`<div class="tgs">${tags}</div>`:''}</div>`
+    +`<dl class="dd">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`
+    +(o.eq?`<h3 class="dh3">${H(o.eq)} hoje <small>em execução</small></h3>${now.length?'<div class="dl">'+now.map(li).join('')+'</div>':`<p class="dnone">${isEq(o.eq)?'Sem OS de SPOT em execução hoje.':'Nada em execução hoje.'}</p>`}<h3 class="dh3">Próximas programadas da equipe</h3>${nx.length?'<div class="dl">'+nx.map(li).join('')+'</div>':'<p class="dnone">Nenhuma.</p>'}`:'')
+    +`<div class="dfs"></div><div class="df"><button class="bt pri" data-act="ficha">Abrir ficha</button><button class="bt" data-act="close">Fechar</button></div>`);
+}
+function teamDrawer(t){
+  const all=OB.filter(o=>o.eq===t);
+  show(`<div class="dh"><div><h2 id="dT">${H(t)}</h2><p>${pl(all.length,'OS aberta','OS abertas')} · ${brl(soma(all))}</p></div>${X}</div>`
+    +COLS.map(([c,l])=>{const a=all.filter(o=>o.col===c).sort(c==='programado'?byIni:byVal);return a.length?`<h3 class="dh3">${l} <small>${a.length} OS · ${brl(soma(a))}</small></h3><div class="dl">${a.map(li).join('')}</div>`:''}).join('')
+    +`<div class="dfs"></div><div class="df"><button class="bt" data-act="close">Fechar</button></div>`);
+}
+function cellDrawer(t,d){
+  const it=(agMap().get(t+'|'+d)||[]).filter(o=>!o.ex);
+  show(`<div class="dh"><div><h2 id="dT">${H(t)}</h2><p>${wd(d)} ${dm(d)} · ${it.length} OS · ${brl(soma(it))}</p></div>${X}</div><div class="dl">${it.map(li).join('')}</div><div class="dfs"></div><div class="df"><button class="bt" data-act="close">Fechar</button></div>`);
+}
+
+/* ---------- render ---------- */
+const TABS=[['quadro','Quadro'],['equipes','Equipes × obras'],['agenda','Agenda'],['painel','Painel gerencial<small>proposta</small>']];
+$('#fresp').innerHTML='<option value="">Todos</option>'+PCMS.map(k=>`<option value="${k||'__none'}">${H(k?(DADOS.pessoas[k]?DADOS.pessoas[k][0]:k):'sem responsável')}</option>`).join('');
+$('#feq').innerHTML='<option value="">Todas</option><optgroup label="Equipes">'+TEAMS.filter(isEq).map(t=>`<option>${H(t)}</option>`).join('')+'</optgroup><optgroup label="Prestadores">'+TEAMS.filter(t=>!isEq(t)).map(t=>`<option>${H(t)}</option>`).join('')+'</optgroup>'+(OB.some(o=>!o.eq)?'<option value="__none">sem equipe</option>':'');
+function render(){
+  $('#tabs').innerHTML=TABS.map(([v,l])=>`<button class="tab" role="tab" id="t-${v}" aria-controls="v-${v}" aria-selected="${S.tab===v}" data-act="tab" data-v="${v}">${l}</button>`).join('');
+  TABS.forEach(([v])=>{$('#v-'+v).hidden=S.tab!==v});
+  $('#tools').hidden=S.tab==='painel';
+  $('#fcli').innerHTML=[['','Todos'],['DPSP','DPSP'],['D1000','D1000']].map(([v,l])=>`<button data-act="cli" data-v="${v}" aria-pressed="${S.cli===v}">${l}</button>`).join('');
+  $('#fresp').value=S.resp;$('#feq').value=S.eq;
+  const h0=$('#h0'),n0=OB.filter(o=>pass(o)&&!o.valor&&o.col!=='aprogramar').length;
+  h0.hidden=S.tab!=='quadro';h0.setAttribute('aria-checked',String(S.hide0));
+  h0.innerHTML=`<i aria-hidden="true"></i>Ocultar OS sem valor <b>(${n0})</b>`;
+  if(S.tab==='quadro')quadro();else if(S.tab==='equipes')equipes();else if(S.tab==='agenda')agenda();else painel();
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,v=b.dataset.v;
+  if(a==='tab'){S.tab=v;render();const t=$('#t-'+v);if(t)t.focus()}
+  else if(a==='cli'){S.cli=v;render()}
+  else if(a==='hide0'){S.hide0=!S.hide0;render();$('#h0').focus()}
+  else if(a==='mcol'){S.mcol=v;render()}
+  else if(a==='os'){if(ov.hidden)LAST=b;osDrawer(b.dataset.k)}
+  else if(a==='team'){if(ov.hidden)LAST=b;teamDrawer(b.dataset.t)}
+  else if(a==='cell'){if(ov.hidden)LAST=b;cellDrawer(b.dataset.t,b.dataset.d)}
+  else if(a==='close')closeD();
+  else if(a==='ficha')toast('Mockup: no hub, este botão abre a ficha da OS.');
+  else if(a==='exemplo')toast('Exemplo: manutenção agendada no Field Control. Não vem da base de 02/12.');
+  else if(a==='day'){S.day=+v;render()}
+  else if(a==='dnav'){S.day=Math.max(0,Math.min(DAYS.length-1,S.day+Number(v)));render()}
+  else if(a==='pg'){if(S.open.has(v))S.open.delete(v);else S.open.add(v);painel();const f=document.querySelector(`.pgh[data-v="${v}"]`);if(f)f.focus()}
+  else if(a==='ps'){const g=b.dataset.g;S.psort[g]=v;painel();const f=document.querySelector(`.pgtools [data-act="ps"][data-g="${g}"][data-v="${v}"]`);if(f)f.focus()}
+});
+ov.addEventListener('click',e=>{if(e.target===ov)closeD()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeD()});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='fresp'){S.resp=t.value;render()}
+  else if(t.id==='feq'){S.eq=t.value;render()}
+  else if(t.dataset.ck){const k=t.dataset.ck;if(t.checked)S.conf.add(k);else S.conf.delete(k);t.closest('tr').classList.toggle('ok',t.checked);const g=t.dataset.g,c=$('#pc-'+g);if(c)c.textContent=confTxt(grpL(g))}
+});
+render();
+}
+</script>
+</html>
