@@ -160,6 +160,15 @@ describe('linhasParaExcel', () => {
     expect(celula(obra({ duracao: null }), 'Prazo consumido')).toBe('sem prazo definido')
   })
 
+  test('fim previsto é o último dia do prazo (início + duração − 1, decisão B8); o atraso conta do dia seguinte', () => {
+    const o = obra() // início planejado 21/08, 7 dias: último dia 27/08
+    expect(celula(o, 'Fim previsto')).toEqual(new Date(Date.UTC(2026, 7, 27)))
+    expect(celula(o, 'Atraso (dias)')).toBe(4)
+    const umDia = obra({ inicio_plan: HOJE, duracao: 1 })
+    expect(celula(umDia, 'Fim previsto')).toEqual(new Date(Date.UTC(2026, 7, 31)))
+    expect(celula(umDia, 'Atraso (dias)')).toBe(0)
+  })
+
   test('datas saem como data do Excel (sem fuso), vazio como vazio', () => {
     const o = obra()
     expect(celula(o, 'Aprovação')).toEqual(new Date(Date.UTC(2026, 7, 20)))

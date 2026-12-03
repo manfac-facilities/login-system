@@ -427,8 +427,11 @@ Spec `docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md`; pl
   `equipe-os`), `batimento/_lib/*` (`batimento`, `leitura`), `batimento/_actions.ts` (`conferirAction`, `desconferirAction`,
   `salvarNotaAction`).
 - **Regras que mordem:**
-  - O **fim** da OS é `fimDaOs`, a mesma soma do `fimCalc` da ficha (início + duração). A Agenda pinta `[início, fim]`
-    inclusive, então OS de 1 dia ocupa 2 células (B8 aberta; ver `docs/DIVIDAS.md`).
+  - O **fim** da OS é `fimDaOs`, a mesma conta do `fimCalc` da ficha: o **último dia do prazo, inclusivo**, `início +
+    duração − 1` (`ultimoDiaDoPrazo` em `_lib/tipos.ts`; decisão B8 do Jose, 03/12/2026,
+    `docs/cliente/2026-12-03-decisao-b8-ultimo-dia.md`). Vence/atrasa no dia seguinte (`hoje > fim`). A Agenda pinta
+    `[início, fim]` inclusive: OS de 1 dia ocupa 1 célula. O gantt do painel e do relatório diário usam `planFim`
+    **exclusivo** (início + duração) só para a largura da barra.
   - Vínculo com o Field: `obras_obra.field_id = activities.order_id` (o `os` do hub não serve: a sincronização troca pelo "OS
     Cliente" na DPSP). Só técnicos `MANFAC…`. Atividade ligada a OS SPOT do hub vira tipo `spot` ("SPOT – OS XXX no Field"):
     conta para "ociosa" em Equipes × obras (as datas do hub podem diferir das do Field), mas a Agenda não a pinta.

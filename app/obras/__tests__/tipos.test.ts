@@ -52,6 +52,7 @@ import {
   podeCancelar,
   rotuloCancelado,
   tarefaVisivelNaLista,
+  ultimoDiaDoPrazo,
   type Etapa,
   type Obra,
   type ObraRow,
@@ -212,27 +213,23 @@ describe('derivar', () => {
   it('calcula dias, fim previsto e atraso', () => {
     const o = obra()
     expect(o.dias).toBe(123) // 30/04 → 31/08
-    expect(o.fimCalc).toBe('2026-08-26') // 19/08 + 7
-    expect(o.atraso).toBe(5)
+    expect(o.fimCalc).toBe('2026-08-25') // 19/08 + 7 − 1: o último dia do prazo (decisão B8)
+    expect(o.atraso).toBe(6)
   })
 
   it('conta o prazo consumido como "dia N de M", nunca como percentual', () => {
-    // Obra já atrasada (atraso = 5): a contagem é duracao + atraso = 7 + 5.
-    // Antes da revisão do coordenador este teste travava 13 (12 dias corridos
-    // + 1); mudou para 12 junto com a correção abaixo — ver o commit.
+    // Obra já atrasada (atraso = 6): 19/08 é o dia 1, 31/08 é o dia 13 =
+    // duracao + atraso = 7 + 6.
     const o = obra()
-    expect(o.diaDe).toBe(12)
-    expect(o.fracPrazo).toBeCloseTo(12 / 7)
-    expect(prazoTxt(o)).toBe('dia 12 de 7')
+    expect(o.diaDe).toBe(13)
+    expect(o.fracPrazo).toBeCloseTo(13 / 7)
+    expect(prazoTxt(o)).toBe('dia 13 de 7')
   })
 
-  it('no último dia do prazo (hoje == fimCalc) "dia N de M" não passa de M — o atraso ainda não bateu', () => {
-    // inicio_real 19/08 + duracao 7 => fimCalc 26/08 (`somaDias(mockup:1107)`).
-    // Nesse dia o atraso (mecanismo existente) ainda é 0 — a obra só fica
-    // atrasada A PARTIR do dia seguinte. Antes da correção, diaDe contava
-    // offset+1 sem olhar para isso e escrevia "dia 8 de 7" / 114% no mesmo
-    // dia em que `atraso` diz que ainda está no prazo.
-    const o = obra({}, '2026-08-26')
+  it('no último dia do prazo (hoje == fimCalc) é "dia M de M" e o atraso ainda é 0', () => {
+    // inicio_real 19/08 + duracao 7 => fimCalc 25/08, o 7º dia contando o
+    // 19/08. Nesse dia a obra ainda está no prazo: "dia 7 de 7" / 100%.
+    const o = obra({}, '2026-08-25')
     expect(o.atraso).toBe(0)
     expect(o.diaDe).toBe(7)
     expect(o.fracPrazo).toBe(1)
@@ -240,11 +237,9 @@ describe('derivar', () => {
   })
 
   it('obra genuinamente atrasada avança um dia por vez, sem pular — o atraso não fica escondido', () => {
-    // 25/08 e 26/08 mostram os dois "dia 7 de 7" (dia de folga do fimCalc,
-    // ver DIVIDAS.md). A partir daqui, quando atraso > 0, diaDe = duracao +
-    // atraso — não os "dias corridos desde o início" (que pulariam de 7 para
-    // 9, porque também carregam aquele mesmo dia de folga).
-    const o = obra({}, '2026-08-27') // 1 dia depois do fimCalc
+    // O dia seguinte ao último dia já é atraso 1 e "dia 8 de 7": nem o "dia 7
+    // de 7" se repete, nem o 8 é pulado.
+    const o = obra({}, '2026-08-26') // 1 dia depois do fimCalc
     expect(o.atraso).toBe(1)
     expect(o.diaDe).toBe(8)
     expect(o.fracPrazo).toBeCloseTo(8 / 7)
@@ -277,6 +272,49 @@ describe('derivar', () => {
     derivar(row, HOJE)
     expect(row).not.toHaveProperty('dias')
     expect(row).not.toHaveProperty('fracPrazo')
+  })
+})
+
+describe('último dia do prazo — decisão B8 do Jose (docs/cliente/2026-12-03-decisao-b8-ultimo-dia.md)', () => {
+  const os = (inicio: string, duracao: number, hoje: string) => obra({ inicio_real: inicio, duracao }, hoje)
+
+  it('o último dia é início + duração − 1; sem início ou sem duração não há último dia', () => {
+    expect(ultimoDiaDoPrazo('2026-12-05', 1)).toBe('2026-12-05')
+    expect(ultimoDiaDoPrazo('2026-12-07', 3)).toBe('2026-12-09')
+    for (const d of [null, undefined, 0]) expect(ultimoDiaDoPrazo('2026-12-05', d)).toBeNull()
+    expect(ultimoDiaDoPrazo(null, 3)).toBeNull()
+    expect(ultimoDiaDoPrazo('', 3)).toBeNull()
+  })
+
+  it('OS de 1 dia que começa em 05/12 termina em 05/12 e só fica atrasada em 06/12', () => {
+    const noDia = os('2026-12-05', 1, '2026-12-05')
+    expect(noDia.fimCalc).toBe('2026-12-05')
+    expect([noDia.atraso, noDia.diaDe, noDia.fracPrazo, prazoTxt(noDia)]).toEqual([0, 1, 1, 'dia 1 de 1'])
+    const depois = os('2026-12-05', 1, '2026-12-06')
+    expect(depois.fimCalc).toBe('2026-12-05')
+    expect([depois.atraso, depois.diaDe, depois.fracPrazo, prazoTxt(depois)]).toEqual([1, 2, 2, 'dia 2 de 1'])
+  })
+
+  it('OS de 3 dias que começa em 07/12 termina em 09/12: "dia 3 de 3" em 09/12, atraso 1 em 10/12', () => {
+    const ultimo = os('2026-12-07', 3, '2026-12-09')
+    expect(ultimo.fimCalc).toBe('2026-12-09')
+    expect([ultimo.atraso, ultimo.diaDe, ultimo.fracPrazo, prazoTxt(ultimo)]).toEqual([0, 3, 1, 'dia 3 de 3'])
+    const seguinte = os('2026-12-07', 3, '2026-12-10')
+    expect([seguinte.atraso, seguinte.diaDe, prazoTxt(seguinte)]).toEqual([1, 4, 'dia 4 de 3'])
+    expect(seguinte.fracPrazo).toBeCloseTo(4 / 3)
+  })
+
+  it('a contagem anda um dia por vez — nenhum número repetido nem pulado — e o atraso liga logo depois de "dia N de N"', () => {
+    const dias = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']
+    const seq = dias.map((h) => os('2026-12-07', 3, h))
+    expect(seq.map((o) => o.diaDe)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(seq.map((o) => o.atraso)).toEqual([-2, -1, 0, 1, 2, 3])
+    for (const o of seq) expect((o.atraso ?? 0) > 0).toBe((o.diaDe ?? 0) > 3)
+  })
+
+  it('vale também pelo início planejado, quando ainda não há início real', () => {
+    const o = obra({ inicio_real: null, inicio_plan: '2026-12-05', duracao: 1 }, '2026-12-06')
+    expect([o.fimCalc, o.atraso]).toEqual(['2026-12-05', 1])
   })
 })
 

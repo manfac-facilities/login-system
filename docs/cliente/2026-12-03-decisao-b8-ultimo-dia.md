@@ -13,3 +13,12 @@ termina no mesmo dia, 05/12
 Leitura: o último dia do prazo é `início + duração − 1` (uma OS de 1 dia começa e termina no mesmo dia; uma de 3 dias que
 começa em 07/12 termina em 09/12). A OS passa a estar atrasada no dia seguinte ao último dia. Vale para o "Final
 calculado" da ficha, a exportação da Base, o painel gerencial e as telas da Programação.
+
+## Texto da ficha (literal, 03/12/2026)
+
+Pergunta: a ficha diz "O final é o início mais os dias combinados" (texto do mockup aprovado), que ficou impreciso com a
+regra nova; trocar por "O final é o último dia combinado"? Resposta do Jose:
+
+```
+pode trocar o texto, e me avisa pro push
+```

@@ -658,8 +658,9 @@ function remarcacoesPorObra(remarcacoes: LinhaRemarcacao[]): Map<string, string>
 
 /**
  * Em campo = em andamento ou paralisado, hoje. Atrasada = a regra de atraso de
- * `tipos.ts`: passou do fim previsto (`derivar().atraso > 0`) ou estourou a
- * duração (`estourou`). Remarcada = tem linha em `obras_remarcacao`.
+ * `tipos.ts`: passou do último dia do prazo (`derivar().atraso > 0`, decisão
+ * B8) ou estourou a duração (`estourou`). `fimPrevisto` é esse último dia.
+ * Remarcada = tem linha em `obras_remarcacao`.
  */
 function atrasosDe(obras: ObraPainel[], remarcacoes: Map<string, string>, hoje: string, nomes: Map<string, string>) {
   const campo = obras
@@ -749,7 +750,11 @@ function ritmoDe(obras: ObraPainel[], diario: LinhaDiario[], tarefas: LinhaTaref
 export type LinhaGantt = {
   obra: ObraResumo
   grupo: 'iniciar' | 'campo' | 'terminou'
-  /** Planejado: do início planejado até início + duração (fim exclusivo). */
+  /**
+   * Planejado: do início planejado até início + duração (sem duração, 1 dia). `planFim` é EXCLUSIVO, só para a
+   * geometria da barra (largura = duração); o último dia desenhado é `planFim − 1`. Com duração preenchida e sem início
+   * real, esse dia é o `fimCalc` de `derivar` (decisão B8); sem duração, a barra tem 1 dia e o `fimCalc` fica null.
+   */
   planIni: string | null
   planFim: string | null
   /** Realizado: do início real até o fim real, ou hoje se ainda está em campo. */
@@ -805,6 +810,7 @@ function cronogramaDe(obras: ObraPainel[], remarcacoes: Map<string, string>, hoj
       atrasada = true
       diasAtraso = diasDesde(planIni, hoje) ?? 0
     }
+    // Último dia do prazo (inclusivo): terminar nele é no prazo; 1 dia depois = 1 de atraso.
     const fimPlanejado = d.fimCalc
     const atrasoFinal = grupo === 'terminou' && fimReal && fimPlanejado ? diasDesde(fimPlanejado, fimReal) : null
     linhas.push({

@@ -1,21 +1,31 @@
-import { somaDias } from '../../_lib/tipos'
+import { ultimoDiaDoPrazo } from '../../_lib/tipos'
 import { fimDaOs, obraGrande, ordemPorInicio, ordemPorValor, semValor, somaValor } from '../_lib/classificacao'
 import { ddmm, intervaloTxt, normalizarBusca } from '../_lib/formato'
 import { HOJE, osDeTeste } from './fixtures/os'
 
-it('fim = início + duração, com duração mínima 1 (mesma soma do fimCalc da ficha)', () => {
-  expect(fimDaOs('2026-11-26', 5)).toBe(somaDias('2026-11-26', 5)); expect(fimDaOs('2026-11-26', 5)).toBe('2026-12-01')
-  for (const d of [null, 0, -3]) expect(fimDaOs('2026-12-02', d)).toBe('2026-12-03')
+it('fim = último dia do prazo, início + duração − 1, com duração mínima 1 (decisão B8; a mesma conta do fimCalc da ficha)', () => {
+  expect(fimDaOs('2026-12-05', 1)).toBe('2026-12-05')
+  expect(fimDaOs('2026-12-07', 3)).toBe('2026-12-09')
+  expect(fimDaOs('2026-11-26', 5)).toBe(ultimoDiaDoPrazo('2026-11-26', 5)); expect(fimDaOs('2026-11-26', 5)).toBe('2026-11-30')
+  for (const d of [null, 0, -3]) expect(fimDaOs('2026-12-02', d)).toBe('2026-12-02')
   expect(fimDaOs(null, 5)).toBeNull()
+})
+it('OS de 1 dia que começa em 05/12: Em execução em 05/12, Reprogramar (vencida há 1 dia) em 06/12 — decisão B8', () => {
+  const em05 = osDeTeste({ inicio_plan: '2026-12-05', duracao: 1 }, {}, '2026-12-05')
+  expect([em05.coluna, em05.fim, em05.vencidaHa]).toEqual(['execucao', '2026-12-05', 0])
+  const em06 = osDeTeste({ inicio_plan: '2026-12-05', duracao: 1 }, {}, '2026-12-06')
+  expect([em06.coluna, em06.fim, em06.vencidaHa]).toEqual(['reprogramar', '2026-12-05', 1])
 })
 it('classifica na ordem da spec §6', () => {
   expect(osDeTeste({ equipe: '', inicio_plan: '2026-12-01' }).coluna).toBe('aprogramar')
   expect(osDeTeste({ equipe: 'DEFINIR' }).coluna).toBe('aprogramar')
   expect(osDeTeste({ inicio_plan: null }).coluna).toBe('aprogramar')
-  const venc = osDeTeste({ inicio_plan: '2026-11-26', duracao: 5 }); expect([venc.coluna, venc.vencidaHa]).toEqual(['reprogramar', 2])
-  const par = osDeTeste({ etapa: 'paralisado', inicio_plan: '2026-12-08', duracao: 5 }); expect([par.coluna, par.vencidaHa, par.fim]).toEqual(['reprogramar', 0, '2026-12-13'])
-  expect(osDeTeste({ inicio_plan: '2026-12-01', duracao: 2 }).coluna).toBe('execucao')  // fim = hoje: não vencida
-  expect(osDeTeste({ inicio_plan: '2026-12-02', duracao: null }).coluna).toBe('execucao')
+  const venc = osDeTeste({ inicio_plan: '2026-11-26', duracao: 5 }); expect([venc.coluna, venc.vencidaHa, venc.fim]).toEqual(['reprogramar', 3, '2026-11-30'])
+  const par = osDeTeste({ etapa: 'paralisado', inicio_plan: '2026-12-08', duracao: 5 }); expect([par.coluna, par.vencidaHa, par.fim]).toEqual(['reprogramar', 0, '2026-12-12'])
+  expect(osDeTeste({ inicio_plan: '2026-12-02', duracao: 2 }).coluna).toBe('execucao')  // fim = hoje (último dia): não vencida
+  expect(osDeTeste({ inicio_plan: '2026-12-01', duracao: 2 }).coluna).toBe('reprogramar')  // último dia foi ontem
+  expect(osDeTeste({ inicio_plan: '2026-12-03', duracao: null }).coluna).toBe('execucao')  // sem duração = 1 dia: termina hoje
+  expect(osDeTeste({ inicio_plan: '2026-12-02', duracao: null }).coluna).toBe('reprogramar')
   expect(osDeTeste({ inicio_plan: '2026-12-04' }).coluna).toBe('programado')
   const rel = osDeTeste({ etapa: 'relatorio', inicio_plan: '2026-11-01' }); expect([rel.coluna, rel.vencidaHa]).toEqual([null, 0])
 })

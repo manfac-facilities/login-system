@@ -32,7 +32,7 @@ import { useState, useTransition } from 'react'
 import { Campo, Campos } from '../../_ui/primitivos'
 import { Responsavel } from '../../_ui/responsavel'
 import { nomeDoResponsavel, type MapaResp } from '../../_lib/responsavel'
-import { PRIORIDADES, br, somaDias } from '../../_lib/tipos'
+import { PRIORIDADES, br, ultimoDiaDoPrazo } from '../../_lib/tipos'
 import {
   ehMotivoOutro,
   precisaRemarcar,
@@ -199,7 +199,8 @@ export default function BlocoCronograma({
 
   /* ---------------------------------------------------------------- leitura */
 
-  const fimAtual = somaDias(valores.inicio, dias(valores.duracao))
+  // O último dia do prazo, como o `fimCalc` (decisão B8): obra de 1 dia termina no dia do início.
+  const fimAtual = ultimoDiaDoPrazo(valores.inicio, dias(valores.duracao))
 
   const leitura = (
     <>
@@ -227,7 +228,7 @@ export default function BlocoCronograma({
       </Campos>
       <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
         A obra é planejada por <b className="text-[#94a3b8]">duração</b>, não por data de entrega. O
-        final é o início mais os dias combinados e se recalcula sozinho a cada remarcação.
+        final é o último dia combinado e se recalcula sozinho a cada remarcação.
       </p>
     </>
   )
@@ -235,8 +236,8 @@ export default function BlocoCronograma({
   /* ------------------------------------------------------------- formulário */
 
   // `dinCro(mockup:866)` — o aviso e o recálculo ao vivo, enquanto se digita.
-  const fimAntes = somaDias(valores.inicio, dias(valores.duracao))
-  const fimDepois = somaDias(rascunho.inicio, dias(rascunho.duracao))
+  const fimAntes = ultimoDiaDoPrazo(valores.inicio, dias(valores.duracao))
+  const fimDepois = ultimoDiaDoPrazo(rascunho.inicio, dias(rascunho.duracao))
 
   const formulario = (
     <GradeForm>

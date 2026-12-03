@@ -92,6 +92,17 @@ export function somaDias(iso: string | null | undefined, n: number | null | unde
 }
 
 /**
+ * O ÚLTIMO dia do prazo, inclusivo: `início + duração − 1`. Uma OS de 1 dia
+ * que começa em 05/12 termina em 05/12; uma de 3 dias que começa em 07/12
+ * termina em 09/12 e só fica atrasada em 10/12. Decisão do Jose de 03/12/2026
+ * (dívida B8, `docs/cliente/2026-12-03-decisao-b8-ultimo-dia.md`). Sem início
+ * ou sem duração (null/0) não há último dia.
+ */
+export function ultimoDiaDoPrazo(inicio: string | null | undefined, duracao: number | null | undefined): string | null {
+  return duracao ? somaDias(inicio, duracao - 1) : null
+}
+
+/**
  * `timestamptz` (ex.: `created_at`) → `AAAA-MM-DD` no dia de SÃO PAULO.
  * `diasDesde` só entende `AAAA-MM-DD`: entregar o timestamp cru devolve null.
  * Pelo dia UTC, a obra sincronizada às 23h de SP cairia no dia seguinte.
@@ -457,9 +468,9 @@ export type Derivados = {
    * definitiva, não a da spec).
    */
   diasAlerta: number | null
-  /** Fim previsto = início (real ou planejado) + duração. */
+  /** Fim previsto = o ÚLTIMO dia do prazo, inclusivo: início (real ou planejado) + duração − 1 (`ultimoDiaDoPrazo`). */
   fimCalc: string | null
-  /** Dias passados do fim previsto. Só antes de sair de campo. */
+  /** Dias passados do último dia do prazo (1 = o dia seguinte a ele). Só antes de sair de campo. */
   atraso: number | null
   /** "dia N de M" — quanto do prazo combinado já passou. NÃO é avanço físico. */
   diaDe: number | null
@@ -561,27 +572,19 @@ export function derivar(o: ObraRow, hoje: string = hojeISO()): Obra {
   const diasAlertaBruto = ancora && !canc ? diasDesde(ancora.data, hoje) : null
   const diasAlerta = diasAlertaBruto !== null ? Math.max(0, diasAlertaBruto) : null
   const ini = o.inicio_real || o.inicio_plan
-  const fimCalc = ini && o.duracao ? somaDias(ini, o.duracao) : null
+  // `fimCalc` é o último dia do prazo, inclusivo (decisão B8): o atraso só
+  // passa de 0 no dia seguinte a ele.
+  const fimCalc = ultimoDiaDoPrazo(ini, o.duracao)
   const atraso = !canc && !posCampo(o) && fimCalc ? diasDesde(fimCalc, hoje) : null
 
   let diaDe: number | null = null
   let fracPrazo: number | null = null
   if (!canc && ini && o.duracao && !posCampo(o)) {
-    const corridos = (diasDesde(ini, hoje) ?? 0) + 1
-    diaDe = Math.max(1, corridos)
-    if (atraso === null || atraso <= 0) {
-      // No dia do fimCalc (ou antes), "dia N de M" não pode passar de M: nesse
-      // dia `atraso` (o mecanismo que já existe) ainda diz que está no prazo —
-      // sem este teto, o mesmo dia escrevia "dia 8 de 7" / 114%.
-      diaDe = Math.min(diaDe, o.duracao)
-    } else {
-      // Já cruzou o fimCalc — de verdade atrasada. `corridos` (dias desde o
-      // início) não pode ser usado aqui: ele conta o dia de folga do fimCalc
-      // (ver DIVIDAS.md) igual às outras contagens de dia, o que faz o dia
-      // seguinte ao fimCalc pular de "dia 7" direto para "dia 9". A contagem
-      // sem esse salto, e que não esconde o atraso, é duração + atraso.
-      diaDe = o.duracao + atraso
-    }
+    // "dia N de M" conta o dia do início como dia 1. Com o fim no último dia
+    // do prazo, o dia M é o próprio `fimCalc` (atraso 0, 100%) e o dia seguinte
+    // é M + 1 com atraso 1: a contagem é sempre duração + atraso, sem número
+    // repetido nem pulado.
+    diaDe = Math.max(1, (diasDesde(ini, hoje) ?? 0) + 1)
     fracPrazo = diaDe / o.duracao
   } else if (posCampo(o) && o.duracao) {
     diaDe = o.duracao
