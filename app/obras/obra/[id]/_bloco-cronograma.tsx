@@ -228,7 +228,7 @@ export default function BlocoCronograma({
       </Campos>
       <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
         A obra é planejada por <b className="text-[#94a3b8]">duração</b>, não por data de entrega. O
-        final é o início mais os dias combinados e se recalcula sozinho a cada remarcação.
+        final é o último dia combinado e se recalcula sozinho a cada remarcação.
       </p>
     </>
   )

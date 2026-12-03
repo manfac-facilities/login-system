@@ -104,6 +104,8 @@ test('cronograma: "Final calculado" é o último dia do prazo, início + duraç�
   // 24/08 + 20 dias, contando o 24/08: o último dia é 12/09.
   expect(screen.getByText('12/09/2026')).toBeInTheDocument()
   expect(screen.queryByText('13/09/2026')).not.toBeInTheDocument()
+  // Texto trocado com o ok do Jose (docs/cliente/2026-12-03-decisao-b8-ultimo-dia.md, "Texto da ficha").
+  expect(screen.getByText(/O final é o último dia combinado e se recalcula sozinho a cada remarcação\./)).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Editar Cronograma' }))
   const dur = screen.getByLabelText('Duração em dias')
   await u.clear(dur)

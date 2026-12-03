@@ -377,7 +377,10 @@ describe('mapearLinhaPlanejamento — linhas reais da Planejamento', () => {
     expect(obra.etapa).toBe('andamento')
     expect(obra.bloqueio).toBe('Disponibilidade de equipe')
     expect(obra.inicio_plan).toBe('2026-08-19') // cache "atual" sobrescreve o original (decisão desta frente)
-    expect(obra.duracao).toBe(7) // 19/08 -> 26/08: diasDesde() da 7, e somaDias("2026-08-19", 7) volta em 26/08. A duracao TEM que fechar esse ciclo, senao o fim calculado na ficha nao bate com o da planilha.
+    // 19/08 -> 26/08: o importador legado grava diasDesde() = 7, a conta do fim exclusivo. Desde a decisão B8 (03/12/2026)
+    // o fim calculado na ficha é início + duração − 1 = 25/08, um dia antes do Final da planilha; deixado de propósito,
+    // ver o item do importador em docs/DIVIDAS.md, seção "03/12/2026 — Obras: último dia do prazo (B8)".
+    expect(obra.duracao).toBe(7)
     expect(obra.inicio_real).toBe('2026-08-19')
     expect(obra.pend_prazo).toBe('2026-08-24')
     expect(obra.prox_acao).toBe('Atualzar e desiguinar data para execução (prazo: 24/08/2026)')

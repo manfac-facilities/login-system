@@ -751,9 +751,9 @@ export type LinhaGantt = {
   obra: ObraResumo
   grupo: 'iniciar' | 'campo' | 'terminou'
   /**
-   * Planejado: do início planejado até início + duração. `planFim` é EXCLUSIVO, só para a geometria da barra (largura
-   * = duração); o último dia planejado é `planFim − 1`, igual ao `fimCalc` de `derivar` enquanto não há início real
-   * (decisão B8).
+   * Planejado: do início planejado até início + duração (sem duração, 1 dia). `planFim` é EXCLUSIVO, só para a
+   * geometria da barra (largura = duração); o último dia desenhado é `planFim − 1`. Com duração preenchida e sem início
+   * real, esse dia é o `fimCalc` de `derivar` (decisão B8); sem duração, a barra tem 1 dia e o `fimCalc` fica null.
    */
   planIni: string | null
   planFim: string | null
