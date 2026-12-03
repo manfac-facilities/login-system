@@ -54,12 +54,15 @@ export default function Dialogo({
   children,
   botoes,
   onFechar,
+  lateral = false,
 }: {
   aberto: boolean
   titulo: string
   children: ReactNode
   botoes: BotaoDialogo[]
   onFechar: () => void
+  /** Painel ancorado à direita, altura cheia (usado pelo painel da OS da Programação). */
+  lateral?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const rodape = useRef<HTMLDivElement>(null)
@@ -159,7 +162,12 @@ export default function Dialogo({
     <dialog
       ref={ref}
       aria-labelledby={tituloId}
-      className="w-[calc(100%-32px)] max-w-[580px] rounded-lg border border-[#1e3a5f] bg-[#0d2050] p-0 text-[#e8eef7] backdrop:bg-[#030812b8]"
+      data-lateral={lateral ? 'true' : undefined}
+      className={`border border-[#1e3a5f] bg-[#0d2050] p-0 text-[#e8eef7] backdrop:bg-[#030812b8] ${
+        lateral
+          ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-[440px] rounded-none open:flex open:flex-col'
+          : 'w-[calc(100%-32px)] max-w-[580px] rounded-lg'
+      }`}
     >
       {aberto ? (
         <>
@@ -169,10 +177,10 @@ export default function Dialogo({
           >
             {titulo}
           </h2>
-          <div className="max-h-[70vh] overflow-auto px-4 py-3.5 text-[13px] text-[#94a3b8]">
+          <div className={`overflow-auto px-4 py-3.5 text-[13px] text-[#94a3b8] ${lateral ? 'min-h-0 flex-1' : 'max-h-[70vh]'}`}>
             {children}
           </div>
-          <div ref={rodape} className="flex flex-wrap gap-2.5 px-4 pb-3.5">
+          <div ref={rodape} className={`flex flex-wrap gap-2.5 px-4 pb-3.5 ${lateral ? 'pt-3' : ''}`}>
             {botoes.map((b) => (
               <Botao
                 key={b.id}

@@ -120,3 +120,19 @@ test('sem botão ghost, o foco vai para o primeiro habilitado', async () => {
   await u.click(screen.getByRole('button', { name: 'Salvar' }))
   expect(screen.getByRole('button', { name: 'Entendi' })).toHaveFocus()
 })
+
+test('lateral ancora o diálogo à direita sem mudar o comportamento', async () => {
+  const u = userEvent.setup()
+  const { unmount } = render(
+    <Dialogo aberto titulo="Painel" botoes={[{ id: 'b-1', texto: 'Fechar', ghost: true }]} onFechar={() => {}} lateral>
+      <p>corpo</p>
+    </Dialogo>
+  )
+  expect(screen.getByRole('dialog')).toHaveAttribute('data-lateral', 'true')
+  expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus()
+  unmount()
+
+  render(<Palco botoes={padrao(jest.fn())} />)
+  await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByRole('dialog')).not.toHaveAttribute('data-lateral')
+})

@@ -18,3 +18,5 @@ export function intervaloTxt(inicio: string | null, fim: string | null): string 
   if (!inicio || !fim) return 'sem data'
   return `${ddmm(inicio)} – ${ddmm(fim)}`
 }
+
+export const plural = (n: number, um: string, varios: string = um + 's'): string => `${n} ${n === 1 ? um : varios}`
