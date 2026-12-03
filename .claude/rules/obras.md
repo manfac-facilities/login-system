@@ -28,8 +28,8 @@ perguntar "onde fica X". Este arquivo só registra o que não está óbvio.
 - **`sincronizar/`** — tela e lógica da sincronização com o Field: `_execucao.ts`
   (337 linhas, executa a varredura), `_sincronizacao.ts` (428 linhas, planeja o
   diff), `_criterio-de-entrada.ts` (o filtro do cliente).
-- **`base/`, `diario/`, `tarefas/`** — as três abas do layout (`layout.tsx` client-side,
-  marca aba ativa por `usePathname`).
+- **`base/`, `diario/`, `tarefas/`** — telas do SPOT; a barra de dois níveis (SPOT | OBRAS) vive em
+  `_ui/navegacao-obras.tsx`, item ativo por `posicaoDaRota` (`_ui/navegacao.ts`, por `usePathname`).
 - **`importar/`** — importação manual de planilha; legado, mantido mas não é a fonte.
 - Testes ficam ao lado do código (`__tests__/` em cada subpasta), **mais** um
   `app/obras/__tests__/` de nível de módulo para `_lib/` e componentes de topo
