@@ -90,10 +90,11 @@ rolam na horizontal, como a barra de hoje.
 `etapa in ('definir','levantamento','andamento','paralisado')`.
 
 **Definições** (hoje = data de São Paulo; `dur = duracao ?? 1`, mínimo 1):
-- **Mesmos números da ficha:** `fim = fimCalc` de `derivar` (`inicio_plan + dur`), a data que a ficha mostra como "Final
-  calculado"; a OS está **vencida** quando `hoje > fim` (o mesmo dia em que `derivar` passa o atraso de zero). Assim o Quadro
-  e a ficha aberta por "Abrir ficha" nunca se contradizem. (Qual é o "último dia" de fato é a dívida B8 de `docs/DIVIDAS.md`,
-  ainda sem decisão; quando ela for decidida, muda em `derivar` e as telas novas acompanham.)
+- **Mesmos números da ficha:** `fim = fimCalc` de `derivar`, o **último dia do prazo, inclusivo: `inicio_plan + dur − 1`**
+  (OS de 1 dia que começa em 05/12 termina em 05/12), a data que a ficha mostra como "Final calculado"; a OS está
+  **vencida** quando `hoje > fim`, isto é, a partir do dia seguinte ao último dia (o mesmo dia em que `derivar` passa o
+  atraso de zero). Assim o Quadro e a ficha aberta por "Abrir ficha" nunca se contradizem. (Atualizado em 03/12 com a
+  decisão da B8: `docs/cliente/2026-12-03-decisao-b8-ultimo-dia.md`; antes o fim era `inicio_plan + dur`.)
 - **Sem equipe** = `equipe` vazia ou, após normalizar (§7), um destes: `DEFINIR`, `MANFAC` sem número (atualizado na revisão
   final, 03/12), `PRESTADOR A CONTRATAR`, `OUTRO`,
   `PRESTADOR`, `PARCEIRO`. Os dois últimos ganham o selo "prestador sem nome".
@@ -167,7 +168,7 @@ Função pura `equipeCanonica(texto)`:
 **Programação · Agenda (`/obras/programacao/agenda`):**
 - Grade equipe × **14 dias corridos** a partir de hoje (sábado e domingo com fundo mais escuro; há OS SPOT com início em fim
   de semana). Linhas: equipes que têm algo no período, prestadores em grupo próprio e "Sem equipe definida" em grupo próprio.
-- Célula: OS SPOT pelo intervalo `[início, fim]` **inclusive**, com o `fim` da ficha (atualizado na construção, 03/12) (cor por coluna do Quadro) e atividade do Field pelo dia agendado
+- Célula: OS SPOT pelo intervalo `[início, fim]` **inclusive**, com o `fim` da ficha (atualizado na construção, 03/12), que é o último dia do prazo: OS de 1 dia ocupa 1 célula (atualizado em 03/12 com a decisão da B8) (cor por coluna do Quadro) e atividade do Field pelo dia agendado
   ("Manutenção – OS XXX" ou "Obra – OS XXX", listrado). Várias OS no mesmo dia mostram a de maior valor e "+N", sem cor de
   alerta, como no mockup v3: as GLP1 e Garantias vêm em lote (ex.: MANFAC - 13 com 10 OS em 05/12) e um vermelho de
   "conflito" pintaria a grade inteira.
@@ -270,8 +271,8 @@ mensagens de estado vazio, e a decisão RLS × service role na leitura do Field 
 7. Atividade do Field de técnico MANFAC: sem vínculo com o hub = "Manutenção – OS XXX"; ligada a OS de OBRA = "Obra – OS XXX";
    ligada a OS SPOT do hub = "SPOT – OS XXX no Field", só em Equipes × obras (atualizado na revisão final, 03/12; ver §9);
    qualquer atividade de hoje que não esteja cancelada tira a equipe de "ociosa".
-8. Fim e vencimento iguais aos da ficha (`fimCalc` de `derivar`), para as telas não se contradizerem; a dívida B8 continua
-   aberta.
+8. Fim e vencimento iguais aos da ficha (`fimCalc` de `derivar`), para as telas não se contradizerem. O fim é o último dia
+   do prazo, inclusivo (`início + duração − 1`); vencida a partir do dia seguinte (atualizado em 03/12 com a decisão da B8).
 9. O selo de equipe inativa lê `equipes` no servidor com service role, depois de checar o acesso ao Obras (a RLS dela é a da
    Gestão de Frotas).
 
