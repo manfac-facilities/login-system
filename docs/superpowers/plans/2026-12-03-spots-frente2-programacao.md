@@ -108,8 +108,11 @@ finos, rótulos e textos de apoio saem dele, salvo onde a spec manda diferente (
   `derivar` usa para `fimCalc`. Igual ao "Final calculado" da ficha sempre que `duracao ≥ 1` (e `inicio_real` nulo, que é
   o caso de toda OS SPOT, spec §6). Com `duracao` nula ou 0, a ficha não mostra final e a Programação usa 1 dia (a spec
   manda `dur = duracao ?? 1`, mínimo 1).
-- **Agenda pinta os dias de trabalho: de `início` a `início + dur − 1`** (OS de 1 dia = 1 célula, como no mockup v3).
-  Ruling do coordenador (03/12): a Agenda responde "qual equipe está ocupada em qual dia", e pintar `[início, fim]` com o
+- **SUPERSEDED pelo ruling A1 do ledger (`progress.md`, 03/12): a Agenda pinta `[início, fim]` inclusive, com o `fim` da
+  ficha, igual a Quadro/Equipes/ficha (OS de 1 dia ocupa 2 células até a B8 ser decidida). O texto abaixo fica só como
+  histórico; o que vale para a Agenda é o A1.**
+  ~~**Agenda pinta os dias de trabalho: de `início` a `início + dur − 1`** (OS de 1 dia = 1 célula, como no mockup v3).~~
+  Ruling do coordenador (03/12, depois revertido pelo A1): a Agenda responde "qual equipe está ocupada em qual dia", e pintar `[início, fim]` com o
   `fim` da ficha (que é `início + dur`, dívida B8) mostraria a equipe ocupada num dia em que está livre. Cartão, filtro de
   período e vencimento continuam com o `fim` da ficha. Registrar em DIVIDAS na Task 11 que a Agenda e a ficha diferem em
   um dia até a B8 ser decidida. Só OS de Programado e Em execução entram na grade (como no mockup v3; Reprogramar fica no
@@ -826,8 +829,9 @@ it('com acesso: cria o service role uma vez e lê equipes e Field com ele', asyn
   export default function TelaAgenda(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: string; filtrosIniciais: Filtros;
     atividades: AtividadeField[] | null; inativas: string[] })      // _agenda.tsx
   ```
-  Regras: só OS de Programado e Em execução, pintadas em cada dia de trabalho, de `inicio` a `inicio + dur − 1` (o dia
-  `fim` da ficha NÃO é pintado; ver "Decisões registradas"), dentro da janela; na célula, a
+  Regras (**pintura SUPERSEDED pelo ruling A1: cada dia de `[inicio, fim]` inclusive, com o `fim` da ficha**): só OS de
+  Programado e Em execução, ~~pintadas em cada dia de trabalho, de `inicio` a `inicio + dur − 1` (o dia
+  `fim` da ficha NÃO é pintado; ver "Decisões registradas")~~, dentro da janela; na célula, a
   primeira OS que passa no filtro, pela `ordemPorValor`, vira `os` e as demais vão em `outras` (sem cor de conflito);
   `apagada` = a OS mostrada não passa no filtro; atividade do Field pelo dia (primeira + `mais`). Linhas: equipes Manfac
   com OS ou atividade na janela, prestadores com OS na janela, e a linha `a definir` do grupo "Sem equipe definida"; com
@@ -840,6 +844,7 @@ it('14 dias corridos com fim de semana', () => {
   const d = diasDaAgenda(HOJE); expect(d).toHaveLength(14); expect([d[0], d[13]]).toEqual(['2026-12-03', '2026-12-16'])
   expect(d.filter(ehFimDeSemana)).toEqual(['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13'])
 })
+// SUPERSEDED pelo ruling A1: o teste real pinta [início, fim] inclusive (dur 1 → 05 e 06/12)
 it('OS pinta só os dias de trabalho (início a início + dur − 1); Reprogramar não entra', () => {
   // OS MANFAC - 13 início 05/12 dur 1 → só a célula de 05/12 (06/12 vazia); OS de dur 3 início 07/12 → 07, 08 e 09/12;
   // OS vencida de MANFAC - 13 não aparece em célula nenhuma
@@ -1100,8 +1105,9 @@ it('subaba da Programação leva os filtros do link', async () => {
   gatilhos de autoria; verificação 9/9 `OK`; roteiro `docs/obras/2026-12-03-verificacao-batimento.sql` 13/13; antes do
   deploy; rollback no cabeçalho.
 - [ ] **Step 3: `docs/DIVIDAS.md`, seção "03/12/2026 — Obras: Programação e Batimento (`feat/spots-programacao`),
-  deixado de propósito":** a Agenda pinta os dias de trabalho (início a início + dur − 1) e o cartão mostra o `fim` da
-  ficha (início + dur), um dia de diferença até a B8 ser decidida; "ociosa" depende do
+  deixado de propósito":** ~~a Agenda pinta os dias de trabalho (início a início + dur − 1) e o cartão mostra o `fim` da
+  ficha (início + dur), um dia de diferença até a B8 ser decidida~~ (**SUPERSEDED pelo ruling A1**: a Agenda pinta
+  `[início, fim]` inclusive; a dívida registrada é "OS de 1 dia ocupa 2 células" até a B8); "ociosa" depende do
   espelho do Cockpit estar em dia (sincronização a cada 5 min; espelho parado sem erro = atividade faltando); falha ao ler
   `equipes` some com os selos de inativa sem aviso; um atalho por vez no link; filtros não passam da Programação para o
   Batimento; técnico do Field fora do padrão `MANFAC…` não conta; mais o que os revisores deixarem para depois, cada item

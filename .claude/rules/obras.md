@@ -430,10 +430,12 @@ Spec `docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md`; pl
   - O **fim** da OS é `fimDaOs`, a mesma soma do `fimCalc` da ficha (início + duração). A Agenda pinta `[início, fim]`
     inclusive, então OS de 1 dia ocupa 2 células (B8 aberta; ver `docs/DIVIDAS.md`).
   - Vínculo com o Field: `obras_obra.field_id = activities.order_id` (o `os` do hub não serve: a sincronização troca pelo "OS
-    Cliente" na DPSP). Só técnicos `MANFAC…`; atividade ligada a OS SPOT do hub é ignorada.
+    Cliente" na DPSP). Só técnicos `MANFAC…`. Atividade ligada a OS SPOT do hub vira tipo `spot` ("SPOT – OS XXX no Field"):
+    conta para "ociosa" em Equipes × obras (as datas do hub podem diferir das do Field), mas a Agenda não a pinta.
   - **Service role** só para `equipes` e Field, **depois** da porta `obras_has_access()` e só com as colunas listadas
     (`lerEquipesCadastro`, `lerAtividadesField`).
-  - Falha de leitura do Field = "sem dado do Field hoje", **nunca "ociosa"**. Equipe inativa nunca é "ociosa".
+  - Falha de leitura do Field = "sem dado do Field hoje", **nunca "ociosa"** nem "livre" na Agenda. Equipe inativa nunca é
+    "ociosa" nem "livre". O filtro de Período não esconde equipe sem OS em Equipes × obras; os demais escondem.
   - Filtros no link por `window.history.replaceState`, **não** `router.replace` (este relê o banco).
   - Equipe canônica (`equipeCanonica`) só na **exibição**; o texto gravado na OS não muda. Nada aqui grava em `obras_obra`.
   - Batimento: universo = SPOT aberta (etapa ≠ faturado/cancelado); conferência por semana (segunda de São Paulo), observação

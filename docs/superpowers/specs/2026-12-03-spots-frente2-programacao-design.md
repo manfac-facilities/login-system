@@ -94,7 +94,8 @@ rolam na horizontal, como a barra de hoje.
   calculado"; a OS está **vencida** quando `hoje > fim` (o mesmo dia em que `derivar` passa o atraso de zero). Assim o Quadro
   e a ficha aberta por "Abrir ficha" nunca se contradizem. (Qual é o "último dia" de fato é a dívida B8 de `docs/DIVIDAS.md`,
   ainda sem decisão; quando ela for decidida, muda em `derivar` e as telas novas acompanham.)
-- **Sem equipe** = `equipe` vazia ou, após normalizar (§7), um destes: `DEFINIR`, `PRESTADOR A CONTRATAR`, `OUTRO`,
+- **Sem equipe** = `equipe` vazia ou, após normalizar (§7), um destes: `DEFINIR`, `MANFAC` sem número (atualizado na revisão
+  final, 03/12), `PRESTADOR A CONTRATAR`, `OUTRO`,
   `PRESTADOR`, `PARCEIRO`. Os dois últimos ganham o selo "prestador sem nome".
 - Coluna, nesta ordem de teste:
   1. **A programar** — sem equipe ou sem `inicio_plan`;
@@ -118,7 +119,8 @@ Função pura `equipeCanonica(texto)`:
 - Apelidos decididos pelo Jose em 02/12 (`docs/cliente/2026-12-02-gestao-spots-respostas-nomes-equipes.md`): `YURI ALAN` →
   `MANFAC - 20`; `JEAN` → `MANFAC - 17`; `PARCEIRO ANDERSON` → `ANDERSON CRUZ`. Os demais nomes de prestador aparecem como
   estão (caixa alta, espaços normalizados).
-- Genéricos que contam como **sem equipe**: vazio, `DEFINIR`, `PRESTADOR A CONTRATAR`, `OUTRO`, `PRESTADOR`, `PARCEIRO`.
+- Genéricos que contam como **sem equipe**: vazio, `DEFINIR`, `MANFAC` sem número (atualizado na revisão final, 03/12),
+  `PRESTADOR A CONTRATAR`, `OUTRO`, `PRESTADOR`, `PARCEIRO`.
 - **Equipe** = canônica começando com `MANFAC - `; **Prestador** = qualquer outro nome.
 - Equipe inativa vem de `equipes.ativo = false` (comparando `equipes.codigo` canonizado): selo "cadastro: inativa" e, se
   tiver OS na Programação, "inativa com OS em campo" (tom neutro, sem julgamento).
@@ -151,12 +153,16 @@ Função pura `equipeCanonica(texto)`:
 - Bloco no topo **"Sem equipe definida"** com as OS (valor, coluna, datas).
 - Duas listas, **Equipes** e **Prestadores**, ordenadas por R$ (programado + execução). Por linha: em execução hoje (OS +
   valor), próximas programadas (até 3, com data), R$ total, reprogramar pendente.
-- Equipe sem OS SPOT em execução hoje: se tiver atividade do Field hoje que não seja SPOT (§9), mostra
-  **"Manutenção – OS XXX"** ou **"Obra – OS XXX"** (a primeira, e "+N" se houver mais); senão, **"ociosa hoje"** em laranja.
+- Equipe sem OS SPOT em execução hoje: se tiver atividade do Field hoje (§9), mostra **"Manutenção – OS XXX"**,
+  **"Obra – OS XXX"** ou (atualizado na revisão final, 03/12) **"SPOT – OS XXX no Field"** (a primeira, e "+N" se houver
+  mais); senão, **"ociosa hoje"** em laranja.
   Conta qualquer atividade de hoje que não esteja cancelada, inclusive já concluída (`done`/`reported`): a equipe trabalhou.
   "Ociosa" não se aplica a prestadores.
 - (atualizado na construção, 03/12) A lista inclui equipes **sem OS**: as ativas do cadastro `equipes` e as com atividade do Field.
   Equipe inativa nunca é "ociosa hoje".
+- (atualizado na revisão final, 03/12) O filtro de **Período** não esconde equipe sem OS (nem a linha de resumo das ociosas):
+  com "Hoje", a equipe parada é justamente o que se procura. Os demais filtros (busca, cliente, responsável, equipe, etapa,
+  valor, atalho) escondem a equipe que não tem OS que bata.
 
 **Programação · Agenda (`/obras/programacao/agenda`):**
 - Grade equipe × **14 dias corridos** a partir de hoje (sábado e domingo com fundo mais escuro; há OS SPOT com início em fim
@@ -190,10 +196,13 @@ Cada página é Server Component que lê e entrega ao componente cliente só o n
 - **Field:** `activities` agendadas de hoje a hoje+13 (data de São Paulo), `archived` falso, status ≠ `canceled`, de técnicos
   cujo `technicians.name` começa com `MANFAC`. O vínculo com o hub é **`obras_obra.field_id = activities.order_id`** (o `os`
   do hub não serve: a sincronização troca pelo "OS Cliente" nas OS da DPSP). Cada atividade vira:
-  - ligada a OS SPOT do hub → ignorada aqui (a OS já aparece pelos dados do hub);
+  - (atualizado na revisão final, 03/12) ligada a OS SPOT do hub → tipo `spot`, **"SPOT – OS XXX no Field"**: conta para
+    "ociosa" em Equipes × obras (qualquer atividade de hoje que não esteja cancelada tira de "ociosa"; aparece a primeira, com
+    "+N"), porque as datas do hub podem diferir das do Field e ignorá-la dava "ociosa hoje" falso; **a Agenda não a pinta**
+    (a OS já aparece lá pelas datas do hub);
   - ligada a OS de modalidade `obra` → **"Obra – OS XXX"**;
-  - sem vínculo → **"Manutenção – OS XXX"**, com `XXX = work_orders.field_identifier`.
-  Ao cliente vão só `{ equipeCanonica, dia, tipo: 'manutencao'|'obra', os }`. Ler no servidor com service role depois de
+  - sem vínculo → **"Manutenção – OS XXX"**, com `XXX = work_orders.field_identifier` (o mesmo XXX nos três tipos).
+  Ao cliente vão só `{ equipeCanonica, dia, tipo: 'manutencao'|'obra'|'spot', os }`. Ler no servidor com service role depois de
   checar `obras_has_access()` (padrão das rotas do ciclo), selecionando só essas colunas. Medido em 03/12: 41 atividades
   ligadas ao hub e 236 sem vínculo nos próximos 14 dias.
 - `obras_batimento_conferencia` da semana atual e `obras_batimento_nota` (§10).
@@ -259,6 +268,7 @@ mensagens de estado vazio, e a decisão RLS × service role na leitura do Field 
 6. "Conferida" vale por semana (segunda a domingo) e qualquer usuário do Obras pode conferir e desconferir; a observação é
    independente e fica até ser trocada.
 7. Atividade do Field de técnico MANFAC: sem vínculo com o hub = "Manutenção – OS XXX"; ligada a OS de OBRA = "Obra – OS XXX";
+   ligada a OS SPOT do hub = "SPOT – OS XXX no Field", só em Equipes × obras (atualizado na revisão final, 03/12; ver §9);
    qualquer atividade de hoje que não esteja cancelada tira a equipe de "ociosa".
 8. Fim e vencimento iguais aos da ficha (`fimCalc` de `derivar`), para as telas não se contradizerem; a dívida B8 continua
    aberta.
