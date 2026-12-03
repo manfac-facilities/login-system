@@ -129,7 +129,7 @@ describe('sdd-sql-obras-batimento.sql', () => {
     const iBegin = sql.indexOf('\nbegin;')
     expect(iBegin).toBeGreaterThan(0)
     const cabecalho = sql.slice(0, iBegin)
-    expect(cabecalho).toMatch(/ESTADO: NÃO APLICADO/)
+    expect(cabecalho).toMatch(/ESTADO: (NÃO APLICADO|APLICADO em d{2}/d{2}/d{4})/)
     expect(cabecalho).toMatch(/iyytcavcgukfjnjjrerx/)
     expect(cabecalho).toMatch(/RESUMO: 13\/13 OK/)
     expect(cabecalho).toMatch(/ROLLBACK \(só depois de reverter o app\)/)

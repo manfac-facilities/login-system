@@ -3,7 +3,7 @@
 -- Spec: docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md §10.
 -- Plano: docs/superpowers/plans/2026-12-03-spots-frente2-programacao.md, Task 1.
 --
--- ESTADO: NÃO APLICADO.
+-- ESTADO: APLICADO em 03/12/2026 pelo Jose (verificação 9/9 OK conferida no banco no mesmo dia).
 -- Como aplicar: à mão no SQL Editor, projeto iyytcavcgukfjnjjrerx, ANTES do deploy do app, e só
 -- depois de o roteiro docs/obras/2026-12-03-verificacao-batimento.sql (traz esta migration dentro
 -- da transação e desfaz tudo no fim) terminar em "RESUMO: 13/13 OK".
