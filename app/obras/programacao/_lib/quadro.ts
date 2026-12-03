@@ -1,5 +1,13 @@
 import { COLUNAS, obraGrande, ordemPorValor, semValor, somaValor, type Coluna, type OsSpot } from './classificacao'
+import { ddmm, plural } from './formato'
 import { emExecucaoHoje, proximasProgramadas } from './ocupacao'
+
+/** Spec §6: só em Reprogramar, "venceu há N dias" (hoje > fim) ou "prazo até dd/mm" (paralisada no prazo); senão ''. Cartão e painel usam esta. */
+export function textoPrazo(o: OsSpot): string {
+  if (o.coluna !== 'reprogramar') return ''
+  if (o.vencidaHa > 0) return `venceu há ${plural(o.vencidaHa, 'dia')}`
+  return o.fim ? `prazo até ${ddmm(o.fim)}` : ''
+}
 
 export type ColunaQuadro = { coluna: Coluna; nome: string; oss: OsSpot[]; quantidade: number; valor: number; ocultas: number }
 type Total = { valor: number; quantidade: number }

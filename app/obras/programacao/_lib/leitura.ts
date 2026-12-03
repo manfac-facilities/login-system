@@ -48,6 +48,7 @@ export async function lerBaseSpot(
   for (const r of remarcacoes.data) porObra.set(r.obra_id, (porObra.get(r.obra_id) ?? 0) + 1)
 
   // Sem o cadastro de pessoas a tela mostra a chave do responsável no lugar do nome: perde só o rótulo, nenhum número.
+  if (pessoas.error || !pessoas.data) console.error('[obras/programacao] falha ao ler obras_pessoa:', pessoas.error?.message ?? 'sem dados')
   const mapa: MapaResp = {}
   for (const p of (pessoas.data ?? []) as { chave: string; nome: string; iniciais: string | null }[]) {
     mapa[p.chave] = { nome: p.nome, iniciais: p.iniciais }
@@ -59,7 +60,10 @@ export async function lerBaseSpot(
 /** Cadastro de equipes em nome canônico: `ativo = true` e `ativo = false`. Service role (a RLS de `equipes` é a da Gestão de Frotas). */
 export async function lerEquipesCadastro(admin: SupabaseClient): Promise<{ ativas: string[]; inativas: string[] } | null> {
   const { data, error } = await admin.from('equipes').select('codigo, ativo')
-  if (error || !data) return null
+  if (error || !data) {
+    console.error('[obras/programacao] falha ao ler o cadastro de equipes:', error?.message ?? 'sem dados')
+    return null
+  }
   const linhas = data as { codigo: string | null; ativo: boolean | null }[]
   return { ativas: equipesAtivas(linhas), inativas: equipesInativas(linhas) }
 }
@@ -78,7 +82,7 @@ const primeiro = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(
 /**
  * Atividades do Field das equipes Manfac de `hoje` a `hoje + 13` (dias de São Paulo), já no formato que vai ao
  * navegador. `activities` pelo service role (a RLS é a do Cockpit); o vínculo com o hub (`field_id`, `modalidade`)
- * pela sessão. Qualquer erro: `null`.
+ * pela sessão. Qualquer erro: `null` (e a mensagem do PostgREST no log do servidor).
  */
 export async function lerAtividadesField(admin: SupabaseClient, sb: SupabaseClient, hoje: string): Promise<AtividadeField[] | null> {
   const [atividades, vinculo] = await Promise.all([
@@ -99,7 +103,10 @@ export async function lerAtividadesField(admin: SupabaseClient, sb: SupabaseClie
       return (estavel ? q.order('id') : q).range(de, ate) as never
     }),
   ])
-  if (atividades.error || !atividades.data || vinculo.error || !vinculo.data) return null
+  if (atividades.error || !atividades.data || vinculo.error || !vinculo.data) {
+    console.error('[obras/programacao] falha ao ler as atividades do Field (ou o vínculo field_id):', (atividades.error ?? vinculo.error)?.message ?? 'sem dados')
+    return null
+  }
 
   const modalidadePorFieldId = new Map(vinculo.data.map((v) => [v.field_id, v.modalidade]))
   const linhas: LinhaAtividadeField[] = atividades.data.map((a) => ({

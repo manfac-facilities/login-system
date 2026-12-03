@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { FILTROS_VAZIOS } from '../_lib/filtros'
 import type { AtividadeField } from '../_lib/field'
 import TelaEquipes from '../equipes/_equipes'
@@ -64,6 +64,29 @@ it('equipe inativa sem execução mostra "cadastro: inativa" e nunca "ociosa hoj
   render(<TelaEquipes oss={[osDeTeste({ equipe: 'MANFAC - 21', inicio_plan: '2026-12-08' })]} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} ativas={[]} inativas={['MANFAC - 21']} />)
   expect(screen.getByText('cadastro: inativa')).toBeInTheDocument()
   expect(screen.queryByText('ociosa hoje')).toBeNull()
+})
+
+it('Período "hoje" não esconde equipe sem OS: a ociosa do cadastro e a de OS futura ficam, com a linha de resumo; outro filtro esconde', () => {
+  const futura = osDeTeste({ equipe: 'MANFAC - 4', inicio_plan: '2026-12-08', loja: 'LOJA FUTURA 4' })
+  const emCampo = osDeTeste({ equipe: 'MANFAC - 23', loja: 'LOJA EM CAMPO', cliente: 'D1000' })
+  const comPeriodo = (filtros: Partial<typeof FILTROS_VAZIOS>) =>
+    render(<TelaEquipes oss={[futura, emCampo]} pessoas={{}} hoje={HOJE} filtrosIniciais={{ ...FILTROS_VAZIOS, ...filtros }} atividades={[]} ativas={['MANFAC - 12']} inativas={[]} />)
+
+  // o nome da equipe também aparece nas opções do filtro: procura só dentro da seção Equipes
+  const secao = () => screen.getByRole('heading', { name: /^Equipes/ }).closest('section') as HTMLElement
+
+  const { unmount } = comPeriodo({ periodo: 'hoje' })
+  expect(within(secao()).getByText('MANFAC - 12')).toBeInTheDocument()
+  expect(within(secao()).getByText('MANFAC - 4')).toBeInTheDocument()
+  expect(within(secao()).getAllByText('ociosa hoje')).toHaveLength(2)
+  expect(screen.getByText(/2 equipes sem OS de SPOT em execução e sem atividade do Field hoje/).closest('p')).toHaveTextContent('MANFAC - 4, MANFAC - 12.')
+  unmount()
+
+  comPeriodo({ periodo: 'hoje', cliente: 'D1000' })
+  expect(within(secao()).queryByText('MANFAC - 12')).toBeNull()
+  expect(within(secao()).queryByText('MANFAC - 4')).toBeNull()
+  expect(screen.queryByText('ociosa hoje')).toBeNull()
+  expect(within(secao()).getByText('MANFAC - 23')).toBeInTheDocument()
 })
 
 it('filtro "sem equipe definida" esconde as listas Equipes e Prestadores e mantém o bloco', () => {

@@ -23,6 +23,9 @@ export type LinhaEquipe = {
 /**
  * Spec §8. "Em execução hoje" para decidir ociosa olha TODAS as OS da equipe; as listas e o total, só as filtradas.
  * Equipe inativa nunca é ociosa. Atividades `null` (leitura do Field falhou): nunca `ociosa`, vira `semDadoDoField`. Prestador nunca é ocioso.
+ * Qualquer atividade de hoje conta para "ociosa", inclusive a `'spot'` (ligada a OS SPOT do hub com datas diferentes no Field).
+ * `filtroAtivo` = algum filtro ligado **além do Período**: só ele esconde equipe sem OS que bata; o Período sozinho não
+ * esconde (a equipe parada hoje é justamente o que ele procura). Quem chama tira o Período da conta.
  */
 export function montarEquipesObras(p: {
   todas: OsSpot[]

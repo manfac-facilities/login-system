@@ -7,7 +7,7 @@ import { moeda, nomeEtapa } from '../../_lib/tipos'
 import type { MapaResp } from '../../_lib/responsavel'
 import { COLUNAS, obraGrande, type OsSpot } from '../_lib/classificacao'
 import { ddmm, plural } from '../_lib/formato'
-import { agendaDaEquipe } from '../_lib/quadro'
+import { agendaDaEquipe, textoPrazo } from '../_lib/quadro'
 import EquipeOs from './equipe-os'
 
 const SELO = 'rounded border border-[#1e3a5f] bg-[#0a1628] px-1.5 py-px text-xs text-[#c3cfdf]'
@@ -16,7 +16,7 @@ const SELO = 'rounded border border-[#1e3a5f] bg-[#0a1628] px-1.5 py-px text-xs 
 export function situacoes(o: OsSpot): string[] {
   const s: string[] = []
   if (o.etapa === 'paralisado') s.push('paralisada')
-  if (o.coluna === 'reprogramar') s.push(o.vencidaHa > 0 ? `venceu há ${plural(o.vencidaHa, 'dia')}` : o.fim ? `prazo até ${ddmm(o.fim)}` : '')
+  s.push(textoPrazo(o))
   if (o.remarcacoes > 0) s.push(`remarcada ${o.remarcacoes}×`)
   return s.filter(Boolean)
 }

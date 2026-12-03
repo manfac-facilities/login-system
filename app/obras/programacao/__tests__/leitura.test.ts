@@ -88,7 +88,8 @@ describe('lerBaseSpot', () => {
     expect('data' in r && r.data.oss.map((o) => o.etapa)).toEqual(['pendFat'])
   })
 
-  it('erro nas OS ou nas remarcações devolve erro, sem números; erro nas pessoas devolve mapa vazio', async () => {
+  it('erro nas OS ou nas remarcações devolve erro, sem números; erro nas pessoas devolve mapa vazio e loga no servidor', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
     const semOs = await lerBaseSpot(fake(tabelasBase({ obras_obra: falha })).sb, 'programacao', HOJE)
     expect(semOs).toEqual({ error: 'Falha ao ler as OS SPOT: boom' })
     expect('data' in semOs).toBe(false)
@@ -100,6 +101,8 @@ describe('lerBaseSpot', () => {
     const semPessoas = await lerBaseSpot(fake(tabelasBase({ obras_pessoa: falha })).sb, 'programacao', HOJE)
     expect('data' in semPessoas && semPessoas.data.pessoas).toEqual({})
     expect('data' in semPessoas && semPessoas.data.oss.map((o) => o.remarcacoes)).toEqual([2, 0])
+    expect(log).toHaveBeenCalledWith('[obras/programacao] falha ao ler obras_pessoa:', 'boom')
+    log.mockRestore()
   })
 })
 
@@ -110,7 +113,10 @@ describe('lerEquipesCadastro', () => {
     expect(admin.chamadas.equipes).toContainEqual(['select', 'codigo, ativo'])
     expect(Object.keys(admin.chamadas)).toEqual(['equipes'])
 
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
     expect(await lerEquipesCadastro(fake({ equipes: falha }).sb)).toBeNull()
+    expect(log).toHaveBeenCalledWith('[obras/programacao] falha ao ler o cadastro de equipes:', 'boom')
+    log.mockRestore()
   })
 })
 
@@ -146,7 +152,7 @@ describe('lerAtividadesField', () => {
     expect(Object.keys(chamadasSessao)).toEqual(['obras_obra'])
   })
 
-  it('Field: atividade de OS SPOT do hub some, de OBRA vira "obra", sem vínculo vira "manutencao"', async () => {
+  it('Field: atividade de OS SPOT do hub vira "spot", de OBRA vira "obra", sem vínculo vira "manutencao"', async () => {
     const admin = fake({
       activities: ok([
         atividade('1', 'W1', '111'),
@@ -157,10 +163,12 @@ describe('lerAtividadesField', () => {
     const sessao = fake({ obras_obra: ok([{ field_id: 'W1', modalidade: 'spot' }, { field_id: 'W2', modalidade: 'obra' }]) })
     const r = await lerAtividadesField(admin.sb, sessao.sb, HOJE)
     expect(r).toEqual([
+      { equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'spot', os: '111' },
       { equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'obra', os: '222' },
       { equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'manutencao', os: '333' },
     ])
     expect(r!.map((a) => Object.keys(a).sort())).toEqual([
+      ['dia', 'equipe', 'os', 'tipo'],
       ['dia', 'equipe', 'os', 'tipo'],
       ['dia', 'equipe', 'os', 'tipo'],
     ])
@@ -176,11 +184,15 @@ describe('lerAtividadesField', () => {
     expect(r).toEqual([{ equipe: 'MANFAC - 6', dia: '2026-12-05', tipo: 'manutencao', os: '999' }])
   })
 
-  it('Field: erro em activities ou no vínculo devolve null (nunca lista vazia)', async () => {
+  it('Field: erro em activities ou no vínculo devolve null (nunca lista vazia) e loga no servidor', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
     const vinculo = fake({ obras_obra: ok([]) })
     expect(await lerAtividadesField(fake({ activities: falha }).sb, vinculo.sb, HOJE)).toBeNull()
 
     const atividades = fake({ activities: ok([atividade('1', 'W1', '111')]) })
     expect(await lerAtividadesField(atividades.sb, fake({ obras_obra: falha }).sb, HOJE)).toBeNull()
+    expect(log).toHaveBeenCalledTimes(2)
+    expect(log).toHaveBeenCalledWith('[obras/programacao] falha ao ler as atividades do Field (ou o vínculo field_id):', 'boom')
+    log.mockRestore()
   })
 })

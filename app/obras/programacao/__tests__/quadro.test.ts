@@ -1,5 +1,12 @@
-import { montarQuadro, obrasGrandesParadas, agendaDaEquipe } from '../_lib/quadro'
+import { montarQuadro, obrasGrandesParadas, agendaDaEquipe, textoPrazo } from '../_lib/quadro'
 import { HOJE, osDeTeste } from './fixtures/os'
+
+it('textoPrazo: só em Reprogramar; "venceu há N dias" ou, paralisada no prazo, "prazo até dd/mm"', () => {
+  expect(textoPrazo(osDeTeste({ inicio_plan: '2026-11-26', duracao: 5 }))).toBe('venceu há 2 dias')
+  expect(textoPrazo(osDeTeste({ inicio_plan: '2026-11-30', duracao: 2 }))).toBe('venceu há 1 dia')
+  expect(textoPrazo(osDeTeste({ etapa: 'paralisado', inicio_plan: '2026-12-02', duracao: 5 }))).toBe('prazo até 07/12')
+  expect(textoPrazo(osDeTeste({ inicio_plan: '2026-12-02', duracao: 5 }))).toBe('')
+})
 
 it('quatro colunas na ordem da tela, com quantidade e soma de todas (inclusive as ocultas)', () => {
   const q = montarQuadro(

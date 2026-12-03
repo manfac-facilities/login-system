@@ -82,6 +82,18 @@ it('com filtro: só linhas com OS que batem; OS que não batem ficam apagadas', 
   expect(cel(d, 'MANFAC - 23', '2026-12-08')).toMatchObject({ apagada: true })
 })
 
+it('atividade "spot" (ligada a OS SPOT do hub) não é pintada nem cria linha; manutenção e obra seguem', () => {
+  const atividades: AtividadeField[] = [
+    { equipe: 'MANFAC - 9', dia: '2026-12-04', tipo: 'spot', os: '3318426' },
+    { equipe: 'MANFAC - 3', dia: '2026-12-05', tipo: 'spot', os: '1' },
+    { equipe: 'MANFAC - 3', dia: '2026-12-06', tipo: 'obra', os: '2' },
+  ]
+  const r = montarAgenda({ ...base, atividades, todas: [osDeTeste({ equipe: 'MANFAC - 3', inicio_plan: '2026-12-08' })] })
+  expect(linha(r, 'MANFAC - 9')).toBeUndefined()
+  expect(cel(r, 'MANFAC - 3', '2026-12-05')!.atividade).toBeNull()
+  expect(cel(r, 'MANFAC - 3', '2026-12-06')!.atividade).toEqual({ rotulo: 'Obra – OS 2', mais: 0 })
+})
+
 it('equipe inativa é marcada na linha', () => {
   const r = montarAgenda({ ...base, inativas: ['MANFAC - 21'], todas: [osDeTeste({ equipe: 'MANFAC - 21', inicio_plan: '2026-12-05' })] })
   expect(linha(r, 'MANFAC - 21')!.inativa).toBe(true)

@@ -14,6 +14,12 @@ it('prestador aparece como está, em caixa alta e espaços normalizados', () => 
 })
 it('sem equipe e prestador sem nome', () => {
   for (const t of ['', 'DEFINIR', 'PRESTADOR A CONTRATAR', 'OUTRO', 'PRESTADOR', 'PARCEIRO']) expect(ehSemEquipe(t)).toBe(true)
+  // "MANFAC" sem número não diz qual equipe: genérico, como DEFINIR (não é equipe nem prestador sem nome)
+  for (const t of ['MANFAC', ' manfac ']) {
+    expect(ehSemEquipe(equipeCanonica(t))).toBe(true)
+    expect(ehEquipeManfac(equipeCanonica(t))).toBe(false)
+    expect(ehPrestadorSemNome(equipeCanonica(t))).toBe(false)
+  }
   expect(ehSemEquipe('PARCEIRO ERLI')).toBe(false)
   expect(ehPrestadorSemNome('PARCEIRO')).toBe(true); expect(ehPrestadorSemNome('DEFINIR')).toBe(false)
   expect(ehEquipeManfac('MANFAC - 20')).toBe(true); expect(ehEquipeManfac('ANDERSON CRUZ')).toBe(false)

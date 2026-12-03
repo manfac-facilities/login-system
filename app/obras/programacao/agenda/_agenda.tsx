@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Dialogo from '../../_ui/dialogo'
 import { moeda } from '../../_lib/tipos'
 import type { MapaResp } from '../../_lib/responsavel'
-import { montarAgenda, type CelulaAgenda, type LinhaAgenda } from '../_lib/agenda'
+import { ehFimDeSemana, montarAgenda, type CelulaAgenda, type LinhaAgenda } from '../_lib/agenda'
 import type { OsSpot } from '../_lib/classificacao'
 import { ehEquipeManfac } from '../_lib/equipes'
 import type { AtividadeField } from '../_lib/field'
@@ -17,7 +17,6 @@ import { useFiltros } from '../_ui/use-filtros'
 const MUTED = 'text-sm text-[#94a3b8]'
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const diaDaSemana = (dia: string) => DIAS_SEMANA[new Date(`${dia}T00:00:00Z`).getUTCDay()]
-const fimDeSemana = (dia: string) => diaDaSemana(dia) === 'sáb' || diaDaSemana(dia) === 'dom'
 const FDS = 'bg-[#071223]'
 const FIELD = 'bg-[repeating-linear-gradient(135deg,#1b3a63_0_6px,#14305a_6px_12px)] text-[#c3cfdf]'
 
@@ -36,9 +35,10 @@ function Chip({ o, apagada, onAbrir }: { o: OsSpot; apagada: boolean; onAbrir: (
   )
 }
 
-function Celula({ c, nome, span, onAbrir, onMais }: { c: CelulaAgenda; nome: string; span: number; onAbrir: (o: OsSpot) => void; onMais: (c: CelulaAgenda) => void }) {
-  const livre = !c.os && !c.atividade && ehEquipeManfac(nome)
-  const fds = span === 1 && fimDeSemana(c.dia)
+/** "livre" só com o dado do Field em mãos (`fieldOk`) e nunca em equipe inativa: falta de dado não é folga. */
+function Celula({ c, nome, inativa, fieldOk, span, onAbrir, onMais }: { c: CelulaAgenda; nome: string; inativa: boolean; fieldOk: boolean; span: number; onAbrir: (o: OsSpot) => void; onMais: (c: CelulaAgenda) => void }) {
+  const livre = fieldOk && !inativa && !c.os && !c.atividade && ehEquipeManfac(nome)
+  const fds = span === 1 && ehFimDeSemana(c.dia)
   return (
     <td
       colSpan={span > 1 ? span : undefined}
@@ -74,7 +74,7 @@ function agrupar(l: LinhaAgenda): { c: CelulaAgenda; span: number }[] {
   for (const c of l.celulas) {
     const ult = out[out.length - 1]
     const sozinha = (x: CelulaAgenda) => !!x.os && !x.outras.length && !x.atividade
-    const junta = ult && sozinha(c) && sozinha(ult.c) && ult.c.os?.id === c.os?.id && ult.c.apagada === c.apagada && fimDeSemana(ult.c.dia) === fimDeSemana(c.dia)
+    const junta = ult && sozinha(c) && sozinha(ult.c) && ult.c.os?.id === c.os?.id && ult.c.apagada === c.apagada && ehFimDeSemana(ult.c.dia) === ehFimDeSemana(c.dia)
     if (junta) ult.span += 1
     else out.push({ c, span: 1 })
   }
@@ -102,8 +102,8 @@ export default function TelaAgenda(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: 
         <span className="flex items-center gap-1"><i className="inline-block h-3 w-[18px] rounded-sm bg-[#1d4ea3]" />OS com valor</span>
         <span className="flex items-center gap-1"><i className="inline-block h-3 w-[18px] rounded-sm border border-[#20406f] bg-[#13284d]" />OS sem valor</span>
         <span className="flex items-center gap-1"><i className="inline-block h-3 w-1 bg-[#22c55e]" />em execução</span>
-        <span className="flex items-center gap-1"><i className={`inline-block h-3 w-[18px] rounded-sm ${FIELD}`} />Manutenção no Field</span>
-        <span className="flex items-center gap-1"><i className="inline-block h-3 w-[18px] rounded-sm border border-dashed border-[#f05a28]" />livre</span>
+        <span className="flex items-center gap-1"><i className={`inline-block h-3 w-[18px] rounded-sm ${FIELD}`} />Manutenção ou obra no Field</span>
+        {p.atividades !== null ? <span className="flex items-center gap-1"><i className="inline-block h-3 w-[18px] rounded-sm border border-dashed border-[#f05a28]" />livre</span> : null}
         <span>Com filtro ligado, só aparecem as equipes com OS que batem; as outras OS delas ficam apagadas.</span>
       </div>
 
@@ -124,8 +124,8 @@ export default function TelaAgenda(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: 
                     key={d}
                     scope="col"
                     data-dia={d}
-                    data-fim-de-semana={fimDeSemana(d) ? 'true' : undefined}
-                    className={`border-b border-[#1e3a5f] px-2 py-2 text-left text-sm font-medium text-[#94a3b8] ${fimDeSemana(d) ? FDS : 'bg-[#0d2050]'} ${i === 0 ? 'shadow-[inset_0_-3px_0_#f05a28]' : ''}`}
+                    data-fim-de-semana={ehFimDeSemana(d) ? 'true' : undefined}
+                    className={`border-b border-[#1e3a5f] px-2 py-2 text-left text-sm font-medium text-[#94a3b8] ${ehFimDeSemana(d) ? FDS : 'bg-[#0d2050]'} ${i === 0 ? 'shadow-[inset_0_-3px_0_#f05a28]' : ''}`}
                   >
                     <span className="font-semibold text-[#e8eef7]">{i === 0 ? 'hoje' : diaDaSemana(d)}</span> {ddmm(d)}
                   </th>
@@ -146,7 +146,7 @@ export default function TelaAgenda(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: 
                       {l.inativa ? <small className="block text-xs font-normal text-[#94a3b8]">cadastro: inativa</small> : null}
                     </th>
                     {agrupar(l).map(({ c, span }) => (
-                      <Celula key={c.dia} c={c} nome={l.nome} span={span} onAbrir={(o) => setAberta(o.id)} onMais={(cel) => setMaisDe({ nome: l.nome, c: cel })} />
+                      <Celula key={c.dia} c={c} nome={l.nome} inativa={l.inativa} fieldOk={p.atividades !== null} span={span} onAbrir={(o) => setAberta(o.id)} onMais={(cel) => setMaisDe({ nome: l.nome, c: cel })} />
                     ))}
                   </tr>
                 ))}

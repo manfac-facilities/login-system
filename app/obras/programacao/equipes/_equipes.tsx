@@ -7,7 +7,7 @@ import type { MapaResp } from '../../_lib/responsavel'
 import { COLUNAS, somaValor, type OsSpot } from '../_lib/classificacao'
 import { montarEquipesObras, type LinhaEquipe } from '../_lib/equipes-obras'
 import type { AtividadeField } from '../_lib/field'
-import { SEM_EQUIPE_DEFINIDA, type Filtros } from '../_lib/filtros'
+import { SEM_EQUIPE_DEFINIDA, filtroAtivo, type Filtros } from '../_lib/filtros'
 import { ddmm, intervaloTxt, plural } from '../_lib/formato'
 import BarraFiltros from '../_ui/barra-filtros'
 import EquipeOs from '../_ui/equipe-os'
@@ -108,7 +108,9 @@ function Secao({ titulo, linhas, descricao, onAbrir }: { titulo: string; linhas:
 export default function TelaEquipes(p: { oss: OsSpot[]; pessoas: MapaResp; hoje: string; filtrosIniciais: Filtros; atividades: AtividadeField[] | null; ativas: string[]; inativas: string[] }) {
   const f = useFiltros(p.oss, p.filtrosIniciais, p.hoje)
   const [aberta, setAberta] = useState<string | null>(null)
-  const m = montarEquipesObras({ todas: p.oss, passa: f.passa, filtroAtivo: f.ativo, atividades: p.atividades, ativas: p.ativas, inativas: p.inativas, hoje: p.hoje })
+  // O Período não esconde equipe sem OS (spec §8); os demais filtros escondem.
+  const alemDoPeriodo = filtroAtivo({ ...f.filtros, periodo: '', de: '', ate: '' })
+  const m = montarEquipesObras({ todas: p.oss, passa: f.passa, filtroAtivo: alemDoPeriodo, atividades: p.atividades, ativas: p.ativas, inativas: p.inativas, hoje: p.hoje })
   const abrir = (o: OsSpot) => setAberta(o.id)
   const soSemEquipe = f.filtros.equipe === SEM_EQUIPE_DEFINIDA
   const equipeEscolhida = f.filtros.equipe !== '' && !soSemEquipe
@@ -128,7 +130,7 @@ export default function TelaEquipes(p: { oss: OsSpot[]; pessoas: MapaResp; hoje:
           <h2 className="text-base font-semibold text-[#e8eef7]">
             Sem equipe definida <small className="text-[#94a3b8]">{plural(m.semEquipe.length, 'OS', 'OS')} · {moeda(somaValor(m.semEquipe))}</small>
           </h2>
-          <p className={MUTED}>Equipe vazia, DEFINIR, PRESTADOR A CONTRATAR, OUTRO, ou prestador genérico sem nome (PRESTADOR, PARCEIRO).</p>
+          <p className={MUTED}>Equipe vazia, DEFINIR, MANFAC sem número, PRESTADOR A CONTRATAR, OUTRO, ou prestador genérico sem nome (PRESTADOR, PARCEIRO).</p>
           {m.semEquipe.length ? (
             <ul className="mt-2 grid gap-2 md:grid-cols-2">
               {m.semEquipe.map((o) => (

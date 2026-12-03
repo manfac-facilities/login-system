@@ -49,6 +49,17 @@ it('sem dado do Field, avisa acima da grade e nunca afirma livre por falta de da
   expect(screen.getByText('sem dado do Field hoje')).toBeInTheDocument()
   expect(screen.queryByText(/Manutenção – OS/)).toBeNull()
   expect(screen.queryByRole('rowheader', { name: 'MANFAC - 9' })).toBeNull()
+  // MANFAC - 13 e MANFAC - 3 estão na grade com dias vazios: sem o Field, nenhum deles vira "livre"
+  expect(screen.getByRole('rowheader', { name: 'MANFAC - 3' })).toBeInTheDocument()
+  expect(screen.queryByText('livre')).toBeNull()
+})
+
+it('equipe inativa nunca mostra "livre", mesmo com o Field em dia', () => {
+  render(<TelaAgenda oss={OSS} pessoas={{}} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} atividades={[]} inativas={['MANFAC - 3']} />)
+  const linha = (n: string) => screen.getByRole('rowheader', { name: new RegExp(`^${n}`) }).closest('tr') as HTMLElement
+  expect(within(linha('MANFAC - 3')).getByText('cadastro: inativa')).toBeInTheDocument()
+  expect(within(linha('MANFAC - 3')).queryByText('livre')).toBeNull()
+  expect(within(linha('MANFAC - 13')).getAllByText('livre').length).toBeGreaterThan(0)
 })
 
 it('com Field ok não avisa; grupos aparecem na ordem Equipes depois Prestadores', () => {

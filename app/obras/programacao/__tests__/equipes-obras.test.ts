@@ -21,6 +21,13 @@ it('atividade de hoje (inclusive concluída) tira de ociosa e mostra a primeira 
   expect(r.ociosas).toEqual([])
 })
 
+it('só atividade ligada a OS SPOT do hub hoje (datas do hub diferentes): não é ociosa e mostra "SPOT – OS XXX no Field"', () => {
+  const atividades: AtividadeField[] = [{ equipe: 'MANFAC - 9', dia: HOJE, tipo: 'spot', os: '3318426' }]
+  const r = montarEquipesObras({ ...base, atividades, todas: [osDeTeste({ equipe: 'MANFAC - 9', inicio_plan: '2026-12-05' })] })
+  expect(r.equipes[0]).toMatchObject({ nome: 'MANFAC - 9', ociosa: false, hojeFora: { rotulo: 'SPOT – OS 3318426 no Field', mais: 0 } })
+  expect(r.ociosas).toEqual([])
+})
+
 it('sem dado do Field: nunca "ociosa"', () => {
   const r = montarEquipesObras({ ...base, atividades: null, todas: [osDeTeste({ equipe: 'MANFAC - 9', inicio_plan: '2026-12-05' })] })
   expect(r.equipes[0]).toMatchObject({ ociosa: false, semDadoDoField: true, hojeFora: null })

@@ -6,8 +6,8 @@ import { moeda } from '../_lib/tipos'
 import type { MapaResp } from '../_lib/responsavel'
 import { obraGrande, type OsSpot } from './_lib/classificacao'
 import type { Filtros } from './_lib/filtros'
-import { ddmm, intervaloTxt, plural } from './_lib/formato'
-import { montarQuadro, obrasGrandesParadas, type ObraGrandeParada } from './_lib/quadro'
+import { ddmm, intervaloTxt } from './_lib/formato'
+import { montarQuadro, obrasGrandesParadas, textoPrazo, type ObraGrandeParada } from './_lib/quadro'
 import BarraFiltros from './_ui/barra-filtros'
 import EquipeOs from './_ui/equipe-os'
 import PainelOs from './_ui/painel-os'
@@ -24,7 +24,7 @@ const COR_COLUNA = { aprogramar: '#d9a48c', reprogramar: '#f05a28', programado: 
 function Cartao({ o, pessoas, onAbrir }: { o: OsSpot; pessoas: MapaResp; onAbrir: () => void }) {
   const grande = obraGrande(o) && (o.coluna === 'reprogramar' || o.coluna === 'aprogramar')
   const reprog = o.coluna === 'reprogramar'
-  const prazo = reprog ? (o.vencidaHa > 0 ? `venceu há ${plural(o.vencidaHa, 'dia')}` : o.fim ? `prazo até ${ddmm(o.fim)}` : '') : ''
+  const prazo = textoPrazo(o)
   return (
     <button
       type="button"

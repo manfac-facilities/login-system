@@ -1,6 +1,7 @@
 /** Equipes e prestadores: nome canônico e ordem (só exibição). Spec §7. */
 
-const SEM_EQUIPE = ['DEFINIR', 'PRESTADOR A CONTRATAR', 'OUTRO', 'PRESTADOR', 'PARCEIRO']
+// 'MANFAC' sem número não diz qual equipe: conta como genérico, igual a DEFINIR (revisão final, 03/12).
+const SEM_EQUIPE = ['DEFINIR', 'MANFAC', 'PRESTADOR A CONTRATAR', 'OUTRO', 'PRESTADOR', 'PARCEIRO']
 const APELIDOS: Record<string, string> = {
   'YURI ALAN': 'MANFAC - 20',
   JEAN: 'MANFAC - 17',

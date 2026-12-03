@@ -2,7 +2,11 @@ import { atividadesDoDia, mapearAtividadesField, rotuloAtividade, type Atividade
 
 const vinc = new Map<string, 'spot' | 'obra'>([['W-SPOT', 'spot'], ['W-OBRA', 'obra']])
 const L = (o: Partial<LinhaAtividadeField> = {}): LinhaAtividadeField => ({ order_id: 'W-X', scheduled_at: '2026-12-03T12:00:00Z', tecnico: 'MANFAC-1', identificador: '3141859', ...o })
-it('ligada a OS SPOT do hub é ignorada', () => expect(mapearAtividadesField([L({ order_id: 'W-SPOT' })], vinc)).toEqual([]))
+it('ligada a OS SPOT do hub vira "spot" com o identificador do Field e o rótulo "SPOT – OS XXX no Field"', () => {
+  const r = mapearAtividadesField([L({ order_id: 'W-SPOT', identificador: '3318426' })], vinc)
+  expect(r).toEqual([{ equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'spot', os: '3318426' }])
+  expect(rotuloAtividade(r[0])).toBe('SPOT – OS 3318426 no Field')
+})
 it('ligada a OBRA vira "obra"; sem vínculo vira "manutencao" com o identificador do Field', () => {
   expect(mapearAtividadesField([L({ order_id: 'W-OBRA', identificador: '777' })], vinc)).toEqual([{ equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'obra', os: '777' }])
   expect(mapearAtividadesField([L()], vinc)).toEqual([{ equipe: 'MANFAC - 1', dia: '2026-12-03', tipo: 'manutencao', os: '3141859' }])
