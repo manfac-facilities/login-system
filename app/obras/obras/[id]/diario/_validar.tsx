@@ -155,8 +155,9 @@ export default function ValidarDiario({
       {previa && previaHtml !== null ? (
         <div className="flex flex-col gap-1">
           <p className="text-xs text-[#5a7380]">
-            Prévia do e-mail do cliente com o que está salvo. Os percentuais ainda não incluem o avanço de hoje — ele
-            entra no cronograma na validação.
+            {rascunho
+              ? 'Prévia do e-mail do cliente com o que está salvo. Os percentuais ainda não incluem o avanço de hoje — ele entra no cronograma na validação.'
+              : 'Prévia de como o e-mail sai agora. Os percentuais são os do cronograma no momento do envio.'}
           </p>
           <iframe
             title="Prévia do e-mail do cliente"

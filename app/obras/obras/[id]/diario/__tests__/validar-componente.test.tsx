@@ -108,6 +108,23 @@ describe('ValidarDiario', () => {
     expect(screen.getByText(/2 destinatário\(s\) ainda não receberam/)).toBeInTheDocument()
   })
 
+  const FRASE_RASCUNHO = /Os percentuais ainda não incluem o avanço de hoje/
+  const FRASE_JA_APLICADO = 'Prévia de como o e-mail sai agora. Os percentuais são os do cronograma no momento do envio.'
+
+  it('prévia em rascunho: avisa que o avanço de hoje ainda não entrou nos percentuais', () => {
+    montar({ estado: 'rascunho' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    expect(screen.getByText(FRASE_RASCUNHO)).toBeInTheDocument()
+    expect(screen.queryByText(FRASE_JA_APLICADO)).not.toBeInTheDocument()
+  })
+
+  it.each(['validado', 'enviado'] as const)('prévia em %s: texto de como o e-mail sai agora, sem a frase do rascunho', (estado) => {
+    montar({ estado })
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }))
+    expect(screen.getByText(FRASE_JA_APLICADO)).toBeInTheDocument()
+    expect(screen.queryByText(FRASE_RASCUNHO)).not.toBeInTheDocument()
+  })
+
   it('sem poder enviar: nenhum botão de envio', () => {
     montar({ estado: 'validado', podeValidar: false, podeEnviar: false })
     expect(screen.queryByRole('button', { name: 'Enviar' })).not.toBeInTheDocument()

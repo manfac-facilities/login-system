@@ -67,7 +67,7 @@ const ehResponsavel = (s: Sessao, obra: Linha) => papelNaObra(obra, s.email, s.a
 async function obraDaModalidade(supabase: SupabaseClient, obraId: string): Promise<{ obra: Linha } | Erro> {
   const { data, error } = await supabase
     .from('obras_obra')
-    .select('id, modalidade, engenheiro_email, coordenador_email, controle_operacional_email')
+    .select('id, modalidade')
     .eq('id', obraId)
     .maybeSingle()
   if (error) return erroBanco('ler a obra', error)

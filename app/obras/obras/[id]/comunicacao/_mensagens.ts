@@ -54,7 +54,7 @@ export async function responderMensagemAction(obraId: string, texto: string): Pr
  * mensagem). Falha aqui nunca derruba a resposta, que já foi gravada. Não vai
  * para obras_envio: nenhum tipo do check cobre aviso do portal. A leitura dos
  * acessos usa o cliente admin porque a RLS de obras_portal_acesso é só admin
- * (o engenheiro responde mas não lê a lista); a autorização acima já foi feita.
+ * (qualquer responsável da obra — engenheiro, coordenador, controle operacional — ou admin responde mas não lê a lista); a autorização acima já foi feita.
  */
 async function avisarCliente(supabase: Awaited<ReturnType<typeof createClient>>, obraId: string) {
   try {

@@ -3,7 +3,7 @@
 /**
  * Comunicação imediata (Leva 2 §3.5): assunto, texto, nível e vínculo opcional
  * a impedimento ou atividade. Confirmação mostra quem recebe (tipo Imediato)
- * e o texto antes de enviar (§6.1-3). Só engenheiro/admin vê este formulário.
+ * e o texto antes de enviar (§6.1-3). Só engenheiro, coordenador, controle operacional da obra ou admin vê este formulário.
  */
 
 import { useState } from 'react'
