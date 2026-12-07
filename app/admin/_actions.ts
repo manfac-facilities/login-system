@@ -15,6 +15,7 @@ export interface UsuarioHub {
   nivel: Nivel | null
   ultimoAcesso: string | null
   convitePendente: boolean
+  bloqueada: boolean
 }
 
 const ERRO_CONFIG =
@@ -72,6 +73,7 @@ export async function listarUsuariosAction(): Promise<UsuarioHub[] | { error: st
       nivel: porEmail.get(normalizarEmail(u.email)) ?? null,
       ultimoAcesso: u.last_sign_in_at ?? null,
       convitePendente: !u.confirmed_at,
+      bloqueada: !!u.banned_until && new Date(u.banned_until) > new Date(),
     }))
     .sort((a, b) => a.email.localeCompare(b.email))
 }
@@ -173,7 +175,7 @@ async function acharUsuarioPorEmail(
 
 export async function removerUsuarioAction(
   email: string
-): Promise<{ error?: string; success?: boolean }> {
+): Promise<{ error?: string; success?: boolean; aviso?: string }> {
   const quem = await exigirAdmin('Apenas administradores podem remover usuários')
   if ('error' in quem) return quem
 
@@ -193,9 +195,46 @@ export async function removerUsuarioAction(
 
   // A conta primeiro: se falhar, nada mais é apagado.
   const { error } = await admin.auth.admin.deleteUser(usuario.id)
-  if (error) return { error: 'Erro ao remover o usuário' }
+  // `unexpected_failure` é o que o Auth devolve quando uma chave estrangeira
+  // segura a conta (ex.: extratos enviados no Cockpit). Apagar o histórico não é
+  // opção, então a conta é bloqueada: o Auth recusa login e sessão já aberta.
+  const bloquear = error?.code === 'unexpected_failure'
+  if (error && !bloquear) return { error: 'Erro ao remover o usuário' }
+  if (bloquear) {
+    const { error: erroBloqueio } = await admin.auth.admin.updateUserById(usuario.id, {
+      ban_duration: '876000h', // 100 anos
+    })
+    if (erroBloqueio) return { error: 'Erro ao remover o usuário' }
+  }
 
   const sobrou = await apagarLinhasDoUsuario(admin, alvo)
+
+  // Sem linha nenhuma, o Cockpit libera sozinho qualquer e-mail da Manfac
+  // (`hubAutoGrant.ts`, no dash_field) e aceita o token aberto até ele vencer. Só
+  // um "não" explícito segura, gravado por último para valer sobre essa liberação.
+  if (bloquear) {
+    const { error: erroCockpit } = await admin.from('hub_system_access').upsert(
+      {
+        user_email: alvo,
+        system_slug: 'dashboard-manutencao',
+        has_access: false,
+        granted_by: quem.email,
+      },
+      { onConflict: 'user_email,system_slug' }
+    )
+    revalidatePath('/admin/acessos')
+    // Repetir a remoção refaz todos os passos, então é essa a orientação.
+    return sobrou || erroCockpit
+      ? {
+          error:
+            'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
+        }
+      : {
+          success: true,
+          aviso:
+            'Esta conta tem registros no nome dela nos sistemas, por isso foi bloqueada em vez de apagada. A pessoa não entra mais no hub e o histórico foi preservado. A conta continua na lista, com a etiqueta Bloqueada.',
+        }
+  }
 
   revalidatePath('/admin/acessos')
   return sobrou ? { error: sobrou } : { success: true }

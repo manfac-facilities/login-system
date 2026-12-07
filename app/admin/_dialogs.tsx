@@ -165,6 +165,7 @@ export function RemoverDialog({
   const [confirmacao, setConfirmacao] = useState('')
   const [removendo, setRemovendo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
 
   if (!aberto) return null
 
@@ -179,7 +180,28 @@ export function RemoverDialog({
       setErro(resultado.error)
       return
     }
+    if (resultado?.aviso) {
+      setAviso(resultado.aviso)
+      return
+    }
     onFechar()
+  }
+
+  if (aviso) {
+    return (
+      <Moldura titulo="Conta bloqueada" onFechar={onFechar}>
+        <p className="p-5 text-sm text-[#94a3b8]">{aviso}</p>
+        <footer className="flex justify-end px-5 py-4 border-t border-[#1e3a5f]">
+          <button
+            type="button"
+            onClick={onFechar}
+            className="px-4 py-2 rounded-lg border border-[#1e3a5f] text-[#94a3b8] text-sm hover:text-white"
+          >
+            Entendi
+          </button>
+        </footer>
+      </Moldura>
+    )
   }
 
   return (
@@ -193,8 +215,8 @@ export function RemoverDialog({
 
         <p className="text-sm text-[#94a3b8]">
           A conta de <span className="text-white">{usuario.nome ?? usuario.email}</span> será
-          apagada e a pessoa perderá o acesso a todos os sistemas. O histórico já registrado nos
-          sistemas é preservado.
+          apagada (ou bloqueada, se houver registros no nome dela) e a pessoa perderá o acesso a
+          todos os sistemas. O histórico já registrado nos sistemas é preservado.
         </p>
 
         <div className="flex flex-col gap-1.5">

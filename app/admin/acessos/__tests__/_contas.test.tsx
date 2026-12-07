@@ -18,6 +18,7 @@ const usuarios = [
     nivel: 'analista' as const,
     ultimoAcesso: '2026-07-03T13:52:00Z',
     convitePendente: false,
+    bloqueada: false,
   },
   {
     id: '2',
@@ -26,6 +27,7 @@ const usuarios = [
     nivel: 'analista' as const,
     ultimoAcesso: null,
     convitePendente: true,
+    bloqueada: false,
   },
 ]
 
@@ -39,6 +41,18 @@ describe('ContasCard', () => {
   it('shows the pending invite chip instead of a date', () => {
     render(<ContasCard usuarios={usuarios} emailAtual="chefe@manfac.com.br" />)
     expect(screen.getByText('Convite pendente')).toBeInTheDocument()
+  })
+
+  it('tags only the blocked account', () => {
+    const [ana, suporte] = usuarios
+    render(
+      <ContasCard
+        usuarios={[{ ...ana, bloqueada: true }, suporte]}
+        emailAtual="chefe@manfac.com.br"
+      />
+    )
+    expect(screen.getAllByText('Bloqueada')).toHaveLength(1)
+    expect(screen.getByRole('row', { name: /Ana Souza/ })).toHaveTextContent('Bloqueada')
   })
 
   it('formats the last access in pt-BR', () => {

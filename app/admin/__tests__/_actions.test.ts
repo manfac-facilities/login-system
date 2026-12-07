@@ -6,6 +6,7 @@ const rolesSelectMock = jest.fn()
 const contarAdminsMock = jest.fn()
 const nivelAtualMock = jest.fn()
 const deleteUserMock = jest.fn()
+const updateUserMock = jest.fn()
 const inviteMock = jest.fn()
 const resetSenhaMock = jest.fn()
 const deleteRowsMock = jest.fn()
@@ -22,6 +23,7 @@ jest.mock('@/lib/supabase/admin', () => ({
       admin: {
         listUsers: listUsersMock,
         deleteUser: deleteUserMock,
+        updateUserById: updateUserMock,
         inviteUserByEmail: inviteMock,
       },
     },
@@ -167,6 +169,7 @@ describe('listarUsuariosAction', () => {
         nivel: 'analista',
         ultimoAcesso: '2026-07-03T13:52:00Z',
         convitePendente: false,
+        bloqueada: false,
       },
       {
         id: '2',
@@ -175,8 +178,23 @@ describe('listarUsuariosAction', () => {
         nivel: null,
         ultimoAcesso: null,
         convitePendente: true,
+        bloqueada: false,
       },
     ])
+  })
+
+  it('marks as blocked only the account whose ban is still running', async () => {
+    const conta = { user_metadata: {}, last_sign_in_at: null, confirmed_at: '2026-06-01T10:00:00Z' }
+    listUsersMock.mockResolvedValueOnce({
+      data: {
+        users: [
+          { ...conta, id: '1', email: 'a@manfac.com.br', banned_until: '2126-12-07T13:26:07Z' },
+          { ...conta, id: '2', email: 'b@manfac.com.br', banned_until: '2020-01-01T00:00:00Z' },
+        ],
+      },
+      error: null,
+    })
+    expect(await listarUsuariosAction()).toMatchObject([{ bloqueada: true }, { bloqueada: false }])
   })
 
   it('pages until a short page comes back, so it does not stop at 50', async () => {
@@ -325,11 +343,74 @@ describe('removerUsuarioAction', () => {
   })
 
   it('does not delete rows when deleting the account fails', async () => {
-    deleteUserMock.mockResolvedValue({ error: { message: 'boom' } })
+    deleteUserMock.mockResolvedValue({ error: { code: 'user_not_found', message: 'boom' } })
     expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
       error: 'Erro ao remover o usuário',
     })
+    expect(updateUserMock).not.toHaveBeenCalled()
     expect(deleteRowsMock).not.toHaveBeenCalled()
+  })
+
+  // O Auth devolve `unexpected_failure` quando uma chave estrangeira (ex.:
+  // extratos_cliente.subido_por, do Cockpit) impede apagar a conta.
+  describe('when the database refuses to delete the account because of its history', () => {
+    beforeEach(() => {
+      deleteUserMock.mockResolvedValue({
+        error: { code: 'unexpected_failure', message: 'Database error deleting user' },
+      })
+      updateUserMock.mockResolvedValue({ error: null })
+      upsertMock.mockResolvedValue({ error: null })
+    })
+
+    it('blocks the account, removes role and access, and says why', async () => {
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        success: true,
+        aviso: expect.stringContaining('bloqueada em vez de apagada'),
+      })
+      expect(updateUserMock).toHaveBeenCalledWith('id-da-ana', { ban_duration: '876000h' })
+      expect(tabelasApagadas).toEqual(['hub_user_roles', 'hub_system_access', 'sofia_gestores'])
+    })
+
+    // Sem linha nenhuma, o Cockpit libera sozinho qualquer e-mail da Manfac.
+    it('leaves an explicit "no" for the Cockpit, written after the rows are deleted', async () => {
+      await removerUsuarioAction('Ana@Manfac.com.br')
+      expect(upsertMock).toHaveBeenCalledWith(
+        {
+          user_email: 'ana@manfac.com.br',
+          system_slug: 'dashboard-manutencao',
+          has_access: false,
+          granted_by: 'chefe@manfac.com.br',
+        },
+        { onConflict: 'user_email,system_slug' }
+      )
+      expect(upsertMock.mock.invocationCallOrder[0]).toBeGreaterThan(
+        Math.max(...deleteRowsMock.mock.invocationCallOrder)
+      )
+    })
+
+    it('warns when the "no" for the Cockpit could not be written', async () => {
+      upsertMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error:
+          'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
+      })
+    })
+
+    it('keeps role and access when blocking also fails', async () => {
+      updateUserMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error: 'Erro ao remover o usuário',
+      })
+      expect(deleteRowsMock).not.toHaveBeenCalled()
+    })
+
+    it('does not claim the account was deleted when rows survive the block', async () => {
+      deleteRowsMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error:
+          'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
+      })
+    })
   })
 
   it('deletes the account, the role and the system access', async () => {

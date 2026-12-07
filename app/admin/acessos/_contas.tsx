@@ -144,6 +144,11 @@ export default function ContasCard({
                           você
                         </span>
                       )}
+                      {usuario.bloqueada && (
+                        <span className="px-2 py-0.5 rounded-full text-xs bg-red-950 text-red-300 border border-red-600">
+                          Bloqueada
+                        </span>
+                      )}
                     </div>
                     {usuario.nome && (
                       <div className="text-[#94a3b8] text-xs mt-0.5">{usuario.email}</div>

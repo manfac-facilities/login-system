@@ -837,3 +837,12 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   nula. Motivo: `importar/` é legado (a obra nasce no Field) e mudar a conta muda o que a importação grava; as obras já
   importadas guardam a duração antiga no banco, e corrigi-las é escrita em dado de cliente. Consequência: obra de origem
   planilha ainda em campo mostra o fim um dia antes do Final da planilha e fica atrasada um dia antes.
+
+## 07/12/2026 — Admin: remover conta com histórico (`fix/admin-remover-com-historico`), deixado de propósito
+
+- **"Funções" mostra os acessos antigos ligados até recarregar a página** depois de bloquear uma conta, e não tem a
+  etiqueta "Bloqueada" (`app/admin/acessos/_table.tsx`: o estado só é montado na abertura). Motivo: só visual, a conta
+  não entra. Consequência: dá para religar um acesso ali, que valeria se a conta fosse desbloqueada.
+- **Qualquer erro interno do Auth ao apagar (`unexpected_failure`) vira bloqueio**, não só a chave estrangeira, porque o
+  Auth não distingue os dois. Consequência: numa falha passageira, uma conta sem histórico seria bloqueada com o aviso de
+  que tem registros. Repetir "Remover do hub" apaga a conta.

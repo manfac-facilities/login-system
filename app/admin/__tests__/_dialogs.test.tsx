@@ -44,6 +44,27 @@ describe('RemoverDialog', () => {
     expect(screen.getByRole('button', { name: /remover do hub/i })).toBeDisabled()
   })
 
+  it('stays open with the notice when the account was blocked instead of deleted', async () => {
+    removerMock.mockResolvedValue({ success: true, aviso: 'Conta bloqueada em vez de apagada.' })
+    const onFechar = jest.fn()
+    render(
+      <RemoverDialog
+        aberto
+        usuario={{ email: 'ana@manfac.com.br', nome: 'Ana' }}
+        onFechar={onFechar}
+      />
+    )
+    fireEvent.change(screen.getByLabelText(/digite/i), { target: { value: 'deletar' } })
+    fireEvent.click(screen.getByRole('button', { name: /remover do hub/i }))
+
+    expect(await screen.findByText('Conta bloqueada em vez de apagada.')).toBeInTheDocument()
+    expect(onFechar).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /remover do hub/i })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entendi' }))
+    expect(onFechar).toHaveBeenCalled()
+  })
+
   it('renders nothing when closed', () => {
     const { container } = render(
       <RemoverDialog
