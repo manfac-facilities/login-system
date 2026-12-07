@@ -343,7 +343,7 @@ describe('removerUsuarioAction', () => {
   })
 
   it('does not delete rows when deleting the account fails', async () => {
-    deleteUserMock.mockResolvedValue({ error: { message: 'boom' } })
+    deleteUserMock.mockResolvedValue({ error: { code: 'user_not_found', message: 'boom' } })
     expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
       error: 'Erro ao remover o usuário',
     })
@@ -359,6 +359,7 @@ describe('removerUsuarioAction', () => {
         error: { code: 'unexpected_failure', message: 'Database error deleting user' },
       })
       updateUserMock.mockResolvedValue({ error: null })
+      upsertMock.mockResolvedValue({ error: null })
     })
 
     it('blocks the account, removes role and access, and says why', async () => {
@@ -368,6 +369,31 @@ describe('removerUsuarioAction', () => {
       })
       expect(updateUserMock).toHaveBeenCalledWith('id-da-ana', { ban_duration: '876000h' })
       expect(tabelasApagadas).toEqual(['hub_user_roles', 'hub_system_access', 'sofia_gestores'])
+    })
+
+    // Sem linha nenhuma, o Cockpit libera sozinho qualquer e-mail da Manfac.
+    it('leaves an explicit "no" for the Cockpit, written after the rows are deleted', async () => {
+      await removerUsuarioAction('Ana@Manfac.com.br')
+      expect(upsertMock).toHaveBeenCalledWith(
+        {
+          user_email: 'ana@manfac.com.br',
+          system_slug: 'dashboard-manutencao',
+          has_access: false,
+          granted_by: 'chefe@manfac.com.br',
+        },
+        { onConflict: 'user_email,system_slug' }
+      )
+      expect(upsertMock.mock.invocationCallOrder[0]).toBeGreaterThan(
+        Math.max(...deleteRowsMock.mock.invocationCallOrder)
+      )
+    })
+
+    it('warns when the "no" for the Cockpit could not be written', async () => {
+      upsertMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error:
+          'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
+      })
     })
 
     it('keeps role and access when blocking also fails', async () => {
@@ -382,7 +408,7 @@ describe('removerUsuarioAction', () => {
       deleteRowsMock.mockResolvedValue({ error: { message: 'boom' } })
       expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
         error:
-          'Conta bloqueada, mas sobraram registros de nível ou de acesso. Remova-os no Supabase antes de desbloquear a conta.',
+          'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
       })
     })
   })

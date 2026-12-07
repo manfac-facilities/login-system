@@ -209,12 +209,25 @@ export async function removerUsuarioAction(
 
   const sobrou = await apagarLinhasDoUsuario(admin, alvo)
 
-  revalidatePath('/admin/acessos')
+  // Sem linha nenhuma, o Cockpit libera sozinho qualquer e-mail da Manfac
+  // (`hubAutoGrant.ts`, no dash_field) e aceita o token aberto até ele vencer. Só
+  // um "não" explícito segura, gravado por último para valer sobre essa liberação.
   if (bloquear) {
-    return sobrou
+    const { error: erroCockpit } = await admin.from('hub_system_access').upsert(
+      {
+        user_email: alvo,
+        system_slug: 'dashboard-manutencao',
+        has_access: false,
+        granted_by: quem.email,
+      },
+      { onConflict: 'user_email,system_slug' }
+    )
+    revalidatePath('/admin/acessos')
+    // Repetir a remoção refaz todos os passos, então é essa a orientação.
+    return sobrou || erroCockpit
       ? {
           error:
-            'Conta bloqueada, mas sobraram registros de nível ou de acesso. Remova-os no Supabase antes de desbloquear a conta.',
+            'Conta bloqueada, mas nem todos os acessos foram desligados. Use "Remover do hub" de novo.',
         }
       : {
           success: true,
@@ -222,6 +235,8 @@ export async function removerUsuarioAction(
             'Esta conta tem registros no nome dela nos sistemas, por isso foi bloqueada em vez de apagada. A pessoa não entra mais no hub e o histórico foi preservado. A conta continua na lista, com a etiqueta Bloqueada.',
         }
   }
+
+  revalidatePath('/admin/acessos')
   return sobrou ? { error: sobrou } : { success: true }
 }
 
