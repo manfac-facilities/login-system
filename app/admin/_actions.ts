@@ -15,6 +15,7 @@ export interface UsuarioHub {
   nivel: Nivel | null
   ultimoAcesso: string | null
   convitePendente: boolean
+  bloqueada: boolean
 }
 
 const ERRO_CONFIG =
@@ -72,6 +73,7 @@ export async function listarUsuariosAction(): Promise<UsuarioHub[] | { error: st
       nivel: porEmail.get(normalizarEmail(u.email)) ?? null,
       ultimoAcesso: u.last_sign_in_at ?? null,
       convitePendente: !u.confirmed_at,
+      bloqueada: !!u.banned_until && new Date(u.banned_until) > new Date(),
     }))
     .sort((a, b) => a.email.localeCompare(b.email))
 }
@@ -217,7 +219,7 @@ export async function removerUsuarioAction(
       : {
           success: true,
           aviso:
-            'Esta conta tem registros no nome dela nos sistemas, por isso foi bloqueada em vez de apagada. A pessoa não entra mais no hub e o histórico foi preservado. A conta continua aparecendo na lista.',
+            'Esta conta tem registros no nome dela nos sistemas, por isso foi bloqueada em vez de apagada. A pessoa não entra mais no hub e o histórico foi preservado. A conta continua na lista, com a etiqueta Bloqueada.',
         }
   }
   return sobrou ? { error: sobrou } : { success: true }

@@ -19,6 +19,7 @@ describe('AcessosTable', () => {
             nivel: 'administrador',
             ultimoAcesso: null,
             convitePendente: false,
+            bloqueada: false,
           },
         ]}
         sistemas={sistemas}
@@ -41,6 +42,7 @@ describe('AcessosTable', () => {
             nivel: 'analista',
             ultimoAcesso: null,
             convitePendente: false,
+            bloqueada: false,
           },
         ]}
         sistemas={sistemas}

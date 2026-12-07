@@ -169,6 +169,7 @@ describe('listarUsuariosAction', () => {
         nivel: 'analista',
         ultimoAcesso: '2026-07-03T13:52:00Z',
         convitePendente: false,
+        bloqueada: false,
       },
       {
         id: '2',
@@ -177,8 +178,23 @@ describe('listarUsuariosAction', () => {
         nivel: null,
         ultimoAcesso: null,
         convitePendente: true,
+        bloqueada: false,
       },
     ])
+  })
+
+  it('marks as blocked only the account whose ban is still running', async () => {
+    const conta = { user_metadata: {}, last_sign_in_at: null, confirmed_at: '2026-06-01T10:00:00Z' }
+    listUsersMock.mockResolvedValueOnce({
+      data: {
+        users: [
+          { ...conta, id: '1', email: 'a@manfac.com.br', banned_until: '2126-12-07T13:26:07Z' },
+          { ...conta, id: '2', email: 'b@manfac.com.br', banned_until: '2020-01-01T00:00:00Z' },
+        ],
+      },
+      error: null,
+    })
+    expect(await listarUsuariosAction()).toMatchObject([{ bloqueada: true }, { bloqueada: false }])
   })
 
   it('pages until a short page comes back, so it does not stop at 50', async () => {
