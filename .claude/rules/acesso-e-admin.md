@@ -105,6 +105,13 @@ action. **Risco conhecido e aceito:** a checagem do último admin é um read-the
 realmente simultâneas do penúltimo e último admin ainda passariam as duas. Não é bug a
 corrigir sem pedido; é trade-off já avaliado.
 
+**Conta com histórico é bloqueada, não apagada (07/12/2026).** Chaves estrangeiras sem
+`on delete` para `auth.users` (`extratos_cliente.subido_por` e `aberturas_field.pedido_por`
+do Cockpit, `obras_obra.criado_por` e outras) fazem o banco recusar a exclusão; 10 das 19
+contas estavam assim. Nesse caso `removerUsuarioAction` bloqueia a conta (`ban_duration`) e
+apaga nível e acessos. Nunca apague o histórico para liberar a exclusão. Desbloquear é só por
+SQL: `update auth.users set banned_until = null where email = '...'`.
+
 ## Duas armadilhas de autorização que já morderam — valem para qualquer SQL novo aqui
 
 1. **Guarda que falha ABERTO com NULL.** `if not minha_funcao() then raise` não dispara

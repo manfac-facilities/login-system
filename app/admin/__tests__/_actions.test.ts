@@ -6,6 +6,7 @@ const rolesSelectMock = jest.fn()
 const contarAdminsMock = jest.fn()
 const nivelAtualMock = jest.fn()
 const deleteUserMock = jest.fn()
+const updateUserMock = jest.fn()
 const inviteMock = jest.fn()
 const resetSenhaMock = jest.fn()
 const deleteRowsMock = jest.fn()
@@ -22,6 +23,7 @@ jest.mock('@/lib/supabase/admin', () => ({
       admin: {
         listUsers: listUsersMock,
         deleteUser: deleteUserMock,
+        updateUserById: updateUserMock,
         inviteUserByEmail: inviteMock,
       },
     },
@@ -329,7 +331,44 @@ describe('removerUsuarioAction', () => {
     expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
       error: 'Erro ao remover o usuário',
     })
+    expect(updateUserMock).not.toHaveBeenCalled()
     expect(deleteRowsMock).not.toHaveBeenCalled()
+  })
+
+  // O Auth devolve `unexpected_failure` quando uma chave estrangeira (ex.:
+  // extratos_cliente.subido_por, do Cockpit) impede apagar a conta.
+  describe('when the database refuses to delete the account because of its history', () => {
+    beforeEach(() => {
+      deleteUserMock.mockResolvedValue({
+        error: { code: 'unexpected_failure', message: 'Database error deleting user' },
+      })
+      updateUserMock.mockResolvedValue({ error: null })
+    })
+
+    it('blocks the account, removes role and access, and says why', async () => {
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        success: true,
+        aviso: expect.stringContaining('bloqueada em vez de apagada'),
+      })
+      expect(updateUserMock).toHaveBeenCalledWith('id-da-ana', { ban_duration: '876000h' })
+      expect(tabelasApagadas).toEqual(['hub_user_roles', 'hub_system_access', 'sofia_gestores'])
+    })
+
+    it('keeps role and access when blocking also fails', async () => {
+      updateUserMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error: 'Erro ao remover o usuário',
+      })
+      expect(deleteRowsMock).not.toHaveBeenCalled()
+    })
+
+    it('does not claim the account was deleted when rows survive the block', async () => {
+      deleteRowsMock.mockResolvedValue({ error: { message: 'boom' } })
+      expect(await removerUsuarioAction('ana@manfac.com.br')).toEqual({
+        error:
+          'Conta bloqueada, mas sobraram registros de nível ou de acesso. Remova-os no Supabase antes de desbloquear a conta.',
+      })
+    })
   })
 
   it('deletes the account, the role and the system access', async () => {

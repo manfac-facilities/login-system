@@ -173,7 +173,7 @@ async function acharUsuarioPorEmail(
 
 export async function removerUsuarioAction(
   email: string
-): Promise<{ error?: string; success?: boolean }> {
+): Promise<{ error?: string; success?: boolean; aviso?: string }> {
   const quem = await exigirAdmin('Apenas administradores podem remover usuários')
   if ('error' in quem) return quem
 
@@ -193,11 +193,33 @@ export async function removerUsuarioAction(
 
   // A conta primeiro: se falhar, nada mais é apagado.
   const { error } = await admin.auth.admin.deleteUser(usuario.id)
-  if (error) return { error: 'Erro ao remover o usuário' }
+  // `unexpected_failure` é o que o Auth devolve quando uma chave estrangeira
+  // segura a conta (ex.: extratos enviados no Cockpit). Apagar o histórico não é
+  // opção, então a conta é bloqueada: o Auth recusa login e sessão já aberta.
+  const bloquear = error?.code === 'unexpected_failure'
+  if (error && !bloquear) return { error: 'Erro ao remover o usuário' }
+  if (bloquear) {
+    const { error: erroBloqueio } = await admin.auth.admin.updateUserById(usuario.id, {
+      ban_duration: '876000h', // 100 anos
+    })
+    if (erroBloqueio) return { error: 'Erro ao remover o usuário' }
+  }
 
   const sobrou = await apagarLinhasDoUsuario(admin, alvo)
 
   revalidatePath('/admin/acessos')
+  if (bloquear) {
+    return sobrou
+      ? {
+          error:
+            'Conta bloqueada, mas sobraram registros de nível ou de acesso. Remova-os no Supabase antes de desbloquear a conta.',
+        }
+      : {
+          success: true,
+          aviso:
+            'Esta conta tem registros no nome dela nos sistemas, por isso foi bloqueada em vez de apagada. A pessoa não entra mais no hub e o histórico foi preservado. A conta continua aparecendo na lista.',
+        }
+  }
   return sobrou ? { error: sobrou } : { success: true }
 }
 
