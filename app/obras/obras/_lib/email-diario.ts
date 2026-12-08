@@ -28,6 +28,8 @@ export type RdoCompleto = {
   clima?: ClimaRdo | null
   climaManha?: ClimaRdo | null
   climaTarde?: ClimaRdo | null
+  efetivo?: number | null
+  equipeTexto?: string | null
   avancos: { numero: number; de: number; para: number; concluida: boolean; causa?: CausaRdo | null }[]
 }
 
@@ -117,7 +119,8 @@ export const textoDesvio = (desvioPP: number) =>
 /**
  * "Entrega prevista: dd/mm/aaaa (+N dias: …)" com a quebra por responsável.
  * Ao cliente, dias de impedimento oculto que não são da Manfac vão para
- * "outros fatores", nunca para "da Manfac". Fonte única do diário e do semanal.
+ * "outros fatores", nunca para "da Manfac"; dias sem impedimento registrado saem
+ * como "em apuração" (interno: "sem causa registrada"). Fonte única do diário e do semanal.
  */
 export function previsaoEntrega(lado: 'cliente' | 'interno', og: ObraGrande, data: string): string {
   const q = quebraDoAtraso(lado, og, data)
@@ -138,13 +141,14 @@ export function quebraDoAtraso(lado: 'cliente' | 'interno', og: ObraGrande, data
         .filter((r) => a[r] > 0)
         .map((r) => `${num(a[r])} ${ATRASO_DE[r]}`),
       ...(a.outros > 0 ? [`${num(a.outros)} em outros fatores`] : []),
+      ...(a.semCausa > 0 ? [`${num(a.semCausa)} ${lado === 'cliente' ? 'em apuração' : 'sem causa registrada'}`] : []),
     ]
     quebra = `+${num(a.total)} ${a.total === 1 ? 'dia' : 'dias'}${partes.length ? `: ${partes.join(', ')}` : ''}`
   }
   return quebra
 }
 
-export type QuebraAtraso = { total: number; outros: number } & Record<Responsavel, number>
+export type QuebraAtraso = { total: number; outros: number; semCausa: number } & Record<Responsavel, number>
 
 /**
  * Dias de atraso do término por responsável, filtrados por lado (a mesma regra
@@ -162,14 +166,15 @@ export function atrasoDoLado(lado: 'cliente' | 'interno', og: ObraGrande, data: 
     let restante = og.atraso.total
     const parte = (v: number) => {
       const x = Math.min(restante, Math.max(v, 0))
-      restante -= x
+      restante = Math.round((restante - x) * 100) / 100
       return x
     }
     const cliente = parte(vis.cliente)
     const clima = parte(vis.clima)
     const terceiro = parte(vis.terceiro)
     const outros = parte(oc.cliente + oc.clima + oc.terceiro)
-    atraso = { total: og.atraso.total, cliente, clima, terceiro, outros, manfac: restante }
+    const manfac = parte(og.atraso.manfac)
+    atraso = { total: og.atraso.total, cliente, clima, terceiro, outros, manfac, semCausa: restante }
   }
   return atraso
 }
@@ -340,6 +345,10 @@ export function montarEmailDiario(p: {
   const materiais = todosMateriais.filter((m) => m.tipo !== 'sem_resposta')
   const temMateriais = todosMateriais.length > 0
   const climaPartes = c.clima
+  const equipe = [
+    p.rdo.efetivo ? `${p.rdo.efetivo} ${p.rdo.efetivo === 1 ? 'pessoa' : 'pessoas'}` : null,
+    p.rdo.equipeTexto?.trim() || null,
+  ].filter(Boolean).join(' · ')
   const climaTexto = climaPartes.map((t) => `${t.turno}: ${t.rotulo}`).join(' · ')
   // Bolinha colorida (span estilizado) + rótulo em texto: não depende de emoji nem de imagem.
   const climaHtml = climaPartes
@@ -408,6 +417,7 @@ ${ocultos.length ? secao('Só interno · Não foi ao cliente', ocultos.map(caixa
 ${temMateriais ? secao('Materiais', (linhaSemResposta ? `<div style="border-left:3px solid #dc2626;padding:4px 10px;margin-bottom:6px;font-size:14px;color:#0f172a"><b>${esc(linhaSemResposta)}.</b></div>` : '') + materiais.map((m) => `<div style="border-left:3px solid ${m.nivel === 'vermelho' ? '#dc2626' : '#f59e0b'};padding:4px 10px;margin-bottom:6px;font-size:14px;color:#0f172a"><b>${esc(m.titulo)}.</b><br><span style="font-size:12px;color:#64748b">${esc(m.cadeia.join(' ← '))}</span></div>`).join('')) : ''}
 ${orientacoes.length ? secao('Orientações à loja', orientacoes.map((t) => '<div style="border-left:3px solid #2563eb;background:#eff6ff;padding:6px 10px;border-radius:4px;margin-bottom:6px;font-size:14px;color:#0f172a">' + esc(t) + '</div>').join('')) : ''}
 ${climaPartes.length ? secao('Clima', `<div style="font-size:14px;color:#0f172a">${climaHtml}</div>`) : ''}
+${equipe ? secao('Equipe', `<div style="font-size:14px;color:#0f172a">${esc(equipe)}</div>`) : ''}
 ${secao('O que a Manfac fez hoje', corpoFeito + blocoFotos)}
 ${naoAvancou.length ? secao('Não avançou hoje', naoAvancou.map((t) => `<div style="border-left:3px solid #f59e0b;padding:3px 10px;margin-bottom:5px;font-size:14px;color:#0f172a">${esc(t)}</div>`).join('')) : ''}
 ${secao('Amanhã', `<div style="font-size:14px;color:#0f172a">${esc(amanha)}</div>`)}
@@ -434,6 +444,7 @@ ${htmlLinkObra(linkDoLado(lado, p.linkObra))}<tr><td style="padding:12px 20px;bo
     ...(orientacoes.length ? ['', 'ORIENTAÇÕES À LOJA', ...orientacoes.map((t) => `- ${t}`)] : []),
     '',
     ...(climaTexto ? [climaTexto, ''] : []),
+    ...(equipe ? [`Equipe: ${equipe}`, ''] : []),
     'O QUE A MANFAC FEZ HOJE',
     ...(semExecucao ? [semExecucao] : feitos.length ? feitos : ['Nenhuma atividade avançou hoje.']),
     ...(p.fotosCid.length ? [`${p.fotosCid.length} ${p.fotosCid.length === 1 ? 'foto' : 'fotos'} no e-mail`] : []),

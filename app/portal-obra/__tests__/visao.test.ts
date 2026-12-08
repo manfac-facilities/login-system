@@ -46,7 +46,7 @@ function obra(over: Partial<ObraGrande> = {}): ObraGrande {
   og.terminoBase = '2026-11-20'
   og.sinal = 'vermelho'
   // 5 dias úteis de atraso. Cliente: 2 visíveis + 1 oculto (vira "outros fatores"); o resto é da Manfac.
-  og.atraso = { total: 5, cliente: 2, manfac: 3, terceiro: 0, clima: 0 }
+  og.atraso = { total: 5, cliente: 2, manfac: 3, terceiro: 0, clima: 0, semCausa: 0 }
   og.hist = [{ numero: 30, dataStatus: '2026-10-29', percentual: 1 }, { numero: 77, dataStatus: '2026-11-04', percentual: 0.4 }]
   og.dadosAte = '2026-11-04'
   return Object.assign(og, over)
@@ -155,7 +155,7 @@ describe('montarVisaoCliente', () => {
   })
 
   it('sinal do portal ignora impedimento oculto do cliente (o selo bate com o texto)', () => {
-    const og = obra({ terminoBase: '2026-11-27', atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0 }, sinal: 'amarelo' })
+    const og = obra({ terminoBase: '2026-11-27', atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 }, sinal: 'amarelo' })
     og.calc = { ...og.calc!, desvioPP: 0, previsto: 0.45 }
     og.impedimentos = [imp({ id: 'oc', descricao: 'Oculto do cliente', exibirAoCliente: false, abertoEm: '2026-11-03' })]
     const r = montarVisaoCliente({ obra: og, planos, restricoes: [], hoje: HOJE })

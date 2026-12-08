@@ -22,10 +22,9 @@ import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
 import { hojeISO } from '../../../_lib/tipos'
-import { lerAvisosMaterial, lerObraGrande, lerRestricoes, type ObraGrande } from '../../_lib/leitura'
+import { lerAvisosMaterial, lerDiaDaObra, lerObraGrande, lerRestricoes, type ObraGrande } from '../../_lib/leitura'
 import { papelNaObra } from '../../_lib/responsaveis'
 import { podeIniciar } from '../../_lib/cronograma'
-import { diasUteisEntre } from '../../_lib/calendario'
 import { montarEmailDiario, type RdoCompleto } from '../../_lib/email-diario'
 import type { AvisoMaterial } from '../../_lib/material'
 import { enviarEmail } from '../../_lib/enviar'
@@ -41,6 +40,8 @@ const JA_ENVIADO = 'Diário já enviado'
 const RDO_NAO_ENCONTRADO = 'Diário não encontrado'
 const MAPA_MUDOU = 'O mapa da obra mudou; recarregue a página para escolher o ambiente da foto.'
 const CLIMAS: Clima[] = ['sol', 'nublado', 'chuva', 'impraticavel']
+const CLIENTE_SEM_IMPEDIMENTO =
+  'Você marcou "Cliente / loja" em atividade que não andou. Registre o impedimento do cliente no passo Impedimentos (marcando que trava a atividade ou os dias de impacto) antes de validar.'
 const CAUSAS: CausaNaoAndou[] = ['cliente', 'material', 'equipe', 'clima', 'projeto', 'outro']
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
@@ -345,11 +346,20 @@ async function aplicarEValidar(
   supabase: SupabaseClient,
   obraId: string,
   data: string,
-  { obra, plano, exec }: ObraGrande,
+  { obra, plano, exec, impedimentos }: ObraGrande,
   rdo: Linha,
   avancos: AvancoRdo[],
   email: string,
 ): Promise<{ validadoPor: string; validadoEm: string } | Erro> {
+  // Os dias de atraso são atribuídos pelos impedimentos: causa "cliente" sem impedimento não contaria.
+  const marcouCliente = !rdo.sem_execucao && avancos.some((a) => !a.concluida && a.para <= a.de && a.causa === 'cliente')
+  const temImpedimento = impedimentos.some(
+    (i) =>
+      i.categoria === 'impedimento' && i.responsavel === 'cliente' && (i.travaAtividade || (i.impactoDias ?? 0) > 0) &&
+      i.abertoEm <= data && (i.encerradoEm === null || i.encerradoEm >= data),
+  )
+  if (marcouCliente && !temImpedimento) return falha(CLIENTE_SEM_IMPEDIMENTO)
+
   // Aplica o diário na execução (spec §7.2) ANTES de validar: se falhar no
   // meio, o RDO segue rascunho e repetir reaplica os mesmos valores.
   // Nunca para trás (ruling do controlador): percentual = max(atual, para);
@@ -611,9 +621,11 @@ export async function validarEEnviarAction(
     clima: (rdo.clima as RdoCompleto['clima']) ?? null,
     climaManha: (rdo.clima_manha as RdoCompleto['clima']) ?? null,
     climaTarde: (rdo.clima_tarde as RdoCompleto['clima']) ?? null,
+    efetivo: (rdo.efetivo as number | null) ?? null,
+    equipeTexto: (rdo.equipe_texto as string | null) ?? null,
     avancos,
   }
-  const diaN = diasUteisEntre(obra.data_base ?? data, data, relida.dados.feriados)
+  const diaN = await lerDiaDaObra(supabase, obraId, data, relida.dados.feriados)
 
   // Material antecipado: só no e-mail interno. Restrições não lidas → sem a seção (nunca aviso falso).
   let materiais: AvisoMaterial[] | undefined

@@ -139,6 +139,13 @@ Docs: `docs/relatorio-email/`.
     congela após a validação (storage write-once em `/rdo/`).
   - E-mail do cliente nunca mostra R$, peso nem item oculto; impedimento oculto vira "outros fatores".
   - Base SPOT, diário/tarefas, painel gerencial e e-mail das 08:01 filtram `modalidade='spot'`.
+- **Atraso e diário (José, 08/12/2026; `docs/cliente/2026-12-08-macae3-diario-atraso.md`):**
+  - Atividade com início fixo **no mesmo dia** em que a predecessora termina projeta no mesmo dia; com início fixo antes
+    disso, a projeção espera a predecessora terminar.
+  - Dias de atraso só são atribuídos por **impedimento registrado**, inclusive os da Manfac. O resto é `semCausa`: "sem causa
+    registrada" no painel e no interno, "em apuração" ao cliente. A causa marcada no diário não soma dias.
+  - Validar diário com causa "Cliente / loja" em atividade que não andou exige impedimento do cliente vigente no dia.
+  - "Dia N" conta do primeiro diário **com execução** (`lerDiaDaObra`), não da data-base.
 - **SQL:** `sdd-sql-obras-modalidade-obra.sql` aplicado em 29/10/2026; `sdd-sql-obras-modalidade-obra-2.sql`
   (RPC com `modalidade`, guardas de engenheiro/admin, storage e caminhos canônicos) **aplicado em 29/10/2026**;
   Ver `.claude/rules/sql.md`.

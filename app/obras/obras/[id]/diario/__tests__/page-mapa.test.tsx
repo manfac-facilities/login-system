@@ -65,7 +65,8 @@ jest.mock('../../_obra-da-requisicao', () => ({
   }),
 }))
 jest.mock('../_preenchimento', () => ({ montarDiario: () => ({ inicial: {}, atividades: [], outras: [] }) }))
-jest.mock('../../../_lib/leitura', () => ({ lerPlano: async () => ({ ok: false }) }))
+jest.mock('../../../_lib/leitura', () => ({ lerDiaDaObra: async () => 1,
+  lerPlano: async () => ({ ok: false }) }))
 const lerMapa = jest.fn()
 const lerReferenciasDosPontos = jest.fn()
 jest.mock('../../../_lib/mapa-leitura', () => ({

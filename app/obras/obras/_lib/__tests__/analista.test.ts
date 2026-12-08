@@ -36,7 +36,7 @@ function dados(over: Partial<DadosAnalista> = {}, og = obraGrandePdf()): DadosAn
     previsto: 0.58, realizado: 0.52, desvioPP: -6, terminoPrevisto: '2026-12-18', terminoProjetado: '2026-12-28',
   }
   og.terminoBase = '2026-12-18'
-  og.atraso = { total: 6, cliente: 2, manfac: 4, terceiro: 0, clima: 0 }
+  og.atraso = { total: 6, cliente: 2, manfac: 4, terceiro: 0, clima: 0, semCausa: 0 }
   og.impedimentos = [
     imp({ id: 'c1', abertoEm: '2026-11-02', descricao: 'Liberar a área do caixa', atividadeNumero: 3 }), // 9 dias úteis
     imp({ id: 'novo', abertoEm: '2026-11-12', descricao: 'Recente' }), // 2 dias úteis

@@ -14,6 +14,7 @@ import {
   avisosMaterial, comprasDeLinhas, prazosDeLinha,
   type AvisoMaterial, type CompraDaRestricao, type PrazosCompras,
 } from './material'
+import { diasUteisEntre } from './calendario'
 import type { AtividadeCalculada } from './cronograma'
 import {
   atrasoPorResponsavel,
@@ -347,6 +348,14 @@ export function montarObraGrande(p: {
     etapas: calc ? resumirEtapas(calc.atividades, feriados) : [],
     terminoBase, sinal, atraso,
   }
+}
+
+/** "Dia N" do diário: dias úteis desde o primeiro diário com execução (mínimo 1), não desde a data-base. */
+export async function lerDiaDaObra(supabase: SupabaseClient, obraId: string, data: string, feriados: ReadonlySet<string>): Promise<number> {
+  const { data: rdos } = await supabase.from('obras_rdo').select('data, estado').eq('obra_id', obraId).eq('sem_execucao', false).order('data')
+  // Rascunho esquecido não inicia a obra.
+  const inicio = ((rdos ?? []) as Linha[]).filter((r) => r.estado !== 'rascunho').map((r) => String(r.data)).sort()[0] ?? data
+  return Math.max(diasUteisEntre(inicio, data, feriados), 1)
 }
 
 // ── Last Planner (Leva 3) ──────────────────────────────────────────────

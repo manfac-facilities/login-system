@@ -136,7 +136,7 @@ function dadosObra() {
       calc: { atividades: [], previsto: 0.1, realizado: 0.08, desvioPP: -2, terminoPrevisto: '2027-02-12', terminoProjetado: '2027-02-12' },
       terminoBase: '2027-02-12',
       sinal: 'amarelo',
-      atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0 },
+      atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 },
     },
   }
 }
@@ -186,6 +186,53 @@ beforeEach(() => {
     data: new Blob([path.endsWith('b.jpg') ? new Uint8Array(2_000_000) : new Uint8Array(1000)]),
     error: null,
   }))
+})
+
+describe('causa "Cliente / loja" exige o impedimento do cliente', () => {
+  const impCliente = (over: Linha = {}) => ({ ...dadosObra().dados.impedimentos[0], id: 'c', responsavel: 'cliente', ...over })
+  const comImpedimento = (over: Linha) =>
+    lerObraGrandeMock.mockImplementation(async () => {
+      const d = dadosObra()
+      d.dados.impedimentos = [impCliente(over) as (typeof d.dados.impedimentos)[number]]
+      return d
+    })
+  beforeEach(() => {
+    db.obras_rdo_avanco = [{ rdo_id: 'r1', numero: 7, de: 0, para: 0, concluida: false, causa: 'cliente' }]
+  })
+
+  it.each([['validar', validarDiarioAction], ['validar e enviar', validarEEnviarAction]])('%s sem impedimento → recusa, nada muda', async (_n, acao) => {
+    const r = await acao(OBRA, DIA)
+    expect(r).toMatchObject({ ok: false, erro: expect.stringContaining('Registre o impedimento do cliente') })
+    expect(escritas).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('impedimento que não conta dia nenhum (não trava, sem impacto) não vale', async () => {
+    comImpedimento({ travaAtividade: false, impactoDias: null })
+    expect((await validarDiarioAction(OBRA, DIA)).ok).toBe(false)
+  })
+
+  it('impedimento do cliente já encerrado antes do dia não vale', async () => {
+    comImpedimento({ abertoEm: '2026-10-26', encerradoEm: '2026-10-28' })
+    expect((await validarDiarioAction(OBRA, DIA)).ok).toBe(false)
+  })
+
+  it.each([['aberto no dia', {}], ['encerrado no próprio dia', { encerradoEm: DIA }]])('impedimento do cliente %s → valida', async (_n, over) => {
+    comImpedimento(over)
+    expect((await validarDiarioAction(OBRA, DIA)).ok).toBe(true)
+  })
+})
+
+describe('dia N conta do primeiro diário com execução', () => {
+  it('diários sem execução e rascunhos esquecidos antes não contam', async () => {
+    db.obras_rdo.push(
+      { id: 'r00', obra_id: OBRA, data: '2026-10-26', estado: 'rascunho', sem_execucao: false },
+      { id: 'r0', obra_id: OBRA, data: '2026-10-27', estado: 'enviado', sem_execucao: true },
+      { id: 'r01', obra_id: OBRA, data: '2026-10-28', estado: 'enviado', sem_execucao: false },
+    )
+    await validarEEnviarAction(OBRA, DIA)
+    expect(sendMail.mock.calls[0][0].subject).toContain('dia 2 ')
+  })
 })
 
 describe('validarEEnviarAction', () => {
@@ -275,7 +322,7 @@ describe('validarEEnviarAction', () => {
     lerObraGrandeMock.mockImplementation(async () => dados)
     db.obras_rdo_avanco = [
       { rdo_id: 'r1', numero: 6, de: 0.5, para: 0.8, concluida: false, causa: null },
-      { rdo_id: 'r1', numero: 7, de: 0.5, para: 0.3, concluida: false, causa: 'cliente' },
+      { rdo_id: 'r1', numero: 7, de: 0.5, para: 0.3, concluida: false, causa: 'outro' },
       { rdo_id: 'r1', numero: 8, de: 0, para: 0.4, concluida: false, causa: null },
     ]
     expect((await validarEEnviarAction(OBRA, DIA)).ok).toBe(true)
@@ -349,7 +396,7 @@ describe('validarEEnviarAction', () => {
     expect(para).toEqual(['ana@dpsp.com.br', 'bia@dpsp.com.br', 'interno@manfac.com.br'])
     const doCliente = sendMail.mock.calls.find((c) => c[0].to === 'ana@dpsp.com.br')![0]
     const doInterno = sendMail.mock.calls.find((c) => c[0].to === 'interno@manfac.com.br')![0]
-    expect(doCliente.subject).toBe('Diário de obra · DP Macaé 3 · dia 4 · 29/10/2026')
+    expect(doCliente.subject).toBe('Diário de obra · DP Macaé 3 · dia 1 · 29/10/2026')
     expect(doCliente.html).not.toContain('Pedreiro faltou')
     expect(doInterno.html).toContain('Pedreiro faltou')
     // foto b.jpg tem 2 MB: omitida; a.jpg vai por CID
@@ -389,6 +436,11 @@ describe('validarEEnviarAction', () => {
 
   it('atividade que não andou (com causa) sai no e-mail em "Não avançou hoje" (item 12)', async () => {
     db.obras_rdo_avanco.push({ rdo_id: 'r1', numero: 8, de: 0, para: 0, concluida: false, causa: 'cliente' })
+    lerObraGrandeMock.mockImplementation(async () => {
+      const d = dadosObra()
+      d.dados.impedimentos.push({ ...d.dados.impedimentos[0], id: 'c', responsavel: 'cliente', descricao: 'Loja não liberou a área', exibirAoCliente: true })
+      return d
+    })
     expect((await validarEEnviarAction(OBRA, DIA)).ok).toBe(true)
     const doCliente = sendMail.mock.calls.find((c) => c[0].to === 'ana@dpsp.com.br')![0]
     expect(doCliente.text).toContain('NÃO AVANÇOU HOJE')

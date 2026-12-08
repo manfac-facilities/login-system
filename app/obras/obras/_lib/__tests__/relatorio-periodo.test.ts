@@ -174,7 +174,7 @@ describe('montarConteudoPeriodo', () => {
   it('fase: título com a etapa; entrega: comparativo base × final com a quebra por responsável', () => {
     expect(conteudo('cliente', { tipo: 'fase', referencia: '10', inicio: '2026-10-26', fim: '2026-11-06', ref: '2026-11-06' }).titulo).toBe('DP Macaé 3 — etapa 1 — Demolição')
     const og = obra()
-    og.atraso = { total: 3, cliente: 2, manfac: 1, terceiro: 0, clima: 0 }
+    og.atraso = { total: 3, cliente: 2, manfac: 1, terceiro: 0, clima: 0, semCausa: 0 }
     og.terminoBase = '2026-11-24'
     const e = montarConteudoPeriodo({
       lado: 'cliente', tipo: 'entrega', referencia: 'entrega', obra: og, inicio: '2026-10-26', fim: '2026-11-27', ref: '2026-11-27', hoje: '2026-11-30',

@@ -60,7 +60,7 @@ export function obraGrandePdf(over: Partial<ObraGrande> = {}): ObraGrande {
     dadosAte: null,
     terminoBase: '2027-02-12',
     sinal: 'amarelo',
-    atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0 },
+    atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 },
     ...over,
   } as ObraGrande
 }

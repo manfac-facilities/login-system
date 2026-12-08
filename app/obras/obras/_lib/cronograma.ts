@@ -172,7 +172,7 @@ export function calcularCronograma(p: {
     let inicioPrevisto: string
     if (inicioFixo) {
       inicioPrevisto = proximoDiaUtil(inicioFixo, feriados)
-      const conflito = preds.filter((x) => inicioPrevisto <= x.fimPrevisto)
+      const conflito = preds.filter((x) => inicioPrevisto < x.fimPrevisto)
       if (conflito.length) {
         const pior = conflito.reduce((m, x) => (x.fimPrevisto > m.fimPrevisto ? x : m))
         alertaInicioFixo = `Começa antes da atividade ${pior.numero} terminar`
@@ -205,7 +205,12 @@ export function calcularCronograma(p: {
       }
     } else {
       const candidatos = [inicioPrevisto]
-      if (preds.length) candidatos.push(somarDiasUteis(maxData(preds.map((x) => x.fimProjetado)), 1, feriados))
+      for (const x of preds) {
+        // Encadeada no mesmo dia em que a predecessora termina (início fixo): segue no mesmo dia.
+        // Planejada antes disso, espera a predecessora terminar (spec Leva 1 §3; José, 08/12/2026).
+        const mesmoDia = inicioFixo !== null && inicioPrevisto === x.fimPrevisto
+        candidatos.push(mesmoDia ? proximoDiaUtil(x.fimProjetado, feriados) : somarDiasUteis(x.fimProjetado, 1, feriados))
+      }
       if (inicioPrevisto < dataStatus) candidatos.push(statusUtil)
       inicioProjetado = maxData(candidatos)
       fimProjetado = somarDiasUteis(inicioProjetado, dur - 1, feriados)
@@ -272,30 +277,34 @@ export function podeIniciar(
 export function diasDeImpacto(imps: ImpedimentoCalc[], hoje: string, feriados: Feriados): Record<Responsavel, number> {
   const r: Record<Responsavel, number> = { cliente: 0, manfac: 0, terceiro: 0, clima: 0 }
   for (const i of imps) {
+    // `hoje` pode ser a data de um diário passado: nada depois dela conta.
+    if (i.abertoEm > hoje) continue
     r[i.responsavel] += i.travaAtividade
-      ? diasUteisEntre(i.abertoEm, i.encerradoEm ?? hoje, feriados)
+      ? diasUteisEntre(i.abertoEm, i.encerradoEm !== null && i.encerradoEm < hoje ? i.encerradoEm : hoje, feriados)
       : (i.impactoDias ?? 0)
   }
   return r
 }
 
+/** Só conta para a Manfac o impedimento registrado dela; o que sobra é `semCausa` (José, 08/12/2026). */
 export function atrasoPorResponsavel(p: {
   terminoBase: string
   terminoProjetado: string
   impacto: Record<Responsavel, number>
   feriados: Feriados
-}): { total: number } & Record<Responsavel, number> {
+}): { total: number; semCausa: number } & Record<Responsavel, number> {
   const total = Math.max(0, diasUteisEntre(p.terminoBase, p.terminoProjetado, p.feriados) - 1)
   let restante = total
   const parte = (r: Responsavel) => {
     const v = Math.min(restante, Math.max(p.impacto[r], 0))
-    restante -= v
+    restante = Math.round((restante - v) * 100) / 100 // impacto decimal: sem sobra de ponto flutuante
     return v
   }
   const cliente = parte('cliente')
   const clima = parte('clima')
   const terceiro = parte('terceiro')
-  return { total, cliente, clima, terceiro, manfac: restante }
+  const manfac = parte('manfac')
+  return { total, cliente, clima, terceiro, manfac, semCausa: restante }
 }
 
 export function sinalDaObra(p: {

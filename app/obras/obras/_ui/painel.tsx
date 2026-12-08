@@ -123,7 +123,10 @@ export default function PainelObra({
   const desvio = calc.desvioPP
   const tomDesvio: TomObra = desvio < -5 ? 'negativo' : desvio < 0 ? 'atencao' : 'positivo'
   const partes = atraso
-    ? ORDEM.filter((r) => atraso[r] > 0).map((r) => `${atraso[r]} ${DE_RESP[r]}`).join(', ')
+    ? [
+        ...ORDEM.filter((r) => atraso[r] > 0).map((r) => `${atraso[r]} ${DE_RESP[r]}`),
+        ...(atraso.semCausa > 0 ? [`${atraso.semCausa} sem causa registrada`] : []),
+      ].join(', ')
     : ''
   const terminoBase = dados.terminoBase
   const mudouEntrega = !!terminoBase && terminoBase !== calc.terminoProjetado
