@@ -201,11 +201,28 @@ export function montarConteudoDiario(p: {
 
   // 2. Sinal + previsão
   const calc = og.calc ?? { previsto: 0, realizado: 0, desvioPP: 0, terminoProjetado: rdo.data }
-  const sinal = SINAL[og.sinal ?? 'verde']
-  const desvio = textoDesvio(calc.desvioPP)
   // Ao cliente, só contam os impedimentos que ele vê (`exibirAoCliente`); o interno vê tudo.
   const visiveis = lado === 'interno' ? og.impedimentos : og.impedimentos.filter((i) => i.exibirAoCliente)
   const previsao = previsaoEntrega(lado, og, rdo.data)
+  // O dia do encerramento ainda conta como parado (como em `diasDeImpacto`).
+  const abertos = og.impedimentos.filter(
+    (i) => i.categoria === 'impedimento' && i.abertoEm <= rdo.data && (i.encerradoEm === null || i.encerradoEm >= rdo.data),
+  )
+  // Só diz que é do cliente com prova: impedimento dele no dia e causa "cliente" em tudo o que está atrás do previsto.
+  const atras = (og.calc?.atividades ?? []).filter((a) => a.percentualPrevisto > a.percentual)
+  const doCliente =
+    calc.desvioPP < 0 &&
+    atras.length > 0 &&
+    abertos.some((i) => i.responsavel === 'cliente' && i.exibirAoCliente) &&
+    atras.every((a) => rdo.avancos.some((v) => v.numero === a.numero && v.causa === 'cliente'))
+  // Vermelho só pelo avanço, com a data de entrega igual à da base: não é "Atrasado" (José, 08/12/2026).
+  const entregaMantida = og.sinal === 'vermelho' && og.atraso?.total === 0
+  const sinal = entregaMantida
+    ? { ...SINAL.vermelho, rotulo: `Avanço abaixo do previsto${doCliente ? ' por responsabilidade do cliente' : ''}, entrega mantida` }
+    : SINAL[og.sinal ?? 'verde']
+  const desvio = entregaMantida
+    ? `${num(-calc.desvioPP)} p.p. de diferença`
+    : `${textoDesvio(calc.desvioPP)}${doCliente ? ', por responsabilidade do cliente' : ''}`
 
   // 3. Três números
   const impactoCliente = diasDeImpacto(impedimentosCalcDe(visiveis), rdo.data, feriados).cliente
@@ -216,9 +233,6 @@ export function montarConteudoDiario(p: {
   ]
 
   // 4. Onde está travado
-  const abertos = og.impedimentos.filter(
-    (i) => i.categoria === 'impedimento' && i.abertoEm <= rdo.data && (i.encerradoEm === null || i.encerradoEm > rdo.data),
-  )
   const itemDe = (i: ImpedimentoRow): Item => {
     const n = diasUteisEntre(i.abertoEm, rdo.data, feriados)
     const tempo =
@@ -236,6 +250,7 @@ export function montarConteudoDiario(p: {
           ? `${i.travaAtividade ? 'trava' : 'afeta'} a atividade ${codigos.get(i.atividadeNumero)} (${descricao(i.atividadeNumero)})`
           : `${i.travaAtividade ? 'trava' : 'afeta'} uma atividade fora da versão vigente`,
       !i.travaAtividade && i.impactoDias ? `~${num(i.impactoDias)} ${i.impactoDias === 1 ? 'dia' : 'dias'}` : null,
+      i.encerradoEm === rdo.data ? `encerrado em ${dataBr(i.encerradoEm)}` : null,
     ].filter(Boolean)
     return {
       rotulo: `${resp.toUpperCase()} · ${tempo}`,

@@ -201,6 +201,48 @@ describe('montarEmailDiario', () => {
     expect(texto).toContain('AMANHÃ\nIsolamento da área\n3.2 · Abertura do piso\n2 equipes no local')
   })
 
+  describe('faixa do topo com a entrega mantida (José, 08/12/2026)', () => {
+    const at = (numero: number, percentualPrevisto: number, percentual = 0) =>
+      ({ numero, etapa: 'E', peso: 1, duracao: 1, percentual, percentualPrevisto, inicioPrevisto: '2026-10-29', fimPrevisto: '2026-10-29',
+         inicioProjetado: '2026-10-29', fimProjetado: '2026-10-29' }) as unknown as NonNullable<ObraGrande['calc']>['atividades'][number]
+    const atrasadas = (over: Partial<ObraGrande> = {}): Partial<ObraGrande> => ({
+      sinal: 'vermelho', impedimentos: [imp({ id: 'c1' })],
+      calc: { ...obraGrande().calc!, desvioPP: -21.2, atividades: [at(1, 1, 1), at(2, 1), at(3, 1), at(4, 0)] }, ...over,
+    })
+    const nao = (numero: number, causa: 'cliente' | 'equipe' | 'outro') => ({ numero, de: 0, para: 0, concluida: false, causa })
+    const tudoCliente = { avancos: [nao(2, 'cliente'), nao(3, 'cliente'), nao(4, 'outro')] }
+
+    it('tudo o que está atrás tem causa do cliente e há impedimento dele: diz que é responsabilidade do cliente', () => {
+      for (const s of [montar('cliente', atrasadas(), tudoCliente).texto, montar('interno', atrasadas(), tudoCliente).texto]) {
+        expect(s).toContain('Avanço abaixo do previsto por responsabilidade do cliente, entrega mantida — 21,2 p.p. de diferença.')
+        expect(s).not.toContain('Atrasado')
+      }
+    })
+
+    it('uma atividade atrás por outra causa, sem causa ou sem impedimento do cliente no dia: não culpa o cliente', () => {
+      const semCulpa = 'Avanço abaixo do previsto, entrega mantida — 21,2 p.p. de diferença.'
+      expect(montar('cliente', atrasadas(), { avancos: [nao(2, 'cliente'), nao(3, 'equipe')] }).texto).toContain(semCulpa)
+      expect(montar('cliente', atrasadas(), { avancos: [nao(2, 'cliente')] }).texto).toContain(semCulpa)
+      expect(montar('cliente', atrasadas({ impedimentos: [] }), tudoCliente).texto).toContain(semCulpa)
+      expect(montar('cliente', atrasadas({ impedimentos: [imp({ encerradoEm: '2026-10-28' })] }), tudoCliente).texto).toContain(semCulpa)
+    })
+
+    it('com a entrega adiada continua "Atrasado", com a responsabilidade do cliente no avanço', () => {
+      const atraso = { total: 1, cliente: 1, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 }
+      expect(montar('cliente', atrasadas({ atraso }), tudoCliente).texto).toContain(
+        'Atrasado — 21,2 p.p. abaixo do previsto, por responsabilidade do cliente.',
+      )
+    })
+  })
+
+  it('impedimento encerrado no dia do diário continua em "onde está travado", com a data; no dia seguinte sai', () => {
+    const com = (encerradoEm: string) => montar('cliente', { impedimentos: [imp({ abertoEm: '2026-10-28', encerradoEm })] }).texto
+    expect(com('2026-10-29')).toContain('Autorização de baixa das gôndolas')
+    expect(com('2026-10-29')).toContain('encerrado em 29/10/2026')
+    expect(com('2026-10-30')).not.toContain('encerrado em')
+    expect(com('2026-10-28')).not.toContain('Autorização de baixa das gôndolas')
+  })
+
   it('equipe do dia aparece no e-mail; sem equipe, sem a seção', () => {
     const { html, texto } = montar('cliente', {}, { efetivo: 5, equipeTexto: '3 equipes de sondagem' })
     expect(html).toContain('5 pessoas · 3 equipes de sondagem')

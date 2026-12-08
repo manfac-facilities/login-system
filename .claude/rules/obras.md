@@ -146,6 +146,10 @@ Docs: `docs/relatorio-email/`.
     registrada" no painel e no interno, "em apuração" ao cliente. A causa marcada no diário não soma dias.
   - Validar diário com causa "Cliente / loja" em atividade que não andou exige impedimento do cliente vigente no dia.
   - "Dia N" conta do primeiro diário **com execução** (`lerDiaDaObra`), não da data-base.
+  - E-mail do diário vermelho só pelo avanço (data de entrega igual à da base): "Avanço abaixo do previsto, entrega mantida",
+    não "Atrasado". "Por responsabilidade do cliente" só sai com impedimento dele visível e vigente no dia **e** causa
+    "Cliente / loja" em todas as atividades atrás do previsto.
+  - Impedimento encerrado no dia do diário continua em "Onde está travado" daquele dia, com "encerrado em dd/mm/aaaa".
 - **SQL:** `sdd-sql-obras-modalidade-obra.sql` aplicado em 29/10/2026; `sdd-sql-obras-modalidade-obra-2.sql`
   (RPC com `modalidade`, guardas de engenheiro/admin, storage e caminhos canônicos) **aplicado em 29/10/2026**;
   Ver `.claude/rules/sql.md`.

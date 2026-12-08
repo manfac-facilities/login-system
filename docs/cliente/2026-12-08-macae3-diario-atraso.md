@@ -12,6 +12,16 @@ Perguntas feitas a ele: (1) o projeto de piso pode andar antes do relatório de 
 
 > pode fazer as correções sugeridas no sistema
 
+Depois da prévia do diário de 07/12, sobre o selo "Atrasado" com a entrega em dia:
+
+> outra duvida é porque o avanço deveria estar em 45% previsto mas está em 24% se nao tem atraso?
+
+> como que os dias previstos eram 15 se a atividade começou ontem ?
+
+> faz as 2 trocas, e o avanço abaixo do previsto tem que ser por responsabilidade do cliente
+
+(As 2 trocas: "Atrasado" vira "Avanço abaixo do previsto, entrega mantida" quando a data não mudou; e o impedimento encerrado continua no diário do dia.)
+
 ## Causa
 
 - Atividades encadeadas no mesmo dia eram projetadas uma por dia, e o projeto de piso (11 dias) era jogado para depois. Entrega de 21/12 para 08/01, mesmo sem atraso real.
