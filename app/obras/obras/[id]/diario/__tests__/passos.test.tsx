@@ -235,3 +235,43 @@ describe('PassosDiario', () => {
     expect(within(screen.getByTestId('atividade-6')).getByRole('slider')).toBeDisabled()
   })
 })
+
+describe('"Amanhã" montado com o que foi marcado (José, 08/12/2026)', () => {
+  const ativ = (numero: number, descricao: string, inicioFixo: string) =>
+    ({ numero, etapa: 'Estrutura', descricao, pred1: null, pred2: null, duracao: 1, inicioFixo, bloqueiaPorTrava: false, pesoValor: 0 })
+  const amanha = {
+    plano: [ativ(6, 'Escoramento', '2026-10-29'), ativ(7, 'Forro', '2026-10-30')],
+    exec: [], dataBase: '2026-10-26', feriados: [], atividadeTrava: null, travadasPeloCliente: [], sugestaoAnterior: '1.2 · Forro',
+  }
+  const so6 = { ...inicial, avancos: [{ numero: 6, de: 0, para: 0, concluida: false, causa: null }] }
+  const texto = () => (screen.getByRole('textbox', { name: /Programação de amanhã/ }) as HTMLTextAreaElement).value
+  const RETOMAR = 'Retomar o que não foi feito hoje:\nEstrutura: Escoramento\nJá previstas para 30/10:\nEstrutura: Forro'
+
+  it('rascunho com a sugestão antiga acompanha as marcações e é salvo com o texto novo', async () => {
+    montar({ amanha, rdoId: 'r1', estado: 'rascunho', inicial: { ...so6, programacaoAmanha: '1.2 · Forro' } })
+    abrirPasso(/Amanhã/)
+    expect(texto()).toBe(RETOMAR)
+    abrirPasso(/O que andou/)
+    fireEvent.click(within(screen.getByTestId('atividade-6')).getByRole('checkbox', { name: /Concluída/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+    await screen.findByText(/Rascunho salvo/)
+    expect(salvarRascunhoAction).toHaveBeenLastCalledWith('o1', '2026-10-29', expect.objectContaining({ programacaoAmanha: 'Já previstas para 30/10:\nEstrutura: Forro' }))
+  })
+
+  it('texto escrito à mão é mantido; o botão volta para a sugestão', () => {
+    montar({ amanha, rdoId: 'r1', estado: 'rascunho', inicial: { ...so6, programacaoAmanha: 'Só o forro' } })
+    abrirPasso(/Amanhã/)
+    expect(texto()).toBe('Só o forro')
+    fireEvent.click(screen.getByRole('button', { name: 'Usar a sugestão do cronograma' }))
+    expect(texto()).toBe(RETOMAR)
+    fireEvent.change(screen.getByRole('textbox', { name: /Programação de amanhã/ }), { target: { value: 'Outra coisa' } })
+    expect(texto()).toBe('Outra coisa')
+  })
+
+  it('diário validado mostra o texto gravado, sem botão', () => {
+    montar({ amanha, rdoId: 'r1', estado: 'validado', inicial: { ...so6, programacaoAmanha: '1.2 · Forro' } })
+    abrirPasso(/Amanhã/)
+    expect(texto()).toBe('1.2 · Forro')
+    expect(screen.queryByRole('button', { name: 'Usar a sugestão do cronograma' })).not.toBeInTheDocument()
+  })
+})

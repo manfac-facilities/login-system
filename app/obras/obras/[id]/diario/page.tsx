@@ -9,10 +9,11 @@ import { lerObraDaRequisicao } from '../_obra-da-requisicao'
 import { montarDiario } from './_preenchimento'
 import PassosDiario from './_passos'
 import SeletorDataDiario from './_seletor-data'
+import { ehSugestao, programacaoDeAmanha, type ContextoAmanha } from '../../_lib/amanha'
 import { montarEmailDiario } from '../../_lib/email-diario'
 import { linkPortalObra } from '../../_lib/link-portal'
 import { segundaDaSemana } from '../../_lib/last-planner'
-import { lerDiaDaObra, lerNaoPrecisa, lerPlano, lerPrazosCompras, lerRestricoes } from '../../_lib/leitura'
+import { lerDiaDaObra, lerNaoPrecisa, lerObraGrande, lerPlano, lerPrazosCompras, lerRestricoes } from '../../_lib/leitura'
 import { listaVemAi } from '../../_lib/material'
 import VemAi from './_vem-ai'
 import FormImpedimento from '../impedimentos/_form'
@@ -121,7 +122,7 @@ export default async function DiarioObraPage({
     if (u) ultimo = { efetivo: u.efetivo ?? null, equipeTexto: u.equipe_texto ?? null }
   }
 
-  const { inicial, atividades, outras } = montarDiario({
+  const { inicial, atividades, outras, sugestaoAnterior } = montarDiario({
     calc,
     plano,
     exec,
@@ -144,6 +145,22 @@ export default async function DiarioObraPage({
     avancosSalvos,
     ultimo,
   })
+
+  const amanha: ContextoAmanha = {
+    plano: plano.map((a) => ({ ...a, pesoValor: 0 })), // valor nunca vai ao navegador
+    exec,
+    dataBase: obra.data_base ?? hoje,
+    feriados: [...feriados],
+    atividadeTrava: obra.atividade_trava ?? null,
+    travadasPeloCliente: r.dados.impedimentos
+      .filter(
+        (i) =>
+          i.categoria === 'impedimento' && i.responsavel === 'cliente' && i.travaAtividade && i.exibirAoCliente &&
+          i.abertoEm <= data && (i.encerradoEm === null || i.encerradoEm > data),
+      )
+      .flatMap((i) => (i.atividadeNumero === null ? [] : [i.atividadeNumero])),
+    sugestaoAnterior,
+  }
 
   // Leva 6: mapa da obra para a ronda de fotos. Sem ambiente → null (diário de sempre).
   // Falha ao ler o mapa (ex.: SQL da Leva 6 ainda não aplicado) também cai no diário de sempre:
@@ -205,8 +222,11 @@ export default async function DiarioObraPage({
   let previaHtml: string | null = null
   if (rdo && papel.responsavel && (rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)) {
     const comUrl = fotos.slice(0, 6).filter((f) => f.url)
-    // O e-mail sai com os números da data do diário; a prévia mostra os mesmos.
-    const noDia = data === hoje ? r : await lerObraDaRequisicao(id, data)
+    // O e-mail sai com os números da data do diário; a prévia mostra os mesmos (no rascunho, já com o que foi marcado).
+    const noDia =
+      rdo.estado === 'rascunho'
+        ? await lerObraGrande(supabase, id, data, avancosSalvos)
+        : data === hoje ? r : await lerObraDaRequisicao(id, data)
     if (!noDia.ok) return <EstadoVazio>{noDia.erro}</EstadoVazio>
     let html = montarEmailDiario({
       lado: 'cliente',
@@ -216,7 +236,11 @@ export default async function DiarioObraPage({
         data,
         semExecucao: !!rdo.sem_execucao,
         motivoSemExecucao: rdo.motivo_sem_execucao ?? null,
-        programacaoAmanha: rdo.programacao_amanha ?? null,
+        // Sugestão não editada: a prévia mostra a atual, que é a que "Validar" grava.
+        programacaoAmanha:
+          rdo.estado === 'rascunho' && ehSugestao(rdo.programacao_amanha ?? null, amanha, data, avancosSalvos)
+            ? programacaoDeAmanha(amanha, data, avancosSalvos)
+            : (rdo.programacao_amanha ?? null),
         clima: rdo.clima ?? null,
         climaManha: rdo.clima_manha ?? null,
         climaTarde: rdo.clima_tarde ?? null,
@@ -293,6 +317,7 @@ export default async function DiarioObraPage({
         atividades={atividades}
         outras={outras}
         noPlano={noPlano}
+        amanha={amanha}
         fotos={fotos}
         validacao={
           mostraValidar

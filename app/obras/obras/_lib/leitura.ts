@@ -14,7 +14,8 @@ import {
   avisosMaterial, comprasDeLinhas, prazosDeLinha,
   type AvisoMaterial, type CompraDaRestricao, type PrazosCompras,
 } from './material'
-import { diasUteisEntre } from './calendario'
+import { execAposDiario, type AvancoDoDia } from './amanha'
+import { diasUteisEntre, somarDiasUteis } from './calendario'
 import type { AtividadeCalculada } from './cronograma'
 import {
   atrasoPorResponsavel,
@@ -69,6 +70,8 @@ export type ObraGrande = {
   feriados: Set<string>
   /** Critério do peso do avanço em uso: o da obra ou o automático (Leva 2 §3.4). */
   criterioPeso: CriterioPeso
+  /** De quando a projeção parte: `hoje`, ou o próximo dia útil com o diário do dia validado. */
+  dataStatus?: string
   calc: ResultadoCronograma | null
   /** Cálculo da base (v1 salva); null enquanto a v1 não foi salva. */
   calcBase: ResultadoCronograma | null
@@ -194,20 +197,26 @@ export async function feriadosDaObra(
   return { ok: true, feriados: new Set(((data ?? []) as Linha[]).map((f) => f.data as string)) }
 }
 
+/**
+ * Dia com diário validado está encerrado: o que não foi feito é projetado a partir do próximo dia útil
+ * (José, 08/12/2026). `avancosDoRascunho` = prévia do diário ainda não validado, como ficará depois de validar.
+ */
 export async function lerObraGrande(
   supabase: SupabaseClient,
   obraId: string,
   hoje: string,
+  avancosDoRascunho?: AvancoDoDia[],
 ): Promise<{ ok: true; dados: ObraGrande } | { ok: false; erro: string }> {
-  const [obraR, versR, execR, impR, ferR, histR] = await Promise.all([
+  const [obraR, versR, execR, impR, ferR, histR, diaR] = await Promise.all([
     supabase.from('obras_obra').select('*').eq('id', obraId).maybeSingle(),
     supabase.from('obras_cronograma_versao').select('id, numero, motivo, salva_em').eq('obra_id', obraId).order('numero'),
     supabase.from('obras_atividade_exec').select('*').eq('obra_id', obraId),
     supabase.from('obras_impedimento').select('*').eq('obra_id', obraId).order('aberto_em', { ascending: false }),
     feriadosDaObra(supabase, obraId),
     supabase.from('obras_atividade_status_hist').select('numero, data_status, percentual, dias_restantes, registrado_em').eq('obra_id', obraId),
+    supabase.from('obras_rdo').select('estado').eq('obra_id', obraId).eq('data', hoje),
   ])
-  const falha = [obraR, versR, execR, impR, histR].find((r) => r.error)
+  const falha = [obraR, versR, execR, impR, histR, diaR].find((r) => r.error)
   if (falha) return { ok: false, erro: `Falha ao ler a obra: ${falha.error!.message}` }
   if (!ferR.ok) return { ok: false, erro: `Falha ao ler a obra: ${ferR.erro}` }
   if (!obraR.data) return { ok: false, erro: 'Obra não encontrada' }
@@ -256,12 +265,13 @@ export async function lerObraGrande(
       rascunho: rascunhoL ? versaoInfo(rascunhoL) : null,
       planoUsado: usada ? planoDe(atividades, usada.id) : [],
       planoBase: baseL && baseL.id !== usada?.id ? planoDe(atividades, baseL.id) : null,
-      exec: ((execR.data ?? []) as Linha[]).map(atividadeExecDe),
+      exec: execAposDiario(((execR.data ?? []) as Linha[]).map(atividadeExecDe), avancosDoRascunho ?? [], hoje),
       impedimentos: ((impR.data ?? []) as Linha[]).map(impedimentoRow),
       feriados: ferR.feriados,
       hist,
       dadosAte,
       hoje,
+      diaEncerrado: !!avancosDoRascunho || ((diaR.data ?? []) as Linha[]).some((r) => r.estado === 'validado' || r.estado === 'enviado'),
     }),
   }
 }
@@ -304,6 +314,8 @@ export function montarObraGrande(p: {
   hist: PontoHist[]
   dadosAte: string | null
   hoje: string
+  /** O dia `hoje` já acabou (diário validado): projeta do próximo dia útil. */
+  diaEncerrado?: boolean
 }): ObraGrande {
   const { obra, impedimentos, feriados, hist, dadosAte, hoje } = p
   const exec = ancorarDiasRestantes(p.exec, hist)
@@ -311,9 +323,10 @@ export function montarObraGrande(p: {
   const usada = p.vigente ?? p.rascunho
   const plano = usada ? p.planoUsado : []
   const criterioPeso = criterioEfetivo(obra.peso_avanco, plano)
+  const dataStatus = p.diaEncerrado ? somarDiasUteis(hoje, 1, feriados) : hoje
   const calcular = (pl: AtividadePlano[]) =>
     calcularCronograma({
-      plano: pl, exec, dataBase: obra.data_base ?? hoje, hoje, feriados,
+      plano: pl, exec, dataBase: obra.data_base ?? hoje, hoje, dataStatus, feriados,
       atividadeTrava: obra.atividade_trava, impedimentos: imps, criterioPeso,
     })
 
@@ -346,7 +359,7 @@ export function montarObraGrande(p: {
     rascunho: p.rascunho,
     plano, exec, impedimentos, feriados, criterioPeso, calc, calcBase, hist, dadosAte,
     etapas: calc ? resumirEtapas(calc.atividades, feriados) : [],
-    terminoBase, sinal, atraso,
+    terminoBase, sinal, atraso, dataStatus,
   }
 }
 

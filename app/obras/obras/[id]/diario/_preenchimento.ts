@@ -23,7 +23,7 @@ export function montarDiario(p: {
   rdo: Omit<RascunhoRdo, 'avancos'> | null
   avancosSalvos: AvancoRdo[]
   ultimo: { efetivo: number | null; equipeTexto: string | null } | null
-}): { inicial: RascunhoRdo; atividades: AtividadeDiario[]; outras: AtividadeDiario[] } {
+}): { inicial: RascunhoRdo; atividades: AtividadeDiario[]; outras: AtividadeDiario[]; sugestaoAnterior: string | null } {
   const salvos = new Map(p.avancosSalvos.map((a) => [a.numero, a]))
   const doDia = (a: ResultadoCronograma['atividades'][number]) =>
     salvos.has(a.numero) || a.status === 'em_andamento' || (a.status === 'nao_iniciado' && a.inicioPrevisto <= p.data)
@@ -45,15 +45,14 @@ export function montarDiario(p: {
     (a) => salvos.get(a.numero) ?? { numero: a.numero, de: a.atual, para: a.atual, concluida: false, causa: null },
   )
 
-  if (p.rdo) return { inicial: { ...p.rdo, avancos }, atividades, outras }
-
   const amanha = somarDiasUteis(p.data, 1, p.feriados)
   // Código exibido ("2.3"), nunca o numero interno: o texto vai ao cliente.
   const codigos = codigosDeAtividades(p.calc.atividades, p.feriados)
   const sugestao = p.calc.atividades
     .filter((a) => a.inicioPrevisto === amanha)
     .map((a) => `${codigos.get(a.numero)} · ${a.descricao}`)
-    .join('\n')
+    .join('\n') || null
+  if (p.rdo) return { inicial: { ...p.rdo, avancos }, atividades, outras, sugestaoAnterior: sugestao }
   return {
     inicial: {
       semExecucao: false,
@@ -63,11 +62,12 @@ export function montarDiario(p: {
       clima: null,
       climaManha: null,
       climaTarde: null,
-      programacaoAmanha: sugestao || null,
+      programacaoAmanha: sugestao,
       semImpedimento: false,
       avancos,
     },
     atividades,
     outras,
+    sugestaoAnterior: sugestao,
   }
 }

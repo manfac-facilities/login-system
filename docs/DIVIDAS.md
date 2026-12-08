@@ -846,3 +846,14 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
 - **Qualquer erro interno do Auth ao apagar (`unexpected_failure`) vira bloqueio**, não só a chave estrangeira, porque o
   Auth não distingue os dois. Consequência: numa falha passageira, uma conta sem histórico seria bloqueada com o aviso de
   que tem registros. Repetir "Remover do hub" apaga a conta.
+
+## 08/12/2026 — Obras: "Amanhã" do diário e dia encerrado (`fix/obras-diario-atraso`), deixado de propósito
+
+- **Sugestão do "Amanhã" já salva congela se o cronograma ou a execução mudar depois** (`_lib/amanha.ts`, `ehSugestao`): o
+  texto salvo deixa de bater com o recalculado e passa a valer como escrito à mão. Motivo: distinguir exige coluna nova.
+  Consequência: rascunho salvo antes de validar o diário anterior pode sair desatualizado; o botão "Usar a sugestão do
+  cronograma" corrige.
+- **Dias restantes informados na gaveta seguem ancorados na data em que foram informados**, mesmo com o dia encerrado
+  (`cronograma.ts`, spec Leva 1 §5 A5). Consequência: atividade parada com "1 dia restante" antigo projeta fim no passado.
+- **Avanço lançado pela gaveta no mesmo dia** abre no diário com `de` igual a `para`: a atividade sai em "Retomar o que não
+  foi feito hoje". O texto pode ser editado.

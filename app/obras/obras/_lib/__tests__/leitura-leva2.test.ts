@@ -119,3 +119,44 @@ describe('lerObraGrande — Leva 2', () => {
     expect(r.dados.calcBase?.atividades.map((a) => a.peso)).toEqual([0.1, 0.9])
   })
 })
+
+describe('dia encerrado (diário validado): projeta do próximo dia útil (José, 08/12/2026)', () => {
+  const OBRA = '00000000-0000-4000-8000-00000000000b' // feriado só em 07/10
+  const ler = async (avancos?: Parameters<typeof lerObraGrande>[3]) => {
+    db.obras_cronograma_versao = [{ ...ver, obra_id: OBRA }]
+    db.obras_atividade = [ativ(1, 1, 100)]
+    const r = await lerObraGrande(supabase, OBRA, '2026-10-05', avancos)
+    if (!r.ok) throw new Error(r.erro)
+    return r.dados
+  }
+  const rdo = (estado: string, data = '2026-10-05') => { db.obras_rdo = [{ obra_id: OBRA, data, estado }] }
+
+  it('sem diário, em rascunho ou de outro dia: ainda conta com hoje', async () => {
+    expect((await ler()).calc?.terminoProjetado).toBe('2026-10-05')
+    rdo('rascunho')
+    expect((await ler()).calc?.terminoProjetado).toBe('2026-10-05')
+    rdo('validado', '2026-10-02')
+    expect((await ler()).calc?.terminoProjetado).toBe('2026-10-05')
+  })
+
+  it('validado ou enviado: o que não foi feito passa para o dia seguinte', async () => {
+    for (const estado of ['validado', 'enviado']) {
+      rdo(estado)
+      const d = await ler()
+      expect(d.calc?.terminoProjetado).toBe('2026-10-06')
+      expect(d.atraso?.total).toBe(1)
+    }
+  })
+
+  it('prévia do rascunho: como fica depois de validar', async () => {
+    rdo('rascunho')
+    expect((await ler([])).calc?.terminoProjetado).toBe('2026-10-06')
+    const feito = await ler([{ numero: 1, de: 0, para: 1, concluida: true }])
+    expect(feito.calc).toMatchObject({ terminoProjetado: '2026-10-05', realizado: 1 })
+  })
+
+  it('falha ao ler o diário do dia: ok false', async () => {
+    erro.obras_rdo = { message: 'boom' }
+    expect(await lerObraGrande(supabase, OBRA, '2026-10-05')).toEqual({ ok: false, erro: 'Falha ao ler a obra: boom' })
+  })
+})

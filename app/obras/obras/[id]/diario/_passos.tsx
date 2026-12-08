@@ -19,6 +19,7 @@ import ValidarDiario from './_validar'
 import { ClimaTurnos } from './_clima'
 import { IconeCadeado, IconeCheck } from '../../_ui/icones'
 import { Chevron } from '../cronograma/_barra-ferramentas'
+import { ehSugestao, programacaoDeAmanha, type ContextoAmanha } from '../../_lib/amanha'
 import type {
   AtividadeDiario,
   AvancoRdo,
@@ -320,6 +321,7 @@ export default function PassosDiario({
   atividades,
   outras = [],
   noPlano = [],
+  amanha,
   fotos,
   impedimentos,
   impedimentosHoje = 0,
@@ -337,6 +339,8 @@ export default function PassosDiario({
   outras?: AtividadeDiario[]
   /** Números das atividades do plano da semana (vêm primeiro, com selo). */
   noPlano?: number[]
+  /** Para montar o "Amanhã" com o que foi marcado; ausente = só o texto salvo. */
+  amanha?: ContextoAmanha
   fotos: FotoRdo[]
   /** Passo 4 (Task 9a). */
   impedimentos?: ReactNode
@@ -377,6 +381,15 @@ export default function PassosDiario({
   const [incluidas, setIncluidas] = useState<AtividadeDiario[]>(doPlanoForaDaLista)
 
   const somenteLeitura = estado !== null && estado !== 'rascunho'
+  // O "Amanhã" acompanha o que é marcado até alguém escrever nele.
+  const [amanhaEditado, setAmanhaEditado] = useState(
+    () => !amanha || (rdoInicial !== null && !ehSugestao(inicial.programacaoAmanha, amanha, data, inicial.semExecucao ? [] : inicial.avancos)),
+  )
+  const programacaoAmanha = somenteLeitura
+    ? inicial.programacaoAmanha // o que foi gravado e enviado
+    : amanhaEditado || !amanha
+      ? corpo.programacaoAmanha
+      : programacaoDeAmanha(amanha, data, corpo.semExecucao ? [] : corpo.avancos)
   const mudar = (p: Partial<RascunhoRdo>) => setCorpo((c) => ({ ...c, ...p }))
   const mudarAvanco = (av: AvancoRdo) =>
     setCorpo((c) => ({ ...c, avancos: c.avancos.map((x) => (x.numero === av.numero ? av : x)) }))
@@ -411,7 +424,7 @@ export default function PassosDiario({
     setAviso(null)
     try {
       // Com impedimento registrado no dia, o "sem impedimentos" não vale mais.
-      const r = await salvarRascunhoAction(obraId, data, { ...corpo, semImpedimento })
+      const r = await salvarRascunhoAction(obraId, data, { ...corpo, programacaoAmanha, semImpedimento })
       if (!r.ok) {
         setErro(r.erro)
         return null
@@ -599,21 +612,33 @@ export default function PassosDiario({
       <Passo
         n={5}
         titulo="Amanhã"
-        resumo={corpo.programacaoAmanha ? 'programação preenchida' : 'sugerido pelo cronograma'}
-        feito={!!corpo.programacaoAmanha?.trim()}
+        resumo={programacaoAmanha ? 'programação preenchida' : 'sugerido pelo cronograma'}
+        feito={!!programacaoAmanha?.trim()}
         aberto={aberto === 5}
         onToggle={() => alternar(5)}
       >
         <label className="flex flex-col gap-1 text-xs text-[#5a7380]">
           Programação de amanhã
           <textarea
-            value={corpo.programacaoAmanha ?? ''}
+            value={programacaoAmanha ?? ''}
             disabled={somenteLeitura}
-            onChange={(e) => mudar({ programacaoAmanha: e.target.value })}
-            rows={4}
+            onChange={(e) => {
+              setAmanhaEditado(true)
+              mudar({ programacaoAmanha: e.target.value })
+            }}
+            rows={8}
             className="rounded-lg border border-[#dadad8] bg-[#f6f6f5] px-3 py-2 text-base text-[#333336]"
           />
         </label>
+        {amanha && amanhaEditado && !somenteLeitura ? (
+          <button
+            type="button"
+            onClick={() => setAmanhaEditado(false)}
+            className="mt-2 min-h-11 rounded-lg border border-[#dadad8] px-3 text-sm text-[#333336] hover:border-[#b94606]"
+          >
+            Usar a sugestão do cronograma
+          </button>
+        ) : null}
       </Passo>
 
       {vemAi ? (

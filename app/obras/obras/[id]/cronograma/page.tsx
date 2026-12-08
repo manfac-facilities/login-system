@@ -82,7 +82,7 @@ export default async function CronogramaPage({
     const { data: at, error } = await supabase.from('obras_atividade').select('*').eq('versao_id', alvo.id)
     if (error) return <Aviso>Não deu para carregar esta versão. Recarregue a página.</Aviso>
     exibida = calcularCronograma({
-      plano: planoDe((at ?? []) as Linha[], alvo.id), exec, dataBase: obra.data_base ?? hoje, hoje, feriados,
+      plano: planoDe((at ?? []) as Linha[], alvo.id), exec, dataBase: obra.data_base ?? hoje, hoje, dataStatus: r.dados.dataStatus, feriados,
       atividadeTrava: obra.atividade_trava, impedimentos: impedimentosCalcDe(impedimentos),
       criterioPeso: r.dados.criterioPeso,
     })

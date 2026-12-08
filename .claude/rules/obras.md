@@ -146,6 +146,10 @@ Docs: `docs/relatorio-email/`.
     registrada" no painel e no interno, "em apuração" ao cliente. A causa marcada no diário não soma dias.
   - Validar diário com causa "Cliente / loja" em atividade que não andou exige impedimento do cliente vigente no dia.
   - "Dia N" conta do primeiro diário **com execução** (`lerDiaDaObra`), não da data-base.
+  - **Dia com diário validado está encerrado:** `lerObraGrande` projeta o que não foi feito a partir do próximo dia útil (painel,
+    e-mail, PDF e portal). Sem diário validado, o próprio dia ainda conta. Prévia de rascunho: 4º parâmetro, com o que foi marcado.
+  - "Amanhã" do diário (`_lib/amanha.ts`) acompanha o que é marcado até alguém escrever nele: Continuar / Retomar o que não foi
+    feito hoje / Já previstas / Passam para dd/mm. "Se o cliente liberar" só no que depende do cliente.
   - Peso do avanço **por duração**: atividades de 1 dia da mesma etapa no mesmo dia (início previsto) dividem o peso desse
     dia; as mais longas pesam a duração. Por valor não muda. Só em `calcularCronograma`, não recalcule em outro lugar.
   - E-mail do diário com só o avanço atrás (data de entrega igual à da base): "Avanço abaixo do previsto, entrega mantida",

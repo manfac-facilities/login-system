@@ -30,6 +30,16 @@ Sobre o peso do avanço (a 1ª sondagem, um dia de trabalho em 7 atividades, pes
 
 (Correção: atividades de 1 dia da mesma etapa no mesmo dia dividem o peso de 1 dia. Em 07/12, de 45% × 24% para 40% × 35%.)
 
+Sobre o "Amanhã" do diário:
+
+> um ponto de possivel ajuste tambem nos diarios, ontem por exemplo apareceu que nao avançou os pontos 3 por exemplo, ai nas atividades de amanhã, ta considerando outras atividades que estariam previstas para o outro dia, mas o certo nao seria aparecer alguma msg de que as atividades nao realizadas hoje estariam previstas para amanha? algo assim... ou entao colocar que as atividades previstas pra amanha ficariam pra outro dia ja que vamos executar amanha as atividades nao realizadas hoje
+
+Perguntas feitas a ele: (1) a equipe consegue fazer a 1ª e a 2ª sondagem no mesmo dia? (2) posso contar do dia seguinte o que não foi feito e separar o "Amanhã" em partes?
+
+> 1=sim. 2=pode seguir.
+
+(O diário de 07/12 saiu às 14:04 de 08/12 com "entrega mantida em 21/12", porque a conta ainda tratava a 1ª sondagem como possível no próprio dia 07. Pela regra nova seria 22/12, +1 dia do cliente.)
+
 ## Causa
 
 - Atividades encadeadas no mesmo dia eram projetadas uma por dia, e o projeto de piso (11 dias) era jogado para depois. Entrega de 21/12 para 08/01, mesmo sem atraso real.

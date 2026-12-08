@@ -108,10 +108,10 @@ describe('ValidarDiario', () => {
     expect(screen.getByText(/2 destinatário\(s\) ainda não receberam/)).toBeInTheDocument()
   })
 
-  const FRASE_RASCUNHO = /Os percentuais ainda não incluem o avanço de hoje/
+  const FRASE_RASCUNHO = /Os percentuais e a entrega já incluem o que foi marcado neste diário/
   const FRASE_JA_APLICADO = 'Prévia de como o e-mail sai agora. Os percentuais são os do cronograma no momento do envio.'
 
-  it('prévia em rascunho: avisa que o avanço de hoje ainda não entrou nos percentuais', () => {
+  it('prévia em rascunho: avisa que já inclui o que foi marcado no diário', () => {
     montar({ estado: 'rascunho' })
     fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }))
     expect(screen.getByText(FRASE_RASCUNHO)).toBeInTheDocument()
