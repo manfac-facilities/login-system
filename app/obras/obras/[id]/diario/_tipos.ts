@@ -8,6 +8,9 @@ export type Resultado = { ok: true } | { ok: false; erro: string }
 
 export type Clima = 'sol' | 'nublado' | 'chuva' | 'impraticavel'
 export type CausaNaoAndou = 'cliente' | 'material' | 'equipe' | 'clima' | 'projeto' | 'outro'
+/** Impedimento ainda aberto, a responder antes de validar o diário. */
+export type ImpedimentoAberto = { id: string; descricao: string; responsavel: string; abertoEm: string; trava: boolean }
+
 export type EstadoRdo = 'rascunho' | 'validado' | 'enviado'
 
 export type AvancoRdo = {

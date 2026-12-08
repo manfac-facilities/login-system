@@ -42,6 +42,8 @@ const MAPA_MUDOU = 'O mapa da obra mudou; recarregue a página para escolher o a
 const CLIMAS: Clima[] = ['sol', 'nublado', 'chuva', 'impraticavel']
 const CLIENTE_SEM_IMPEDIMENTO =
   'Você marcou "Cliente / loja" em atividade que não andou. Registre o impedimento do cliente no passo Impedimentos (marcando que trava a atividade ou os dias de impacto) antes de validar.'
+const IMPEDIMENTO_SEM_RESPOSTA =
+  'Há impedimento aberto sem resposta. Diga, no quadro acima do botão Validar, se ele ainda permanece ou já foi liberado. Se o quadro não aparecer, recarregue a página.'
 const CAUSAS: CausaNaoAndou[] = ['cliente', 'material', 'equipe', 'clima', 'projeto', 'outro']
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
@@ -350,7 +352,13 @@ async function aplicarEValidar(
   rdo: Linha,
   avancos: AvancoRdo[],
   email: string,
+  permanecem: string[],
 ): Promise<{ validadoPor: string; validadoEm: string } | Erro> {
+  // Todo impedimento aberto até o dia precisa de resposta: "ainda permanece" ou encerrado (José, 08/12/2026).
+  if (impedimentos.some((i) => i.categoria === 'impedimento' && !i.encerradoEm && i.abertoEm <= data && !permanecem.includes(i.id))) {
+    return falha(IMPEDIMENTO_SEM_RESPOSTA)
+  }
+
   // Os dias de atraso são atribuídos pelos impedimentos: causa "cliente" sem impedimento não contaria.
   const marcouCliente = !rdo.sem_execucao && avancos.some((a) => !a.concluida && a.para <= a.de && a.causa === 'cliente')
   const temImpedimento = impedimentos.some(
@@ -440,7 +448,7 @@ async function aplicarEValidar(
  * Aplica o avanço do dia no cronograma e valida o RDO; o e-mail sai depois, no
  * "Enviar" de qualquer responsável da obra.
  */
-export async function validarDiarioAction(obraId: string, data: string): Promise<Resultado> {
+export async function validarDiarioAction(obraId: string, data: string, permanecem: string[] = []): Promise<Resultado> {
   const supabase = await createClient()
   const {
     data: { user },
@@ -472,7 +480,7 @@ export async function validarDiarioAction(obraId: string, data: string): Promise
 
   const avR = await supabase.from('obras_rdo_avanco').select('*').eq('rdo_id', rdo.id)
   if (avR.error) return erroBanco('ler o avanço', avR.error)
-  const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancosDe(avR.data), email)
+  const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancosDe(avR.data), email, permanecem)
   if ('ok' in v) return v
   return { ok: true }
 }
@@ -492,6 +500,7 @@ export async function validarDiarioAction(obraId: string, data: string): Promise
 export async function validarEEnviarAction(
   obraId: string,
   data: string,
+  permanecem: string[] = [],
 ): Promise<Resultado & { enviados?: number }> {
   const supabase = await createClient()
   const {
@@ -537,7 +546,7 @@ export async function validarEEnviarAction(
   let validadoEm = (rdo.validado_em as string | null) ?? new Date().toISOString()
 
   if (estado === 'rascunho') {
-    const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancos, email)
+    const v = await aplicarEValidar(supabase, obraId, data, lida.dados, rdo, avancos, email, permanecem)
     if ('ok' in v) return v
     estado = 'validado'
     validadoPor = v.validadoPor

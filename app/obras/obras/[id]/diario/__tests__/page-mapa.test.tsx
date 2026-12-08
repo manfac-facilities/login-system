@@ -132,6 +132,7 @@ describe('bloco "Validar e enviar" por papel na obra (sessão = sup@manfac.com.b
     await abrir()
     expect(passosProps.mock.calls[0][0].validacao).toEqual({
       previaHtml: null, pendentes: null, podeValidar: false, podeEnviar: true, engenheiroEmail: 'Eng@Manfac.com.br',
+      impedimentosAbertos: [], hoje: expect.any(String),
     })
   })
 

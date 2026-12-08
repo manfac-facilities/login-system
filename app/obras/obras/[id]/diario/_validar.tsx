@@ -12,11 +12,16 @@
  * Item 10 da reunião de 31/10: em rascunho, "Validar" e "Validar e enviar"
  * primeiro gravam o que está na tela (`salvarAntes`, a mesma action do
  * rascunho, com a mesma validação) — nunca validam dado velho.
+ *
+ * Impedimento aberto (José, 08/12/2026): antes de validar, cada um precisa de resposta — "Ainda permanece" ou
+ * encerrar com a data da liberação. A resposta não é gravada: vale para esta validação, e o servidor confere.
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import BotaoEncerrar from '../impedimentos/_encerrar'
+import { dataEncerramento } from '../impedimentos/_tipos'
 import { validarDiarioAction, validarEEnviarAction } from './_actions'
-import type { EstadoRdo } from './_tipos'
+import type { EstadoRdo, ImpedimentoAberto } from './_tipos'
 
 export default function ValidarDiario({
   obraId,
@@ -28,6 +33,8 @@ export default function ValidarDiario({
   podeValidar,
   podeEnviar,
   engenheiroEmail,
+  impedimentosAbertos = [],
+  hoje = data,
 }: {
   obraId: string
   data: string
@@ -44,17 +51,25 @@ export default function ValidarDiario({
   podeEnviar: boolean
   /** Para "Aguardando a validação do engenheiro (…)"; null = obra sem engenheiro. */
   engenheiroEmail: string | null
+  /** Abertos até a data do diário: cada um precisa de resposta para validar. */
+  impedimentosAbertos?: ImpedimentoAberto[]
+  hoje?: string
 }) {
   const router = useRouter()
   const [previa, setPrevia] = useState(false)
   const [ocupado, setOcupado] = useState<'validar' | 'enviar' | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [permanecem, setPermanecem] = useState<string[]>([])
 
   async function executar(acao: 'validar' | 'enviar') {
-    setOcupado(acao)
     setErro(null)
     setAviso(null)
+    if (estado === 'rascunho' && impedimentosAbertos.some((i) => !permanecem.includes(i.id))) {
+      setErro('Responda acima se cada impedimento aberto ainda permanece ou já foi liberado.')
+      return
+    }
+    setOcupado(acao)
     try {
       if (estado === 'rascunho' && salvarAntes && !(await salvarAntes())) {
         setErro(
@@ -63,11 +78,11 @@ export default function ValidarDiario({
         return
       }
       if (acao === 'validar') {
-        const r = await validarDiarioAction(obraId, data)
+        const r = await validarDiarioAction(obraId, data, permanecem)
         if (r.ok) setAviso('Diário validado. O avanço do dia foi para o cronograma; falta enviar.')
         else setErro(r.erro)
       } else {
-        const r = await validarEEnviarAction(obraId, data)
+        const r = await validarEEnviarAction(obraId, data, permanecem)
         if (r.ok) {
           setAviso(r.enviados ? `Diário enviado para ${r.enviados} destinatário(s).` : 'Nada pendente: todos os destinatários já receberam.')
         } else setErro(r.erro)
@@ -103,6 +118,36 @@ export default function ValidarDiario({
             : aguardando}
         </p>
       </div>
+      {rascunho && podeValidar && impedimentosAbertos.length ? (
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-[#efd77a] bg-[#fdf6d8] p-3 text-sm text-[#333336]">
+          <legend className="sr-only">Impedimentos abertos</legend>
+          <p className="font-semibold">Antes de validar: o impedimento ainda permanece ou já foi liberado?</p>
+          {impedimentosAbertos.map((i) => {
+            const permanece = permanecem.includes(i.id)
+            return (
+              <div key={i.id} className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p>
+                    {i.responsavel}, desde {i.abertoEm.slice(8, 10)}/{i.abertoEm.slice(5, 7)}: {i.descricao}
+                  </p>
+                  <label className="flex min-h-11 items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={permanece}
+                      onChange={(e) => setPermanecem((v) => (e.target.checked ? [...v, i.id] : v.filter((x) => x !== i.id)))}
+                      className="h-5 w-5 accent-[#b94606]"
+                    />
+                    Ainda permanece
+                  </label>
+                </div>
+                {permanece ? null : (
+                  <BotaoEncerrar id={i.id} abertoEm={i.abertoEm} trava={i.trava} data={dataEncerramento(i.abertoEm, data)} hoje={hoje} />
+                )}
+              </div>
+            )
+          })}
+        </fieldset>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {previaHtml !== null ? (
           <button

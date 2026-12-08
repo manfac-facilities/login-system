@@ -102,7 +102,12 @@ jest.mock('../../../_lib/leitura', () => ({
 
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
-import { validarDiarioAction, validarEEnviarAction } from '../_actions'
+import * as acoes from '../_actions'
+
+// Os impedimentos abertos da obra de teste já respondidos como "ainda permanece".
+const PERMANECEM = ['x', 'c']
+const validarDiarioAction = (o: string, d: string, p = PERMANECEM) => acoes.validarDiarioAction(o, d, p)
+const validarEEnviarAction = (o: string, d: string, p = PERMANECEM) => acoes.validarEEnviarAction(o, d, p)
 
 const OBRA = 'o1'
 const DIA = '2026-10-29'
@@ -613,5 +618,31 @@ describe('validarDiarioAction', () => {
   it('sem RDO gravado → "Diário não encontrado"', async () => {
     db.obras_rdo = []
     expect(await validarDiarioAction(OBRA, DIA)).toEqual({ ok: false, erro: 'Diário não encontrado' })
+  })
+})
+
+describe('impedimento aberto exige resposta para validar (José, 08/12/2026)', () => {
+  it.each([['validar', acoes.validarDiarioAction], ['validar e enviar', acoes.validarEEnviarAction]])('%s sem resposta → recusa, nada muda', async (_n, acao) => {
+    expect(await acao(OBRA, DIA)).toMatchObject({ ok: false, erro: expect.stringContaining('ainda permanece ou já foi liberado') })
+    expect(escritas).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['encerrado', { encerradoEm: DIA }],
+    ['aberto depois do dia do diário', { abertoEm: '2026-10-30' }],
+    ['orientação do cliente', { categoria: 'orientacao' }],
+  ])('%s não pede resposta', async (_n, over) => {
+    lerObraGrandeMock.mockImplementation(async () => {
+      const d = dadosObra()
+      Object.assign(d.dados.impedimentos[0], over)
+      return d
+    })
+    expect((await acoes.validarDiarioAction(OBRA, DIA)).ok).toBe(true)
+  })
+
+  it('diário já validado: enviar não pede resposta', async () => {
+    Object.assign(db.obras_rdo[0], { estado: 'validado', validado_por: USUARIO.email, validado_em: '2026-10-29T21:40:00Z' })
+    expect((await acoes.validarEEnviarAction(OBRA, DIA)).ok).toBe(true)
   })
 })

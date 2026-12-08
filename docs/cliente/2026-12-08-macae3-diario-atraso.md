@@ -48,6 +48,10 @@ Sobre encerrar o impedimento:
 
 (Feito: o dia do encerramento deixou de contar como parado, e o topo do painel da obra lista os impedimentos abertos com o botão.)
 
+> pode colocar o campo de data também.. incluiu também a opção de encerrar o impedimento pelo painel, ou pelo diario ? no diario seria interessante se fosse obrigado a responder o impedimento se foi encerrado ou ainda permanece, assim obrigaria sempre a responder mesmo que esqueça de encerrar na tela de impedimento
+
+(Feito: data da liberação ao lado do botão Encerrar, no painel, no diário e em Impedimentos; o diário só é validado com cada impedimento aberto respondido.)
+
 ## Causa
 
 - Atividades encadeadas no mesmo dia eram projetadas uma por dia, e o projeto de piso (11 dias) era jogado para depois. Entrega de 21/12 para 08/01, mesmo sem atraso real.

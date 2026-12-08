@@ -156,7 +156,9 @@ Docs: `docs/relatorio-email/`.
     não "Atrasado". "Por responsabilidade do cliente" só sai com impedimento dele visível e vigente no dia **e** causa
     "Cliente / loja" em todas as atividades atrás do previsto.
   - Encerramento do impedimento = dia da liberação, que **já conta como trabalhado** (`diasParados` em `calendario.ts`): aberto 07 e
-    encerrado 08 = 1 dia. O topo do painel da obra lista os abertos com o botão Encerrar.
+    encerrado 08 = 1 dia. O topo do painel da obra lista os abertos com o botão Encerrar e a data da liberação.
+  - **Validar o diário exige resposta para cada impedimento aberto até o dia:** "Ainda permanece" (parâmetro `permanecem` das actions,
+    não gravado) ou encerrar. O servidor recusa sem resposta; salvar rascunho e enviar o já validado não pedem.
   - Impedimento encerrado no dia do diário continua em "Onde está travado" daquele dia, com "encerrado em dd/mm/aaaa".
 - **SQL:** `sdd-sql-obras-modalidade-obra.sql` aplicado em 29/10/2026; `sdd-sql-obras-modalidade-obra-2.sql`
   (RPC com `modalidade`, guardas de engenheiro/admin, storage e caminhos canônicos) **aplicado em 29/10/2026**;

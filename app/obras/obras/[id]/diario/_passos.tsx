@@ -26,6 +26,7 @@ import type {
   CausaNaoAndou,
   EstadoRdo,
   FotoRdo,
+  ImpedimentoAberto,
   MapaDiario,
   RascunhoRdo,
 } from './_tipos'
@@ -353,6 +354,8 @@ export default function PassosDiario({
     podeValidar: boolean
     podeEnviar: boolean
     engenheiroEmail: string | null
+    impedimentosAbertos?: ImpedimentoAberto[]
+    hoje?: string
   }
   /** Leva 6: mapa da obra para a ronda de fotos; null = obra sem mapa (diário de sempre). */
   mapa?: MapaDiario | null
@@ -671,6 +674,8 @@ export default function PassosDiario({
           podeValidar={validacao.podeValidar}
           podeEnviar={validacao.podeEnviar}
           engenheiroEmail={validacao.engenheiroEmail}
+          impedimentosAbertos={validacao.impedimentosAbertos}
+          hoje={validacao.hoje}
           salvarAntes={async () => (await salvar()) !== null}
         />
       ) : null}

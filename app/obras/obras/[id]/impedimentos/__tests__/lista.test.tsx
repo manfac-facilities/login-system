@@ -36,3 +36,31 @@ describe('ListaImpedimentos — encerrar (item 9)', () => {
     await waitFor(() => expect(encerrarMock).toHaveBeenCalledWith('i1', '2026-11-04'))
   })
 })
+
+describe('data da liberação (José, 08/12/2026)', () => {
+  beforeEach(() => encerrarMock.mockClear())
+  const campo = () => screen.getByLabelText('Liberado em')
+
+  it('encerra com a data escolhida', async () => {
+    render(<ListaImpedimentos itens={[imp({ abertoEm: '2026-12-07' })]} hoje="2026-12-09" feriados={new Set()} />)
+    fireEvent.change(campo(), { target: { value: '2026-12-08' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar em 08/12' }))
+    await waitFor(() => expect(encerrarMock).toHaveBeenCalledWith('i1', '2026-12-08'))
+  })
+
+  it('antes da abertura, no futuro ou vazia: botão desligado', () => {
+    render(<ListaImpedimentos itens={[imp({ abertoEm: '2026-12-07' })]} hoje="2026-12-09" feriados={new Set()} />)
+    for (const value of ['2026-12-06', '2026-12-10', '']) {
+      fireEvent.change(campo(), { target: { value } })
+      expect(screen.getByRole('button', { name: 'Encerrar' })).toBeDisabled()
+    }
+  })
+
+  it('avisa que o mesmo dia da abertura não conta dia parado, só no que trava', () => {
+    const { unmount } = render(<ListaImpedimentos itens={[imp({ travaAtividade: true, abertoEm: '2026-12-07' })]} hoje="2026-12-07" feriados={new Set()} />)
+    expect(screen.getByText(/não conta dia parado/)).toBeInTheDocument()
+    unmount()
+    render(<ListaImpedimentos itens={[imp({ abertoEm: '2026-12-07' })]} hoje="2026-12-07" feriados={new Set()} />)
+    expect(screen.queryByText(/não conta dia parado/)).toBeNull()
+  })
+})

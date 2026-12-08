@@ -6,6 +6,7 @@ jest.mock('../_actions', () => ({
   removerFotoAction: jest.fn(),
   validarEEnviarAction: jest.fn(async () => ({ ok: true, enviados: 2 })),
 }))
+jest.mock('../../impedimentos/_actions', () => ({ encerrarImpedimentoAction: jest.fn() }))
 jest.mock('@/lib/supabase/client', () => ({ createClient: jest.fn() }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }) }))
 
@@ -156,7 +157,7 @@ describe('PassosDiario', () => {
         'o1', '2026-10-29',
         expect.objectContaining({ avancos: expect.arrayContaining([expect.objectContaining({ numero: 6, para: 0.7 })]) }),
       )
-      expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29')
+      expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29', [])
     })
 
     it('se salvar falhar (validação ou servidor), não valida nem envia', async () => {
@@ -173,7 +174,7 @@ describe('PassosDiario', () => {
       expect(screen.getByText('Vem aí: precisa de material?')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Validar e enviar' }))
       await screen.findByText(/Diário enviado para 2/)
-      expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29')
+      expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29', [])
     })
 
     it('já validado (reenvio): não tenta salvar', async () => {

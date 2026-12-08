@@ -9,10 +9,12 @@ jest.mock('../_actions', () => ({
   validarEEnviarAction: jest.fn(async () => ({ ok: true, enviados: 2 })),
   validarDiarioAction: jest.fn(async () => ({ ok: true })),
 }))
+jest.mock('../../impedimentos/_actions', () => ({ encerrarImpedimentoAction: jest.fn(async () => ({ ok: true })) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }))
 
 import ValidarDiario from '../_validar'
 import { validarDiarioAction, validarEEnviarAction } from '../_actions'
+import { encerrarImpedimentoAction } from '../../impedimentos/_actions'
 
 const montar = (over: Partial<Parameters<typeof ValidarDiario>[0]> = {}) =>
   render(
@@ -48,7 +50,7 @@ describe('ValidarDiario', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
     await screen.findByText(/Diário validado/)
     expect(ordem).toEqual(['salvar', 'validar'])
-    expect(validarDiarioAction).toHaveBeenCalledWith('o1', '2026-10-29')
+    expect(validarDiarioAction).toHaveBeenCalledWith('o1', '2026-10-29', [])
     expect(validarEEnviarAction).not.toHaveBeenCalled()
   })
 
@@ -98,7 +100,7 @@ describe('ValidarDiario', () => {
     expect(screen.queryByRole('button', { name: 'Validar' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
     await screen.findByText(/Diário enviado para 2/)
-    expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29')
+    expect(validarEEnviarAction).toHaveBeenCalledWith('o1', '2026-10-29', [])
     expect(salvarAntes).not.toHaveBeenCalled()
   })
 
@@ -129,5 +131,37 @@ describe('ValidarDiario', () => {
     montar({ estado: 'validado', podeValidar: false, podeEnviar: false })
     expect(screen.queryByRole('button', { name: 'Enviar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enviar de novo' })).not.toBeInTheDocument()
+  })
+})
+
+describe('impedimento aberto: responder antes de validar (José, 08/12/2026)', () => {
+  const impedimentosAbertos = [{ id: 'i1', descricao: 'Área não liberada', responsavel: 'Cliente', abertoEm: '2026-10-28', trava: true }]
+
+  it('sem resposta não salva nem valida; "Ainda permanece" libera', async () => {
+    const salvarAntes = jest.fn(async () => true)
+    montar({ impedimentosAbertos, salvarAntes })
+    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ainda permanece ou já foi liberado/)
+    expect(salvarAntes).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ainda permanece' }))
+    expect(screen.queryByRole('button', { name: /^Encerrar/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Validar' }))
+    await screen.findByText(/Diário validado/)
+    expect(validarDiarioAction).toHaveBeenCalledWith('o1', '2026-10-29', ['i1'])
+  })
+
+  it('já liberado: encerra com a data do diário ou outra escolhida', async () => {
+    montar({ impedimentosAbertos, hoje: '2026-10-30' })
+    expect(screen.getByRole('button', { name: 'Encerrar em 29/10' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Liberado em'), { target: { value: '2026-10-30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar hoje' }))
+    expect(encerrarImpedimentoAction).toHaveBeenCalledWith('i1', '2026-10-30')
+    await screen.findByRole('button', { name: 'Encerrar hoje' })
+  })
+
+  it('quem não valida e diário já validado não veem a pergunta', () => {
+    montar({ impedimentosAbertos, podeValidar: false }).unmount()
+    montar({ impedimentosAbertos, estado: 'validado' })
+    expect(screen.queryByText(/Antes de validar/)).not.toBeInTheDocument()
   })
 })

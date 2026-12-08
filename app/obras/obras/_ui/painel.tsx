@@ -169,7 +169,7 @@ export default function PainelObra({
         >
           <p>
             <span className="font-semibold">{abertos.length === 1 ? 'Impedimento aberto.' : `${abertos.length} impedimentos abertos.`}</span>{' '}
-            Já liberou? Encerre no dia em que a equipe voltou: esse dia já conta como trabalhado.
+            Já liberou? Encerre com o dia em que a equipe voltou, que já conta como trabalhado.
           </p>
           <ul className="flex flex-col gap-2">
             {abertos.map((i) => (
@@ -177,7 +177,7 @@ export default function PainelObra({
                 <span className="min-w-0">
                   {rotuloResponsavel(i.responsavel)}, desde {ddmm(i.abertoEm)}: {i.descricao}
                 </span>
-                <BotaoEncerrar id={i.id} data={dataEncerramento(i.abertoEm, hoje)} hoje={hoje} />
+                <BotaoEncerrar id={i.id} abertoEm={i.abertoEm} trava={i.travaAtividade} data={dataEncerramento(i.abertoEm, hoje)} hoje={hoje} />
               </li>
             ))}
           </ul>

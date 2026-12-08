@@ -52,7 +52,7 @@ export default function ListaImpedimentos({
               </p>
               <p className="mt-1 text-sm text-[#333336]">{i.descricao}</p>
             </div>
-            {!i.encerradoEm ? <BotaoEncerrar id={i.id} data={dataEncerramento(i.abertoEm, dataReferencia ?? hoje)} hoje={hoje} /> : null}
+            {!i.encerradoEm ? <BotaoEncerrar id={i.id} abertoEm={i.abertoEm} trava={i.travaAtividade} data={dataEncerramento(i.abertoEm, dataReferencia ?? hoje)} hoje={hoje} /> : null}
           </div>
         </li>
       ))}

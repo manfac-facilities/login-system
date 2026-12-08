@@ -18,6 +18,7 @@ import { listaVemAi } from '../../_lib/material'
 import VemAi from './_vem-ai'
 import FormImpedimento from '../impedimentos/_form'
 import ListaImpedimentos from '../impedimentos/_lista'
+import { rotuloResponsavel } from '../impedimentos/_tipos'
 import { lerMapa, lerReferenciasDosPontos } from '../../_lib/mapa-leitura'
 import { montarMapaDiario } from './_mapa-diario'
 import { papelNaObra } from '../../_lib/responsaveis'
@@ -327,6 +328,12 @@ export default async function DiarioObraPage({
                 podeValidar: papel.validador,
                 podeEnviar: papel.responsavel,
                 engenheiroEmail: obra.engenheiro_email?.trim() || null,
+                impedimentosAbertos: r.dados.impedimentos
+                  .filter((i) => i.categoria === 'impedimento' && !i.encerradoEm && i.abertoEm <= data)
+                  .map((i) => ({
+                    id: i.id, descricao: i.descricao, responsavel: rotuloResponsavel(i.responsavel), abertoEm: i.abertoEm, trava: i.travaAtividade,
+                  })),
+                hoje,
               }
             : undefined
         }
