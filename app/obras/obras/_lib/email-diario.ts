@@ -215,10 +215,10 @@ export function montarConteudoDiario(p: {
     atras.length > 0 &&
     abertos.some((i) => i.responsavel === 'cliente' && i.exibirAoCliente) &&
     atras.every((a) => rdo.avancos.some((v) => v.numero === a.numero && v.causa === 'cliente'))
-  // Vermelho só pelo avanço, com a data de entrega igual à da base: não é "Atrasado" (José, 08/12/2026).
-  const entregaMantida = og.sinal === 'vermelho' && og.atraso?.total === 0
+  // Só o avanço está atrás, com a data de entrega igual à da base: não é "Atrasado" (José, 08/12/2026).
+  const entregaMantida = calc.desvioPP < 0 && og.atraso?.total === 0
   const sinal = entregaMantida
-    ? { ...SINAL.vermelho, rotulo: `Avanço abaixo do previsto${doCliente ? ' por responsabilidade do cliente' : ''}, entrega mantida` }
+    ? { ...SINAL[og.sinal ?? 'verde'], rotulo: `Avanço abaixo do previsto${doCliente ? ' por responsabilidade do cliente' : ''}, entrega mantida` }
     : SINAL[og.sinal ?? 'verde']
   const desvio = entregaMantida
     ? `${num(-calc.desvioPP)} p.p. de diferença`

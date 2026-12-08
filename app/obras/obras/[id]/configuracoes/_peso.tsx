@@ -8,7 +8,7 @@ import type { PesoAvanco } from './_tipos'
 const OPCOES: { valor: PesoAvanco; rotulo: string; ajuda: string }[] = [
   { valor: null, rotulo: 'Automático', ajuda: 'Por valor se todas as atividades têm peso de valor; senão, por duração.' },
   { valor: 'valor', rotulo: 'Por valor', ajuda: 'Cada atividade pesa pelo valor contratado.' },
-  { valor: 'duracao', rotulo: 'Por duração', ajuda: 'Cada atividade pesa pelos dias de duração.' },
+  { valor: 'duracao', rotulo: 'Por duração', ajuda: 'Cada atividade pesa pelos dias de duração. As de 1 dia da mesma etapa, no mesmo dia, dividem o peso desse dia.' },
 ]
 
 export default function PesoAvancoForm({ obraId, inicial }: { obraId: string; inicial: PesoAvanco }) {

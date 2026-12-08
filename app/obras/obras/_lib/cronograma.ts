@@ -138,7 +138,10 @@ export function calcularCronograma(p: {
   feriados: Feriados
   atividadeTrava: number | null
   impedimentos: ImpedimentoCalc[]
-  /** Peso do avanço: `valor` (peso_valor, padrão) ou `duracao` (dias úteis planejados, mín. 1). */
+  /**
+   * Peso do avanço: `valor` (peso_valor, padrão) ou `duracao` (dias úteis planejados, mín. 1). Por duração, as
+   * atividades de 1 dia da mesma etapa no mesmo dia dividem o peso desse dia (José, 08/12/2026).
+   */
   criterioPeso?: CriterioPeso
 }): ResultadoCronograma {
   const { plano, dataBase, hoje, feriados, atividadeTrava } = p
@@ -149,8 +152,6 @@ export function calcularCronograma(p: {
   const execDe = (n: number): AtividadeExec =>
     execPor.get(n) ?? { numero: n, status: 'nao_iniciado', percentual: 0, inicioReal: null, fimReal: null }
 
-  const pesoBruto = (a: AtividadePlano) => (p.criterioPeso === 'duracao' ? Math.max(a.duracao, 1) : a.pesoValor)
-  const somaPeso = plano.reduce((s, a) => s + pesoBruto(a), 0)
   const travaAberta = atividadeTrava !== null && execDe(atividadeTrava).status !== 'concluido'
   const aguardandoCliente = new Set(
     p.impedimentos
@@ -235,7 +236,7 @@ export function calcularCronograma(p: {
       fimPrevisto,
       inicioProjetado,
       fimProjetado,
-      peso: somaPeso > 0 ? pesoBruto(a) / somaPeso : 0,
+      peso: 0, // depende das datas de todas: preenchido abaixo
       percentualPrevisto,
       situacao,
       travada: a.bloqueiaPorTrava && travaAberta,
@@ -248,6 +249,13 @@ export function calcularCronograma(p: {
 
   // Mantém a ordem do plano na saída.
   const atividades = plano.map((a) => calc.get(a.numero)!)
+  const diaDaEtapa = (a: AtividadeCalculada) => `${a.inicioPrevisto} ${a.etapa}`
+  const noMesmoDia = new Map<string, number>()
+  for (const a of atividades) if (a.duracao <= 1) noMesmoDia.set(diaDaEtapa(a), (noMesmoDia.get(diaDaEtapa(a)) ?? 0) + 1)
+  const pesoBruto = (a: AtividadeCalculada) =>
+    p.criterioPeso !== 'duracao' ? a.pesoValor : a.duracao <= 1 ? 1 / noMesmoDia.get(diaDaEtapa(a))! : a.duracao
+  const somaPeso = atividades.reduce((s, a) => s + pesoBruto(a), 0)
+  if (somaPeso > 0) for (const a of atividades) a.peso = pesoBruto(a) / somaPeso
   const previsto = atividades.reduce((s, a) => s + a.peso * a.percentualPrevisto, 0)
   const realizado = atividades.reduce((s, a) => s + a.peso * a.percentual, 0)
   const vazio = proximoDiaUtil(dataBase, feriados)

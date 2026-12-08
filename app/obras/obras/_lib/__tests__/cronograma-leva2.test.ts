@@ -65,3 +65,21 @@ describe('criterioEfetivo', () => {
     expect(criterioEfetivo(null, [])).toBe('duracao')
   })
 })
+
+describe('peso por duração: atividades de 1 dia da mesma etapa no mesmo dia dividem 1 dia (José, 08/12/2026)', () => {
+  const a = (numero: number, etapa: string, duracao: number, inicioFixo: string): AtividadePlano => ({ ...ativ(numero, duracao, 100), etapa, inicioFixo })
+  // 05/10/2026 é segunda. Etapa A: 4 tarefas no dia 05; etapa B: 1 no dia 05, 1 no dia 06 e uma de 2 dias a partir do dia 05.
+  const plano = [
+    ...[1, 2, 3, 4].map((n) => a(n, 'A', 1, '2026-10-05')),
+    a(5, 'B', 1, '2026-10-05'), a(6, 'B', 1, '2026-10-06'), a(7, 'B', 2, '2026-10-05'),
+  ]
+
+  it('divide só na mesma etapa e no mesmo dia; as mais longas ficam com a duração', () => {
+    const pesos = calc(plano, 'duracao').atividades.map((x) => x.peso * 5)
+    ;[0.25, 0.25, 0.25, 0.25, 1, 1, 2].forEach((v, i) => expect(pesos[i]).toBeCloseTo(v))
+  })
+
+  it('por valor não muda', () => {
+    calc(plano, 'valor').atividades.forEach((x) => expect(x.peso).toBeCloseTo(1 / 7))
+  })
+})

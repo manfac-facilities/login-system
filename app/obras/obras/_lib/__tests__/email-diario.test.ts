@@ -227,6 +227,12 @@ describe('montarEmailDiario', () => {
       expect(montar('cliente', atrasadas({ impedimentos: [imp({ encerradoEm: '2026-10-28' })] }), tudoCliente).texto).toContain(semCulpa)
     })
 
+    it('amarelo com a entrega mantida usa a mesma frase', () => {
+      const { html, texto } = montar('cliente', atrasadas({ sinal: 'amarelo', calc: { ...atrasadas().calc!, desvioPP: -5 } }), tudoCliente)
+      expect(texto).toContain('Avanço abaixo do previsto por responsabilidade do cliente, entrega mantida — 5 p.p. de diferença.')
+      expect(html).toContain('#fef3c7')
+    })
+
     it('com a entrega adiada continua "Atrasado", com a responsabilidade do cliente no avanço', () => {
       const atraso = { total: 1, cliente: 1, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 }
       expect(montar('cliente', atrasadas({ atraso }), tudoCliente).texto).toContain(

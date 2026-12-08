@@ -22,6 +22,14 @@ Depois da prévia do diário de 07/12, sobre o selo "Atrasado" com a entrega em 
 
 (As 2 trocas: "Atrasado" vira "Avanço abaixo do previsto, entrega mantida" quando a data não mudou; e o impedimento encerrado continua no diário do dia.)
 
+Sobre o peso do avanço (a 1ª sondagem, um dia de trabalho em 7 atividades, pesava 7 de 33 dias):
+
+> sobre o avanço das atividades acho que precisamos corrigir, avalie ai como está
+
+> pode fazer a correção do peso e voltar a atividade
+
+(Correção: atividades de 1 dia da mesma etapa no mesmo dia dividem o peso de 1 dia. Em 07/12, de 45% × 24% para 40% × 35%.)
+
 ## Causa
 
 - Atividades encadeadas no mesmo dia eram projetadas uma por dia, e o projeto de piso (11 dias) era jogado para depois. Entrega de 21/12 para 08/01, mesmo sem atraso real.
@@ -32,6 +40,7 @@ Depois da prévia do diário de 07/12, sobre o selo "Atrasado" com a entrega em 
 
 - `obras_impedimento` 06f28763-d175-4894-8a7b-546a7e461c21: cliente, aberto em 07/12, trava a atividade 1, visível ao cliente, `criado_por` do José (inserido pelo Claude com o ok dele). O texto só repete o que está no diário; o motivo concreto ainda falta.
 - `obras_obra.atividade_trava`: de 6 para null (sobra do cronograma de outubro).
+- `obras_atividade_exec` da atividade 6: de `em_andamento` (0%, sem início) para `nao_iniciado`, mesma sobra.
 
 ## Pendente
 
