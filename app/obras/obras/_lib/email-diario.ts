@@ -166,7 +166,7 @@ export function atrasoDoLado(lado: 'cliente' | 'interno', og: ObraGrande, data: 
     let restante = og.atraso.total
     const parte = (v: number) => {
       const x = Math.min(restante, Math.max(v, 0))
-      restante -= x
+      restante = Math.round((restante - x) * 100) / 100
       return x
     }
     const cliente = parte(vis.cliente)

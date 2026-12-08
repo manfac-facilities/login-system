@@ -41,7 +41,7 @@ const RDO_NAO_ENCONTRADO = 'Diário não encontrado'
 const MAPA_MUDOU = 'O mapa da obra mudou; recarregue a página para escolher o ambiente da foto.'
 const CLIMAS: Clima[] = ['sol', 'nublado', 'chuva', 'impraticavel']
 const CLIENTE_SEM_IMPEDIMENTO =
-  'Você marcou "Cliente / loja" em atividade que não andou. Registre o impedimento do cliente no passo Impedimentos antes de validar.'
+  'Você marcou "Cliente / loja" em atividade que não andou. Registre o impedimento do cliente no passo Impedimentos (marcando que trava a atividade ou os dias de impacto) antes de validar.'
 const CAUSAS: CausaNaoAndou[] = ['cliente', 'material', 'equipe', 'clima', 'projeto', 'outro']
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
@@ -354,7 +354,9 @@ async function aplicarEValidar(
   // Os dias de atraso são atribuídos pelos impedimentos: causa "cliente" sem impedimento não contaria.
   const marcouCliente = !rdo.sem_execucao && avancos.some((a) => !a.concluida && a.para <= a.de && a.causa === 'cliente')
   const temImpedimento = impedimentos.some(
-    (i) => i.categoria === 'impedimento' && i.responsavel === 'cliente' && i.abertoEm <= data && (i.encerradoEm === null || i.encerradoEm >= data),
+    (i) =>
+      i.categoria === 'impedimento' && i.responsavel === 'cliente' && (i.travaAtividade || (i.impactoDias ?? 0) > 0) &&
+      i.abertoEm <= data && (i.encerradoEm === null || i.encerradoEm >= data),
   )
   if (marcouCliente && !temImpedimento) return falha(CLIENTE_SEM_IMPEDIMENTO)
 

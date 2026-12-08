@@ -207,6 +207,11 @@ describe('causa "Cliente / loja" exige o impedimento do cliente', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
+  it('impedimento que não conta dia nenhum (não trava, sem impacto) não vale', async () => {
+    comImpedimento({ travaAtividade: false, impactoDias: null })
+    expect((await validarDiarioAction(OBRA, DIA)).ok).toBe(false)
+  })
+
   it('impedimento do cliente já encerrado antes do dia não vale', async () => {
     comImpedimento({ abertoEm: '2026-10-26', encerradoEm: '2026-10-28' })
     expect((await validarDiarioAction(OBRA, DIA)).ok).toBe(false)
@@ -219,8 +224,9 @@ describe('causa "Cliente / loja" exige o impedimento do cliente', () => {
 })
 
 describe('dia N conta do primeiro diário com execução', () => {
-  it('diários sem execução antes não contam', async () => {
+  it('diários sem execução e rascunhos esquecidos antes não contam', async () => {
     db.obras_rdo.push(
+      { id: 'r00', obra_id: OBRA, data: '2026-10-26', estado: 'rascunho', sem_execucao: false },
       { id: 'r0', obra_id: OBRA, data: '2026-10-27', estado: 'enviado', sem_execucao: true },
       { id: 'r01', obra_id: OBRA, data: '2026-10-28', estado: 'enviado', sem_execucao: false },
     )

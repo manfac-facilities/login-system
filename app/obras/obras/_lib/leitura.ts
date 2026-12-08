@@ -352,8 +352,9 @@ export function montarObraGrande(p: {
 
 /** "Dia N" do diário: dias úteis desde o primeiro diário com execução (mínimo 1), não desde a data-base. */
 export async function lerDiaDaObra(supabase: SupabaseClient, obraId: string, data: string, feriados: ReadonlySet<string>): Promise<number> {
-  const { data: rdos } = await supabase.from('obras_rdo').select('data').eq('obra_id', obraId).eq('sem_execucao', false).order('data')
-  const inicio = ((rdos ?? []) as Linha[]).map((r) => String(r.data)).sort()[0] ?? data
+  const { data: rdos } = await supabase.from('obras_rdo').select('data, estado').eq('obra_id', obraId).eq('sem_execucao', false).order('data')
+  // Rascunho esquecido não inicia a obra.
+  const inicio = ((rdos ?? []) as Linha[]).filter((r) => r.estado !== 'rascunho').map((r) => String(r.data)).sort()[0] ?? data
   return Math.max(diasUteisEntre(inicio, data, feriados), 1)
 }
 

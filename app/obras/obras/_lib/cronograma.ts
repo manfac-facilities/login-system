@@ -172,7 +172,7 @@ export function calcularCronograma(p: {
     let inicioPrevisto: string
     if (inicioFixo) {
       inicioPrevisto = proximoDiaUtil(inicioFixo, feriados)
-      const conflito = preds.filter((x) => inicioPrevisto <= x.fimPrevisto)
+      const conflito = preds.filter((x) => inicioPrevisto < x.fimPrevisto)
       if (conflito.length) {
         const pior = conflito.reduce((m, x) => (x.fimPrevisto > m.fimPrevisto ? x : m))
         alertaInicioFixo = `Começa antes da atividade ${pior.numero} terminar`
@@ -277,8 +277,10 @@ export function podeIniciar(
 export function diasDeImpacto(imps: ImpedimentoCalc[], hoje: string, feriados: Feriados): Record<Responsavel, number> {
   const r: Record<Responsavel, number> = { cliente: 0, manfac: 0, terceiro: 0, clima: 0 }
   for (const i of imps) {
+    // `hoje` pode ser a data de um diário passado: nada depois dela conta.
+    if (i.abertoEm > hoje) continue
     r[i.responsavel] += i.travaAtividade
-      ? diasUteisEntre(i.abertoEm, i.encerradoEm ?? hoje, feriados)
+      ? diasUteisEntre(i.abertoEm, i.encerradoEm !== null && i.encerradoEm < hoje ? i.encerradoEm : hoje, feriados)
       : (i.impactoDias ?? 0)
   }
   return r
@@ -295,7 +297,7 @@ export function atrasoPorResponsavel(p: {
   let restante = total
   const parte = (r: Responsavel) => {
     const v = Math.min(restante, Math.max(p.impacto[r], 0))
-    restante -= v
+    restante = Math.round((restante - v) * 100) / 100 // impacto decimal: sem sobra de ponto flutuante
     return v
   }
   const cliente = parte('cliente')

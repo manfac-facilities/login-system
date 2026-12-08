@@ -205,9 +205,12 @@ export default async function DiarioObraPage({
   let previaHtml: string | null = null
   if (rdo && papel.responsavel && (rdo.estado === 'rascunho' || rdo.estado === 'validado' || (pendentes ?? 0) > 0)) {
     const comUrl = fotos.slice(0, 6).filter((f) => f.url)
+    // O e-mail sai com os números da data do diário; a prévia mostra os mesmos.
+    const noDia = data === hoje ? r : await lerObraDaRequisicao(id, data)
+    if (!noDia.ok) return <EstadoVazio>{noDia.erro}</EstadoVazio>
     let html = montarEmailDiario({
       lado: 'cliente',
-      obra: r.dados,
+      obra: noDia.dados,
       rdo: {
         id: rdo.id,
         data,
