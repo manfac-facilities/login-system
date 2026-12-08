@@ -2,7 +2,7 @@
  * Motor do cronograma da modalidade OBRA (spec §5.2, Eduardo §5, spec §7.1).
  * Puro: sem banco, sem React. Datas ISO `YYYY-MM-DD`, percentuais em fração 0–1.
  */
-import { diasUteisEntre, proximoDiaUtil, somarDiasUteis } from './calendario'
+import { diasParados, diasUteisEntre, proximoDiaUtil, somarDiasUteis } from './calendario'
 
 export type StatusAtividade = 'nao_iniciado' | 'em_andamento' | 'concluido' | 'bloqueado'
 export type Responsavel = 'cliente' | 'manfac' | 'terceiro' | 'clima'
@@ -288,7 +288,7 @@ export function diasDeImpacto(imps: ImpedimentoCalc[], hoje: string, feriados: F
     // `hoje` pode ser a data de um diário passado: nada depois dela conta.
     if (i.abertoEm > hoje) continue
     r[i.responsavel] += i.travaAtividade
-      ? diasUteisEntre(i.abertoEm, i.encerradoEm !== null && i.encerradoEm < hoje ? i.encerradoEm : hoje, feriados)
+      ? diasParados(i.abertoEm, i.encerradoEm, hoje, feriados)
       : (i.impactoDias ?? 0)
   }
   return r

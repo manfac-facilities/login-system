@@ -28,7 +28,7 @@ export default function BotaoEncerrar({ id, data, hoje }: { id: string; data: st
         type="button"
         disabled={indo}
         onClick={encerrar}
-        className="min-h-11 rounded-lg border border-[#dadad8] px-3 text-sm text-[#333336] hover:border-[#b94606] disabled:opacity-45"
+        className="min-h-11 rounded-lg border border-[#dadad8] bg-white px-3 text-sm text-[#333336] hover:border-[#b94606] disabled:opacity-45"
       >
         {indo ? 'encerrando…' : data === hoje ? 'Encerrar hoje' : `Encerrar em ${data.slice(8, 10)}/${data.slice(5, 7)}`}
       </button>

@@ -155,6 +155,8 @@ Docs: `docs/relatorio-email/`.
   - E-mail do diário com só o avanço atrás (data de entrega igual à da base): "Avanço abaixo do previsto, entrega mantida",
     não "Atrasado". "Por responsabilidade do cliente" só sai com impedimento dele visível e vigente no dia **e** causa
     "Cliente / loja" em todas as atividades atrás do previsto.
+  - Encerramento do impedimento = dia da liberação, que **já conta como trabalhado** (`diasParados` em `calendario.ts`): aberto 07 e
+    encerrado 08 = 1 dia. O topo do painel da obra lista os abertos com o botão Encerrar.
   - Impedimento encerrado no dia do diário continua em "Onde está travado" daquele dia, com "encerrado em dd/mm/aaaa".
 - **SQL:** `sdd-sql-obras-modalidade-obra.sql` aplicado em 29/10/2026; `sdd-sql-obras-modalidade-obra-2.sql`
   (RPC com `modalidade`, guardas de engenheiro/admin, storage e caminhos canônicos) **aplicado em 29/10/2026**;

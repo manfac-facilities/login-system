@@ -245,6 +245,8 @@ describe('montarEmailDiario', () => {
     const com = (encerradoEm: string) => montar('cliente', { impedimentos: [imp({ abertoEm: '2026-10-28', encerradoEm })] }).texto
     expect(com('2026-10-29')).toContain('Autorização de baixa das gôndolas')
     expect(com('2026-10-29')).toContain('encerrado em 29/10/2026')
+    expect(com('2026-10-29')).toMatch(/CLIENTE · ficou parado \d+ di/)
+    expect(com('2026-10-29')).toContain('travou uma atividade')
     expect(com('2026-10-30')).not.toContain('encerrado em')
     expect(com('2026-10-28')).not.toContain('Autorização de baixa das gôndolas')
   })

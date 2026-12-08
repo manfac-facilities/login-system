@@ -1,8 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 // Leva 1: painel redesenhado; casos novos em painel-leva1.test.tsx.
 import PainelObra from '../_ui/painel'
 import type { ObraGrande } from '../_lib/leitura'
 import type { AtividadeCalculada } from '../_lib/cronograma'
+import { encerrarImpedimentoAction } from '../[id]/impedimentos/_actions'
+
+const refresh = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
+jest.mock('../[id]/impedimentos/_actions', () => ({ encerrarImpedimentoAction: jest.fn(async () => ({ ok: true })) }))
 
 const obra = {
   id: 'o1', os: '0526-1', loja: 'Macaé 3', cliente: 'DPSP', modalidade: 'obra',
@@ -80,8 +85,31 @@ describe('PainelObra', () => {
       }],
     })
     render(<PainelObra dados={d} hoje="2026-10-29" estadoDiario="rascunho" ultimoEnvio="2026-10-28" />)
-    expect(screen.getByText(/Acesso negado/)).toBeInTheDocument()
+    expect(screen.getByText('Acesso negado')).toBeInTheDocument()
     expect(screen.getByText(/há 3 dias/)).toBeInTheDocument()
     expect(screen.getByText(/Rascunho/)).toBeInTheDocument()
+  })
+})
+
+describe('impedimento aberto no topo do painel (José, 08/12/2026)', () => {
+  const imp = {
+    id: 'i1', categoria: 'impedimento', tipo: null, responsavel: 'cliente', atividadeNumero: 1, descricao: 'Área não liberada',
+    travaAtividade: true, impactoDias: null, exibirAoCliente: true, abertoEm: '2026-10-28', encerradoEm: null,
+  } as unknown as ObraGrande['impedimentos'][number]
+  const montar = (impedimentos: ObraGrande['impedimentos']) =>
+    render(<PainelObra dados={comCronograma({ impedimentos })} hoje="2026-10-29" estadoDiario="nao_iniciado" ultimoEnvio={null} />)
+
+  it('mostra o impedimento com o botão, que encerra na data de hoje', async () => {
+    montar([imp])
+    const aviso = within(screen.getByRole('region', { name: 'Impedimentos para encerrar' }))
+    expect(aviso.getByText(/Cliente.*desde 28\/10: Área não liberada/)).toBeInTheDocument()
+    fireEvent.click(aviso.getByRole('button', { name: 'Encerrar hoje' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(encerrarImpedimentoAction).toHaveBeenCalledWith('i1', '2026-10-29')
+  })
+
+  it('sem impedimento aberto, o aviso some', () => {
+    montar([{ ...imp, encerradoEm: '2026-10-29' }])
+    expect(screen.queryByRole('region', { name: 'Impedimentos para encerrar' })).toBeNull()
   })
 })

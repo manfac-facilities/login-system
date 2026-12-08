@@ -2,6 +2,8 @@ import Link from 'next/link'
 import type { ObraGrande } from '../_lib/leitura'
 import type { Responsavel } from '../_lib/cronograma'
 import { curvaPlanejada, curvaRealizada, datasDaCurva, progressoPorPeriodo } from '../_lib/curvas'
+import BotaoEncerrar from '../[id]/impedimentos/_encerrar'
+import { dataEncerramento, rotuloResponsavel } from '../[id]/impedimentos/_tipos'
 import AvancoFisico from './avanco-fisico'
 import BarrasPeriodo from './barras-periodo'
 import { Cartao, dataBR, ddmm, num1, pct } from './cartao-painel'
@@ -158,6 +160,28 @@ export default function PainelObra({
             atividade {obra.atividade_trava}
           </p>
         </div>
+      ) : null}
+
+      {abertos.length ? (
+        <section
+          aria-label="Impedimentos para encerrar"
+          className="flex flex-col gap-2 rounded-xl border border-[#efd77a] bg-[#fdf6d8] px-4 py-3 text-[14px] text-(--obra-text)"
+        >
+          <p>
+            <span className="font-semibold">{abertos.length === 1 ? 'Impedimento aberto.' : `${abertos.length} impedimentos abertos.`}</span>{' '}
+            Já liberou? Encerre no dia em que a equipe voltou: esse dia já conta como trabalhado.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {abertos.map((i) => (
+              <li key={i.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  {rotuloResponsavel(i.responsavel)}, desde {ddmm(i.abertoEm)}: {i.descricao}
+                </span>
+                <BotaoEncerrar id={i.id} data={dataEncerramento(i.abertoEm, hoje)} hoje={hoje} />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">

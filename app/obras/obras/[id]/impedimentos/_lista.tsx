@@ -2,7 +2,7 @@
  * Lista de impedimentos: abertos primeiro ("aguardando cliente há N dias
  * úteis"), encerrados depois. Server component (sem estado).
  */
-import { diasUteisEntre } from '../../_lib/calendario'
+import { diasParados } from '../../_lib/calendario'
 import type { ImpedimentoRow } from '../../_lib/leitura'
 import BotaoEncerrar from './_encerrar'
 import { dataEncerramento, rotuloResponsavel } from './_tipos'
@@ -10,10 +10,9 @@ import { dataEncerramento, rotuloResponsavel } from './_tipos'
 const dataBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 
 export function textoTempo(i: ImpedimentoRow, hoje: string, feriados: ReadonlySet<string>): string {
-  const fim = i.encerradoEm ?? hoje
-  const n = diasUteisEntre(i.abertoEm, fim, feriados)
+  const n = diasParados(i.abertoEm, i.encerradoEm, i.encerradoEm ?? hoje, feriados)
   const dias = `${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`
-  if (i.encerradoEm) return `${dataBR(i.abertoEm)} a ${dataBR(i.encerradoEm)} · ${dias}`
+  if (i.encerradoEm) return `desde ${dataBR(i.abertoEm)}, encerrado em ${dataBR(i.encerradoEm)} · ${dias} ${n === 1 ? 'parado' : 'parados'}`
   const quem = i.responsavel === 'cliente' ? 'aguardando cliente' : `aberto (${rotuloResponsavel(i.responsavel).toLowerCase()})`
   return `${quem} desde ${dataBR(i.abertoEm)} · há ${dias}`
 }

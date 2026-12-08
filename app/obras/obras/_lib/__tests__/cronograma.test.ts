@@ -262,7 +262,7 @@ describe('diasDeImpacto', () => {
       { atividadeNumero: 5, responsavel: 'manfac', travaAtividade: true, abertoEm: '2026-10-29', encerradoEm: '2026-10-30', impactoDias: null },
     ]
     // 27/10..03/11: 27, 28, 29, 30, 03 = 5 (02/11 Finados)
-    expect(diasDeImpacto(imps, '2026-11-03', FERIADOS_MACAE)).toEqual({ cliente: 5, clima: 2, terceiro: 0, manfac: 2 })
+    expect(diasDeImpacto(imps, '2026-11-03', FERIADOS_MACAE)).toEqual({ cliente: 5, clima: 2, terceiro: 0, manfac: 1 })
   })
 })
 
@@ -274,7 +274,18 @@ describe('diasDeImpacto na data de um diário passado', () => {
       { ...i, abertoEm: '2026-12-08', encerradoEm: null, travaAtividade: false, impactoDias: 3 },
     ]
     expect(diasDeImpacto(imps, '2026-12-07', new Set()).cliente).toBe(1)
-    expect(diasDeImpacto(imps, '2026-12-10', new Set()).cliente).toBe(6)
+    expect(diasDeImpacto(imps, '2026-12-10', new Set()).cliente).toBe(5)
+  })
+
+  it('o dia do encerramento já é produtivo (José, 08/12/2026)', () => {
+    const dias = (abertoEm: string, encerradoEm: string | null, ate: string) =>
+      diasDeImpacto([{ ...i, abertoEm, encerradoEm }], ate, new Set()).cliente
+    expect(dias('2026-12-07', '2026-12-08', '2026-12-07')).toBe(1)
+    expect(dias('2026-12-07', '2026-12-08', '2026-12-08')).toBe(1) // Macaé 3: parou 07, liberou 08 de manhã
+    expect(dias('2026-12-07', null, '2026-12-08')).toBe(2)
+    expect(dias('2026-12-07', '2026-12-07', '2026-12-08')).toBe(0)
+    expect(dias('2026-12-11', '2026-12-12', '2026-12-14')).toBe(1) // liberou no sábado: a sexta continua contando
+    expect(dias('2026-12-11', '2026-12-14', '2026-12-14')).toBe(1) // liberou na segunda
   })
 })
 

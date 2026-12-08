@@ -10,7 +10,7 @@
  */
 import { htmlLinkObra, linkDoLado, textoLinkObra } from './link-portal'
 import { FUSO } from '../../_lib/tipos'
-import { diasUteisEntre } from './calendario'
+import { diasParados } from './calendario'
 import { CAUSA, type CausaRdo } from './causas'
 import { codigosDeAtividades, diasDeImpacto, type Responsavel, type Sinal } from './cronograma'
 import { impedimentosCalcDe, type ImpedimentoRow, type ObraGrande } from './leitura'
@@ -204,7 +204,7 @@ export function montarConteudoDiario(p: {
   // Ao cliente, só contam os impedimentos que ele vê (`exibirAoCliente`); o interno vê tudo.
   const visiveis = lado === 'interno' ? og.impedimentos : og.impedimentos.filter((i) => i.exibirAoCliente)
   const previsao = previsaoEntrega(lado, og, rdo.data)
-  // O dia do encerramento ainda conta como parado (como em `diasDeImpacto`).
+  // O encerrado no dia ainda aparece, mas esse dia já não conta como parado (`diasParados`).
   const abertos = og.impedimentos.filter(
     (i) => i.categoria === 'impedimento' && i.abertoEm <= rdo.data && (i.encerradoEm === null || i.encerradoEm >= rdo.data),
   )
@@ -234,11 +234,16 @@ export function montarConteudoDiario(p: {
 
   // 4. Onde está travado
   const itemDe = (i: ImpedimentoRow): Item => {
-    const n = diasUteisEntre(i.abertoEm, rdo.data, feriados)
+    const n = diasParados(i.abertoEm, i.encerradoEm, rdo.data, feriados)
+    const dias = `${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`
+    const liberado = i.encerradoEm === rdo.data
     const tempo =
       i.abertoEm === rdo.data
         ? 'hoje'
-        : `${i.responsavel === 'cliente' ? 'aguardando ' : ''}há ${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`
+        : liberado
+          ? `ficou parado ${dias}`
+          : `${i.responsavel === 'cliente' ? 'aguardando ' : ''}há ${dias}`
+    const efeito = i.travaAtividade ? (liberado ? 'travou' : 'trava') : liberado ? 'afetou' : 'afeta'
     const resp = i.responsavel ? RESP[i.responsavel] : '—'
     // Ao cliente, o tipo só aparece quando é do cliente ou do clima: o da Manfac/terceiro é área interna.
     const mostraTipo = lado === 'interno' || i.responsavel === 'cliente' || i.responsavel === 'clima'
@@ -247,10 +252,10 @@ export function montarConteudoDiario(p: {
       i.atividadeNumero === null
         ? null
         : codigos.has(i.atividadeNumero)
-          ? `${i.travaAtividade ? 'trava' : 'afeta'} a atividade ${codigos.get(i.atividadeNumero)} (${descricao(i.atividadeNumero)})`
-          : `${i.travaAtividade ? 'trava' : 'afeta'} uma atividade fora da versão vigente`,
+          ? `${efeito} a atividade ${codigos.get(i.atividadeNumero)} (${descricao(i.atividadeNumero)})`
+          : `${efeito} uma atividade fora da versão vigente`,
       !i.travaAtividade && i.impactoDias ? `~${num(i.impactoDias)} ${i.impactoDias === 1 ? 'dia' : 'dias'}` : null,
-      i.encerradoEm === rdo.data ? `encerrado em ${dataBr(i.encerradoEm)}` : null,
+      liberado ? `encerrado em ${dataBr(rdo.data)}` : null,
     ].filter(Boolean)
     return {
       rotulo: `${resp.toUpperCase()} · ${tempo}`,

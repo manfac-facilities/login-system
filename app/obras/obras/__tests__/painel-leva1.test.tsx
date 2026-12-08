@@ -3,6 +3,9 @@ import PainelObra from '../_ui/painel'
 import type { ObraGrande } from '../_lib/leitura'
 import type { AtividadeCalculada } from '../_lib/cronograma'
 
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }))
+jest.mock('../[id]/impedimentos/_actions', () => ({ encerrarImpedimentoAction: jest.fn() }))
+
 const obra = {
   id: 'o1', os: '0526-1', loja: 'Macaé 3', cliente: 'DPSP', modalidade: 'obra',
   data_base: '2026-10-01', atividade_trava: null,

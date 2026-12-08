@@ -40,6 +40,14 @@ Perguntas feitas a ele: (1) a equipe consegue fazer a 1ª e a 2ª sondagem no me
 
 (O diário de 07/12 saiu às 14:04 de 08/12 com "entrega mantida em 21/12", porque a conta ainda tratava a 1ª sondagem como possível no próprio dia 07. Pela regra nova seria 22/12, +1 dia do cliente.)
 
+Sobre encerrar o impedimento:
+
+> escreve pro gabriel oq ele precisa fazer pra encerrar impedimento, e onde ele ve um impedimento que nao foi encerrado pra nao impactar nos diarios, pq o impedimento de ontem foi encerrado e a equipe ja esta trabalhnado hoje
+
+> no caso eu entendo que o ideal seria encerrar hoje na tela impedimentos.. e ai contar que hoje já foi um dia produtivo, pq essa é a realidade... nao foi encerrado ontem, foi liberado hoje de manha. essa informação também do impedimento deveria aparecer no painel com a sugestão do botão de encerrar, pra nao cair no esquecimento
+
+(Feito: o dia do encerramento deixou de contar como parado, e o topo do painel da obra lista os impedimentos abertos com o botão.)
+
 ## Causa
 
 - Atividades encadeadas no mesmo dia eram projetadas uma por dia, e o projeto de piso (11 dias) era jogado para depois. Entrega de 21/12 para 08/01, mesmo sem atraso real.

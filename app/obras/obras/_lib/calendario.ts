@@ -46,3 +46,9 @@ export function diasUteisEntre(a: string, b: string, feriados: ReadonlySet<strin
   }
   return total
 }
+
+/** Dias úteis parados por um impedimento até `ate`. O dia do encerramento (a liberação) já é produtivo (José, 08/12/2026). */
+export function diasParados(abertoEm: string, encerradoEm: string | null, ate: string, feriados: ReadonlySet<string>): number {
+  if (encerradoEm === null || encerradoEm > ate) return diasUteisEntre(abertoEm, ate, feriados)
+  return diasUteisEntre(abertoEm, encerradoEm, feriados) - (ehDiaUtil(encerradoEm, feriados) ? 1 : 0)
+}
