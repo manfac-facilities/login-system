@@ -301,7 +301,8 @@ export function montarConteudoDiario(p: {
   const clima = climaPartes.map(([turno, c]): ClimaTurno => ({ turno, clima: c, rotulo: CLIMA[c].rotulo, cor: CLIMA[c].cor }))
 
   // 6. Amanhã
-  const amanha = rdo.programacaoAmanha?.trim() || 'Sem programação informada.'
+  // Diários até 07/12/2026 gravaram o numero interno ("70 · …"); o código do cronograma ("3.1 · …") fica.
+  const amanha = rdo.programacaoAmanha?.trim().replace(/^\d+ · /gm, '') || 'Sem programação informada.'
 
   return {
     lado, loja, assunto, titulo, subtitulo, sinal, desvio, previsao, numeros, travados, ocultos, orientacoes,
@@ -420,7 +421,7 @@ ${climaPartes.length ? secao('Clima', `<div style="font-size:14px;color:#0f172a"
 ${equipe ? secao('Equipe', `<div style="font-size:14px;color:#0f172a">${esc(equipe)}</div>`) : ''}
 ${secao('O que a Manfac fez hoje', corpoFeito + blocoFotos)}
 ${naoAvancou.length ? secao('Não avançou hoje', naoAvancou.map((t) => `<div style="border-left:3px solid #f59e0b;padding:3px 10px;margin-bottom:5px;font-size:14px;color:#0f172a">${esc(t)}</div>`).join('')) : ''}
-${secao('Amanhã', `<div style="font-size:14px;color:#0f172a">${esc(amanha)}</div>`)}
+${secao('Amanhã', `<div style="font-size:14px;color:#0f172a">${esc(amanha).replace(/\r?\n/g, '<br>')}</div>`)}
 ${htmlLinkObra(linkDoLado(lado, p.linkObra))}<tr><td style="padding:12px 20px;border-top:1px solid #e2e8f0;font-size:11px;color:#94a3b8">Manfac Facilities · e-mail automático do diário de obra.</td></tr>
 </table></td></tr></table></body></html>`
 

@@ -194,6 +194,13 @@ describe('montarEmailDiario', () => {
     expect(montar('interno', over).texto).toContain('(+5 dias: 1 do cliente, 4 sem causa registrada)')
   })
 
+  it('"Amanhã": uma atividade por linha, sem o número interno dos diários antigos; o código do cronograma fica', () => {
+    const { html, texto } = montar('cliente', {}, { programacaoAmanha: '70 · Isolamento da área\n3.2 · Abertura do piso\n2 equipes no local' })
+    expect(html).toContain('Isolamento da área<br>3.2 · Abertura do piso<br>2 equipes no local')
+    expect(html).not.toContain('70 ·')
+    expect(texto).toContain('AMANHÃ\nIsolamento da área\n3.2 · Abertura do piso\n2 equipes no local')
+  })
+
   it('equipe do dia aparece no e-mail; sem equipe, sem a seção', () => {
     const { html, texto } = montar('cliente', {}, { efetivo: 5, equipeTexto: '3 equipes de sondagem' })
     expect(html).toContain('5 pessoas · 3 equipes de sondagem')
