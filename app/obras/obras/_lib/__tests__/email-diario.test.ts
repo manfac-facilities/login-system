@@ -54,7 +54,7 @@ function obraGrande(over: Partial<ObraGrande> = {}): ObraGrande {
     dadosAte: null,
     terminoBase: '2027-02-12',
     sinal: 'amarelo',
-    atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0 },
+    atraso: { total: 0, cliente: 0, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 },
     ...over,
   }
 }
@@ -130,7 +130,7 @@ describe('montarEmailDiario', () => {
     const extra = {
       impedimentos: impactos,
       calc: { atividades: [], previsto: 0.08, realizado: 0.06, desvioPP: -2, terminoPrevisto: '2027-02-12', terminoProjetado: '2027-02-19' },
-      atraso: { total: 5, cliente: 5, manfac: 0, terceiro: 0, clima: 0 },
+      atraso: { total: 5, cliente: 5, manfac: 0, terceiro: 0, clima: 0, semCausa: 0 },
     } as Partial<ObraGrande>
 
     it('cliente: números e quebra não incluem o impedimento oculto', () => {
@@ -175,13 +175,30 @@ describe('montarEmailDiario', () => {
     const { html, texto } = montar('cliente', {
       sinal: 'vermelho',
       impedimentos: [imp({ id: 'x', travaAtividade: false, impactoDias: 4, abertoEm: '2026-10-27' })],
-      atraso: { total: 5, cliente: 4, manfac: 1, terceiro: 0, clima: 0 },
+      atraso: { total: 5, cliente: 4, manfac: 1, terceiro: 0, clima: 0, semCausa: 0 },
       calc: { atividades: [], previsto: 0.2, realizado: 0.1, desvioPP: -10, terminoPrevisto: '2027-02-12', terminoProjetado: '2027-02-19' },
     })
     expect(html).toContain('Atrasado')
     expect(html).toContain('19/02/2027')
     expect(html).toContain('+5 dias: 4 do cliente, 1 da Manfac')
     expect(texto).toContain('+5 dias: 4 do cliente, 1 da Manfac')
+  })
+
+  it('dias sem causa registrada nunca viram "da Manfac": "em apuração" ao cliente, "sem causa registrada" no interno', () => {
+    const over = {
+      sinal: 'vermelho' as const,
+      impedimentos: [imp({ id: 'x', travaAtividade: false, impactoDias: 1, abertoEm: '2026-10-27' })],
+      atraso: { total: 5, cliente: 1, manfac: 0, terceiro: 0, clima: 0, semCausa: 4 },
+    }
+    expect(montar('cliente', over).texto).toContain('(+5 dias: 1 do cliente, 4 em apuração)')
+    expect(montar('interno', over).texto).toContain('(+5 dias: 1 do cliente, 4 sem causa registrada)')
+  })
+
+  it('equipe do dia aparece no e-mail; sem equipe, sem a seção', () => {
+    const { html, texto } = montar('cliente', {}, { efetivo: 5, equipeTexto: '3 equipes de sondagem' })
+    expect(html).toContain('5 pessoas · 3 equipes de sondagem')
+    expect(texto).toContain('Equipe: 5 pessoas · 3 equipes de sondagem')
+    expect(montar('cliente').texto).not.toContain('Equipe:')
   })
 
   it('trava técnica aparece como item próprio enquanto a atividade da trava não termina', () => {

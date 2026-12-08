@@ -34,7 +34,7 @@ export type ItemAguardando = {
   vencida: boolean
 }
 
-export type CausaAtraso = { chave: Responsavel | 'outros'; quem: string; dias: number; cor: string; motivos: string[] }
+export type CausaAtraso = { chave: Responsavel | 'outros' | 'semCausa'; quem: string; dias: number; cor: string; motivos: string[] }
 
 export type AtividadeCliente = {
   codigo: string
@@ -225,6 +225,7 @@ function cronogramaCliente(og: ObraGrande, planos: PlanoSemana[], hoje: string):
   if (atraso && atraso.total > 0) {
     for (const r of ORDEM) if (atraso[r] > 0) causas.push({ chave: r, quem: RESP[r], dias: atraso[r], cor: COR[r], motivos: motivosDe(og, r) })
     if (atraso.outros > 0) causas.push({ chave: 'outros', quem: 'Outros fatores', dias: atraso.outros, cor: COR.outros, motivos: [] })
+    if (atraso.semCausa > 0) causas.push({ chave: 'semCausa', quem: 'Em apuração', dias: atraso.semCausa, cor: COR.clima, motivos: [] })
   }
 
   // Curva S (mesmas séries do painel): data-base até o maior entre término, base, dados até e hoje.

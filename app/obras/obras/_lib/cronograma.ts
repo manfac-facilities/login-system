@@ -205,7 +205,12 @@ export function calcularCronograma(p: {
       }
     } else {
       const candidatos = [inicioPrevisto]
-      if (preds.length) candidatos.push(somarDiasUteis(maxData(preds.map((x) => x.fimProjetado)), 1, feriados))
+      for (const x of preds) {
+        // Encadeada no mesmo dia em que a predecessora termina (início fixo): segue no mesmo dia.
+        // Planejada antes disso, espera a predecessora terminar (spec Leva 1 §3; José, 08/12/2026).
+        const mesmoDia = inicioFixo !== null && inicioPrevisto === x.fimPrevisto
+        candidatos.push(mesmoDia ? proximoDiaUtil(x.fimProjetado, feriados) : somarDiasUteis(x.fimProjetado, 1, feriados))
+      }
       if (inicioPrevisto < dataStatus) candidatos.push(statusUtil)
       inicioProjetado = maxData(candidatos)
       fimProjetado = somarDiasUteis(inicioProjetado, dur - 1, feriados)
@@ -279,12 +284,13 @@ export function diasDeImpacto(imps: ImpedimentoCalc[], hoje: string, feriados: F
   return r
 }
 
+/** Só conta para a Manfac o impedimento registrado dela; o que sobra é `semCausa` (José, 08/12/2026). */
 export function atrasoPorResponsavel(p: {
   terminoBase: string
   terminoProjetado: string
   impacto: Record<Responsavel, number>
   feriados: Feriados
-}): { total: number } & Record<Responsavel, number> {
+}): { total: number; semCausa: number } & Record<Responsavel, number> {
   const total = Math.max(0, diasUteisEntre(p.terminoBase, p.terminoProjetado, p.feriados) - 1)
   let restante = total
   const parte = (r: Responsavel) => {
@@ -295,7 +301,8 @@ export function atrasoPorResponsavel(p: {
   const cliente = parte('cliente')
   const clima = parte('clima')
   const terceiro = parte('terceiro')
-  return { total, cliente, clima, terceiro, manfac: restante }
+  const manfac = parte('manfac')
+  return { total, cliente, clima, terceiro, manfac, semCausa: restante }
 }
 
 export function sinalDaObra(p: {

@@ -101,7 +101,7 @@ describe('entrada da IA', () => {
     const og = obraGrandePdf()
     og.calc = { ...og.calc!, desvioPP: -6, realizado: 0.52, previsto: 0.58, terminoProjetado: '2026-12-28' }
     og.terminoBase = '2026-12-18'
-    og.atraso = { total: 6, cliente: 0, manfac: 6, terceiro: 0, clima: 0 }
+    og.atraso = { total: 6, cliente: 0, manfac: 6, terceiro: 0, clima: 0, semCausa: 0 }
     og.impedimentos = [imp({ id: 'oc', responsavel: 'manfac', descricao: 'Pedreiro faltou sem avisar', exibirAoCliente: false, abertoEm: '2026-11-02', travaAtividade: false })]
     const pontos = pontosAExplicar({ og, hoje: '2026-11-16', restricoes: [], planos: [], ultimaPublicada: null })
     const salva = (chave: string, resposta: string, interno = false) => ({

@@ -8,7 +8,7 @@
  * - Sem rascunho: efetivo/equipe do último diário da obra; programação de amanhã
  *   sugerida com as atividades cujo início previsto é o próximo dia útil.
  */
-import { podeIniciar, type AtividadeExec, type AtividadePlano, type ResultadoCronograma } from '../../_lib/cronograma'
+import { codigosDeAtividades, podeIniciar, type AtividadeExec, type AtividadePlano, type ResultadoCronograma } from '../../_lib/cronograma'
 import { somarDiasUteis } from '../../_lib/calendario'
 import type { AtividadeDiario, AvancoRdo, RascunhoRdo } from './_tipos'
 
@@ -48,9 +48,11 @@ export function montarDiario(p: {
   if (p.rdo) return { inicial: { ...p.rdo, avancos }, atividades, outras }
 
   const amanha = somarDiasUteis(p.data, 1, p.feriados)
+  // Código exibido ("2.3"), nunca o numero interno: o texto vai ao cliente.
+  const codigos = codigosDeAtividades(p.calc.atividades, p.feriados)
   const sugestao = p.calc.atividades
     .filter((a) => a.inicioPrevisto === amanha)
-    .map((a) => `${a.numero} · ${a.descricao}`)
+    .map((a) => `${codigos.get(a.numero)} · ${a.descricao}`)
     .join('\n')
   return {
     inicial: {

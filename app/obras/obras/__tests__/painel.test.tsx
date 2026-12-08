@@ -37,7 +37,7 @@ const comCronograma = (over: Partial<ObraGrande> = {}): ObraGrande => ({
     terminoPrevisto: '2026-11-10', terminoProjetado: '2026-11-17',
   },
   terminoBase: '2026-11-10', sinal: 'vermelho',
-  atraso: { total: 5, cliente: 4, manfac: 1, terceiro: 0, clima: 0 },
+  atraso: { total: 5, cliente: 4, manfac: 1, terceiro: 0, clima: 0, semCausa: 0 },
   ...over,
 })
 

@@ -29,7 +29,7 @@ describe('montarDiario', () => {
     expect(r.atividades.map((a) => a.numero)).toEqual([6, 7, 11])
     expect(r.atividades.find((a) => a.numero === 11)).toMatchObject({ travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' })
     expect(r.inicial.avancos.find((a) => a.numero === 6)).toEqual({ numero: 6, de: 0.5, para: 0.5, concluida: false, causa: null })
-    expect(r.inicial).toMatchObject({ efetivo: 6, equipeTexto: 'Própria', programacaoAmanha: '9 · Forro', semImpedimento: false })
+    expect(r.inicial).toMatchObject({ efetivo: 6, equipeTexto: 'Própria', programacaoAmanha: '1.6 · Forro', semImpedimento: false })
   })
 
   it('outras: as demais atividades da versão (não concluídas), para incluir à mão (itens 6/11)', () => {
@@ -40,7 +40,7 @@ describe('montarDiario', () => {
 
   it('sexta-feira sugere o que começa na segunda', () => {
     const r = montarDiario({ ...base, data: '2026-10-30', ultimo: null })
-    expect(r.inicial.programacaoAmanha).toBe('8 · Pintura')
+    expect(r.inicial.programacaoAmanha).toBe('1.5 · Pintura')
     expect(r.inicial.efetivo).toBeNull()
   })
 

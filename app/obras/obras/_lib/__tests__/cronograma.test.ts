@@ -267,15 +267,15 @@ describe('diasDeImpacto', () => {
 })
 
 describe('atrasoPorResponsavel', () => {
-  it('reparte cliente → clima → terceiro, resto Manfac', () => {
+  it('reparte cliente → clima → terceiro → Manfac; o resto fica sem causa registrada', () => {
     expect(
       atrasoPorResponsavel({
         terminoBase: '2027-02-10',
         terminoProjetado: '2027-02-17',
-        impacto: { cliente: 4, clima: 0, terceiro: 0, manfac: 0 },
+        impacto: { cliente: 2, clima: 0, terceiro: 0, manfac: 1 },
         feriados: FERIADOS_MACAE,
       }),
-    ).toEqual({ total: 5, cliente: 4, clima: 0, terceiro: 0, manfac: 1 })
+    ).toEqual({ total: 5, cliente: 2, clima: 0, terceiro: 0, manfac: 1, semCausa: 2 })
   })
 
   it('impacto maior que o atraso é limitado ao total', () => {
@@ -286,7 +286,7 @@ describe('atrasoPorResponsavel', () => {
         impacto: { cliente: 3, clima: 4, terceiro: 9, manfac: 0 },
         feriados: FERIADOS_MACAE,
       }),
-    ).toEqual({ total: 5, cliente: 3, clima: 2, terceiro: 0, manfac: 0 })
+    ).toEqual({ total: 5, cliente: 3, clima: 2, terceiro: 0, manfac: 0, semCausa: 0 })
   })
 
   it('sem atraso → tudo zero', () => {
@@ -297,7 +297,7 @@ describe('atrasoPorResponsavel', () => {
         impacto: { cliente: 4, clima: 0, terceiro: 0, manfac: 0 },
         feriados: FERIADOS_MACAE,
       }),
-    ).toEqual({ total: 0, cliente: 0, clima: 0, terceiro: 0, manfac: 0 })
+    ).toEqual({ total: 0, cliente: 0, clima: 0, terceiro: 0, manfac: 0, semCausa: 0 })
   })
 })
 

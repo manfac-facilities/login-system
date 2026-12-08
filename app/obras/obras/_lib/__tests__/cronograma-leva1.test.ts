@@ -80,6 +80,38 @@ describe('início fixo', () => {
     expect(ativ(r, 7).inicioPrevisto).toBe('2026-11-16')
     expect(ativ(r, 7).inicioProjetado).toBe('2026-11-16')
   })
+
+  // Macaé 3, diário de 07/12/2026: atividades encadeadas no mesmo dia viravam uma por dia (+12 dias falsos).
+  describe('encadeadas no mesmo dia', () => {
+    const at = (numero: number, pred1: number | null, duracao: number, inicioFixo: string | null): AtividadePlano => ({
+      numero, etapa: 'E', descricao: `A${numero}`, pred1, pred2: null, duracao, bloqueiaPorTrava: false, pesoValor: 0, inicioFixo,
+    })
+    const plano = [at(1, null, 1, '2026-12-07'), at(2, 1, 1, '2026-12-07'), at(3, 2, 1, '2026-12-07'), at(4, 3, 3, '2026-12-08')]
+
+    it('sem atraso, a projeção é igual ao planejado', () => {
+      const r = calcular({ plano, exec: [], hoje: '2026-12-04' })
+      expect([1, 2, 3].map((n) => ativ(r, n).fimProjetado)).toEqual(['2026-12-07', '2026-12-07', '2026-12-07'])
+      expect(ativ(r, 4).inicioProjetado).toBe('2026-12-08')
+      expect(r.terminoProjetado).toBe(r.terminoPrevisto)
+    })
+
+    it('dia perdido empurra a cadeia inteira um dia, não um dia por atividade', () => {
+      const r = calcular({ plano, exec: [], hoje: '2026-12-08' })
+      expect([1, 2, 3].map((n) => ativ(r, n).fimProjetado)).toEqual(['2026-12-08', '2026-12-08', '2026-12-08'])
+      expect(ativ(r, 4).inicioProjetado).toBe('2026-12-09')
+    })
+
+    it('predecessora concluída no sábado: a seguinte projeta no próximo dia útil', () => {
+      const exec: AtividadeExec[] = [{ numero: 1, status: 'concluido', percentual: 1, inicioReal: '2026-12-12', fimReal: '2026-12-12' }]
+      expect(ativ(calcular({ plano, exec, hoje: '2026-12-12' }), 2).inicioProjetado).toBe('2026-12-14')
+    })
+
+    it('planejada dias antes de a predecessora terminar: a projeção espera a predecessora (projeto × laudo)', () => {
+      const r = calcular({ plano: [...plano, at(5, 4, 5, '2026-12-07')], exec: [], hoje: '2026-12-04' })
+      expect(ativ(r, 4).fimProjetado).toBe('2026-12-10')
+      expect(ativ(r, 5).inicioProjetado).toBe('2026-12-11')
+    })
+  })
 })
 
 describe('dias restantes', () => {

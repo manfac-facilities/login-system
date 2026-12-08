@@ -11,9 +11,8 @@ import PassosDiario from './_passos'
 import SeletorDataDiario from './_seletor-data'
 import { montarEmailDiario } from '../../_lib/email-diario'
 import { linkPortalObra } from '../../_lib/link-portal'
-import { diasUteisEntre } from '../../_lib/calendario'
 import { segundaDaSemana } from '../../_lib/last-planner'
-import { lerNaoPrecisa, lerPlano, lerPrazosCompras, lerRestricoes } from '../../_lib/leitura'
+import { lerDiaDaObra, lerNaoPrecisa, lerPlano, lerPrazosCompras, lerRestricoes } from '../../_lib/leitura'
 import { listaVemAi } from '../../_lib/material'
 import VemAi from './_vem-ai'
 import FormImpedimento from '../impedimentos/_form'
@@ -218,13 +217,15 @@ export default async function DiarioObraPage({
         clima: rdo.clima ?? null,
         climaManha: rdo.clima_manha ?? null,
         climaTarde: rdo.clima_tarde ?? null,
+        efetivo: rdo.efetivo ?? null,
+        equipeTexto: rdo.equipe_texto ?? null,
         avancos: avancosSalvos,
       },
       // Rascunho visto por quem não valida: a prévia mostra quem vai validar (o engenheiro; sem ele, só um
       // administrador valida), nunca a própria sessão.
       validadoPor: rdo.validado_por ?? (papel.validador ? email : obra.engenheiro_email?.trim() || 'um administrador'),
       validadoEm: rdo.validado_em ?? new Date().toISOString(),
-      diaN: diasUteisEntre(obra.data_base ?? data, data, feriados),
+      diaN: await lerDiaDaObra(supabase, id, data, feriados),
       fotosCid: comUrl.map((f) => ({ cid: f.id, legenda: f.legenda })),
       linkObra: linkPortalObra(),
     }).html

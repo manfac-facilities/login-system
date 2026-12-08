@@ -9,9 +9,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { diasUteisEntre } from '../_lib/calendario'
 import type { CausaRdo, ClimaRdo, RdoCompleto } from '../_lib/email-diario'
-import { lerObraGrande } from '../_lib/leitura'
+import { lerDiaDaObra, lerObraGrande } from '../_lib/leitura'
 import { logoManfac } from './base'
 import { montarDadosPdfRdo, type DadosPdfRdo, type FotoPdf } from './rdo'
 
@@ -125,7 +124,7 @@ export async function carregarPdfRdo(
     },
     validadoPor: (rdo.validado_por as string | null) ?? '—',
     validadoEm: (rdo.validado_em as string | null) ?? null,
-    diaN: diasUteisEntre(og.obra.data_base ?? data, data, og.feriados),
+    diaN: await lerDiaDaObra(supabase, obraId, data, og.feriados),
     fotos,
     fotosOmitidas,
     geradoEm: agora.toISOString(),

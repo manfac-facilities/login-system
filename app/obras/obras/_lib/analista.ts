@@ -236,6 +236,18 @@ export function pontosAExplicar(d: DadosAnalista): Ponto[] {
         soInterno: visivel <= 0,
       })
     }
+    const semCausa = og.atraso.semCausa
+    if (semCausa > 0) {
+      pontos.push({
+        chave: 'atraso:sem_causa',
+        tipo: 'atraso',
+        pergunta: `Atraso sem causa registrada: ${dU(semCausa)}. O que explica e o que está sendo feito para recuperar? Se houve impedimento, registre-o.`,
+        contexto: { responsavel: 'sem causa registrada', dias: semCausa, antes: null },
+        impressao: String(semCausa),
+        fato: cliente && cliente.semCausa > 0 ? `${dU(cliente.semCausa)} de atraso na entrega em apuração.` : '',
+        soInterno: !cliente || cliente.semCausa <= 0,
+      })
+    }
   }
   return pontos
 }
