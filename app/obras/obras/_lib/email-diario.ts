@@ -306,11 +306,13 @@ export function montarConteudoDiario(p: {
         .sort(ordemDoCronograma)
         .map((a): NaoAvancouDiario => {
           const c = CAUSA[a.causa!]
+          // "Outro" leva o motivo escrito, ao cliente e no interno (José, 10/12/2026).
+          const rotulo = a.causa === 'outro' && a.causaTexto?.trim() ? `${c.rotulo} — ${a.causaTexto.trim()}` : c.rotulo
           return {
             numero: a.numero,
             descricao: descricao(a.numero),
             de: a.de,
-            causa: lado === 'cliente' && c.resp === 'manfac' ? null : c.rotulo,
+            causa: lado === 'cliente' && c.resp === 'manfac' ? null : rotulo,
             responsavel: c.resp ? RESP[c.resp] : null,
           }
         })

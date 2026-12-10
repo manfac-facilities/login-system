@@ -299,6 +299,29 @@ describe('montarEmailDiario', () => {
       expect(texto).toContain('Atividade 2 (20%) — causa: Material · responsável: Manfac')
     })
 
+    describe('motivo do "Outro" (José, 10/12/2026)', () => {
+      const outro = (causaTexto?: string) => [{ numero: 4, de: 0, para: 0, concluida: false, causa: 'outro' as const, causaTexto }]
+
+      it('"Outro" com motivo: cliente e interno mostram o texto', () => {
+        for (const lado of ['cliente', 'interno'] as const) {
+          const { html, texto } = montar(lado, {}, { avancos: outro('falta de tempo') })
+          for (const t of [html, texto]) expect(t).toContain('Atividade 4 (0%) — causa: Outro — falta de tempo')
+        }
+      })
+
+      it('"Outro" sem motivo (diário antigo) continua "causa: Outro"', () => {
+        const { texto } = montar('cliente', {}, { avancos: outro() })
+        expect(texto).toContain('Atividade 4 (0%) — causa: Outro')
+        expect(texto).not.toContain('Outro —')
+      })
+
+      it('motivo com HTML sai escapado', () => {
+        const { html } = montar('cliente', {}, { avancos: outro('<b>x</b>') })
+        expect(html).toContain('&lt;b&gt;x&lt;/b&gt;')
+        expect(html).not.toContain('<b>x</b>')
+      })
+    })
+
     it('sem causa informada ou dia sem execução: sem bloco', () => {
       expect(montar('cliente').texto).not.toMatch(/não avançou hoje/i)
       expect(montar('cliente', {}, { semExecucao: true, motivoSemExecucao: 'x', avancos }).texto).not.toMatch(/não avançou hoje/i)
