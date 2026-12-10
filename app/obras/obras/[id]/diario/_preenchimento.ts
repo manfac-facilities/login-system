@@ -38,7 +38,8 @@ export function montarDiario(p: {
       descricao: a.descricao,
       atual: a.percentual,
       travada: !t.ok,
-      motivoTrava: t.ok ? null : t.motivo,
+      // A trava cita o código do cronograma (o numero de `podeIniciar` é interno e não aparece na tela).
+      motivoTrava: t.ok ? null : `Travada até a atividade ${codigos.get(p.atividadeTrava!) ?? p.atividadeTrava} ser concluída`,
     }
   }
   const atividades: AtividadeDiario[] = p.calc.atividades.filter(doDia).map(linha)

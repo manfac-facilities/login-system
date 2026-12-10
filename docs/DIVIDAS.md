@@ -857,3 +857,15 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   (`cronograma.ts`, spec Leva 1 §5 A5). Consequência: atividade parada com "1 dia restante" antigo projeta fim no passado.
 - **Avanço lançado pela gaveta no mesmo dia** abre no diário com `de` igual a `para`: a atividade sai em "Retomar o que não
   foi feito hoje". O texto pode ser editado.
+
+## 10/12/2026 — Obras: diário com motivo do "Outro" e código do cronograma (`fix/obras-diario-ordem-outros`), deixado de propósito
+
+- **"Outro" sem motivo guardado numa atividade que ficou travada depois** (trava ou versão do cronograma mudou no meio do
+  dia, ou rascunho de antes de 10/12): a caixa do motivo só aparece em atividade não travada, mas a tela e o servidor
+  exigem o motivo, e o rascunho não salva sem que a pessoa veja onde escrever. O servidor também confere com o `de` da
+  execução, que pode ter mudado pela gaveta no mesmo dia. Motivo: improvável e não pedido. Correção, se acontecer:
+  mostrar a caixa sempre que `causa === 'outro' && !concluida && para <= de`, sem olhar `travada`.
+- **Restos do número interno na tela do diário:** `aria-label` do percentual ("Percentual da atividade N"), mensagens do
+  servidor que a tela não alcança e as fotos "Por atividade". A busca de "Incluir outra atividade" é por trecho do código
+  ("2.4" também acha "12.4") e o texto de ajuda ainda diz "número".
+- **Ordem do relatório semanal e "Outro" do plano da semana** seguem como antes (fora do pedido de 10/12).

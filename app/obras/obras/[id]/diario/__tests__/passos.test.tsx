@@ -127,6 +127,25 @@ describe('PassosDiario', () => {
       expect(corpo.avancos).toContainEqual(expect.objectContaining({ numero: 6, causa: 'outro', causaTexto: 'falta de tempo' }))
     })
 
+    it('"Outro" sem texto e depois "Concluída hoje": salva sem pedir o motivo', async () => {
+      montar()
+      abrirPasso(/O que andou/)
+      const livre = screen.getByTestId('atividade-6')
+      fireEvent.click(within(livre).getByRole('button', { name: 'Outro' }))
+      fireEvent.click(within(livre).getByRole('checkbox', { name: /Concluída/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+      await screen.findByText(/Rascunho salvo/)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('percentual caiu: a mensagem usa o código do cronograma', () => {
+      montar()
+      abrirPasso(/O que andou/)
+      fireEvent.change(within(screen.getByTestId('atividade-6')).getByRole('spinbutton'), { target: { value: '30' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Atividade 2.1: o percentual caiu — diga por quê')
+    })
+
     it('outra causa esconde a caixa', () => {
       montar()
       abrirPasso(/O que andou/)
