@@ -305,6 +305,40 @@ describe('montarEmailDiario', () => {
     })
   })
 
+  describe('ordem do cronograma, não o numero interno (José, 10/12/2026)', () => {
+    // Macaé 3: atividades incluídas depois têm numero alto, mas ficam no meio da etapa.
+    const plano = (
+      [
+        [1, 'Isolamento'], [4, 'Ponto 1'], [97, 'Ponto 2'], [5, 'Fechamento'],
+        [70, 'Abertura da 2ª'], [99, 'Ponto 5'], [84, 'Desmobilização geral'],
+      ] as const
+    ).map(([numero, descricao]) => ({
+      numero, etapa: 'E', descricao, pred1: null, pred2: null, duracao: 1, bloqueiaPorTrava: false, pesoValor: 0,
+    }))
+    const avancos = [
+      { numero: 5, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 97, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 4, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 500, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 84, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+      { numero: 99, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+      { numero: 70, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+    ]
+
+    it('"o que a Manfac fez" e "não avançou" seguem o cronograma; fora da versão vai para o fim', () => {
+      const { html, texto } = montar('interno', { plano }, { avancos })
+      for (const t of [html, texto]) {
+        const ordem = (...s: string[]) => s.map((x) => t.indexOf(x))
+        const feitos = ordem('Ponto 1 — concluída', 'Ponto 2 — concluída', 'Fechamento — concluída', 'Atividade fora da versão vigente — concluída')
+        expect(feitos.every((p) => p >= 0)).toBe(true)
+        expect(feitos).toEqual([...feitos].sort((a, b) => a - b))
+        const nao = ordem('Abertura da 2ª (0%)', 'Ponto 5 (0%)', 'Desmobilização geral (0%)')
+        expect(nao.every((p) => p >= 0)).toBe(true)
+        expect(nao).toEqual([...nao].sort((a, b) => a - b))
+      }
+    })
+  })
+
   it('dia sem execução mostra a frase no lugar dos avanços', () => {
     const { html, texto } = montar('cliente', {}, { semExecucao: true, motivoSemExecucao: 'Área não liberada pela loja', avancos: [] })
     expect(html).toContain('Sem execução hoje — Área não liberada pela loja')
