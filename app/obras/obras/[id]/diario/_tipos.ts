@@ -20,6 +20,8 @@ export type AvancoRdo = {
   para: number
   concluida: boolean
   causa: CausaNaoAndou | null
+  /** Motivo escrito, só com causa "outro" em atividade que não andou (José, 10/12/2026). */
+  causaTexto?: string | null
 }
 
 export type RascunhoRdo = {

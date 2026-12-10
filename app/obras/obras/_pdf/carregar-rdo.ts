@@ -90,6 +90,7 @@ export async function carregarPdfRdo(
       para: Number(a.para ?? 0),
       concluida: !!a.concluida,
       causa: CAUSAS.includes(a.causa) ? (a.causa as CausaRdo) : null,
+      causaTexto: (a.causa_texto as string | null) ?? null,
     })),
   }
 

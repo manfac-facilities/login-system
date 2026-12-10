@@ -30,7 +30,7 @@ export type RdoCompleto = {
   climaTarde?: ClimaRdo | null
   efetivo?: number | null
   equipeTexto?: string | null
-  avancos: { numero: number; de: number; para: number; concluida: boolean; causa?: CausaRdo | null }[]
+  avancos: { numero: number; de: number; para: number; concluida: boolean; causa?: CausaRdo | null; causaTexto?: string | null }[]
 }
 
 /** Causa de "não andou" do diário (mesmos valores de `CausaNaoAndou` em `[id]/diario/_tipos.ts`). */
