@@ -196,7 +196,7 @@ describe('salvarRascunhoAction — gravação', () => {
       equipe_texto: 'Equipe própria', clima: 'sol', programacao_amanha: '7 · Atividade 7',
     })
     expect(inseridos[0]).not.toHaveProperty('estado')
-    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 6, de: 0.5, para: 0.7, concluida: false, causa: null }])
+    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 6, de: 0.5, para: 0.7, concluida: false, causa: null, causa_texto: null }])
   })
 
   it('grava "sem impedimentos hoje" (item 7)', async () => {
@@ -224,7 +224,7 @@ describe('salvarRascunhoAction — gravação', () => {
     expect(r).toEqual({ ok: true, rdoId: 'id1' })
     expect(db.obras_rdo).toHaveLength(1)
     expect(db.obras_rdo[0].efetivo).toBe(8)
-    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 7, de: 0, para: 0.4, concluida: false, causa: null }])
+    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 7, de: 0, para: 0.4, concluida: false, causa: null, causa_texto: null }])
   })
 
   it('"de" vem da execução atual, não do navegador; concluída grava para = 1', async () => {
@@ -291,11 +291,47 @@ describe('salvarRascunhoAction — regras do avanço', () => {
   })
 })
 
+describe('salvarRascunhoAction — motivo do "Outro" (José, 10/12/2026)', () => {
+  const SEM_MOTIVO = { ok: false, erro: 'Escreva o motivo do "Outro" nas atividades que não andaram' }
+
+  it('"Outro" sem motivo (vazio ou só espaços) → recusa sem gravar', async () => {
+    expect(await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'outro' })] }))).toEqual(SEM_MOTIVO)
+    expect(
+      await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'outro', causaTexto: '   ' })] })),
+    ).toEqual(SEM_MOTIVO)
+    expect(db.obras_rdo).toHaveLength(0)
+    expect(db.obras_rdo_avanco).toHaveLength(0)
+  })
+
+  it('"Outro" com motivo grava o texto aparado, até 300 caracteres', async () => {
+    await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'outro', causaTexto: '  falta de tempo  ' })] }))
+    expect(db.obras_rdo_avanco).toEqual([
+      { rdo_id: 'id1', numero: 7, de: 0, para: 0, concluida: false, causa: 'outro', causa_texto: 'falta de tempo' },
+    ])
+    await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'outro', causaTexto: 'x'.repeat(400) })] }))
+    expect(db.obras_rdo_avanco[0].causa_texto).toBe('x'.repeat(300))
+  })
+
+  it('motivo só fica com "Outro" em atividade que não andou', async () => {
+    await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'outro', causaTexto: 'falta de tempo' })] }))
+    // Trocou para outra causa: o texto antigo não fica gravado.
+    await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, causa: 'cliente', causaTexto: 'falta de tempo' })] }))
+    expect(db.obras_rdo_avanco).toEqual([expect.objectContaining({ numero: 7, causa: 'cliente', causa_texto: null })])
+    // Andou (6: 50% → 70%): não exige nem grava o motivo.
+    const r = await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ causa: 'outro', causaTexto: 'x' })] }))
+    expect(r.ok).toBe(true)
+    expect(db.obras_rdo_avanco).toEqual([expect.objectContaining({ numero: 6, causa_texto: null })])
+    // Concluída: idem.
+    expect((await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 7, de: 0, para: 0, concluida: true, causa: 'outro' })] }))).ok).toBe(true)
+    expect(db.obras_rdo_avanco).toEqual([expect.objectContaining({ numero: 7, causa_texto: null })])
+  })
+})
+
 describe('salvarRascunhoAction — atividade incluída à mão (itens 6/11)', () => {
   it('atividade fora da lista do dia (antecipada) grava como avanço normal; "de" vem da execução', async () => {
     const r = await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 9, de: 0.4, para: 0.2 })] }))
     expect(r.ok).toBe(true)
-    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 9, de: 0, para: 0.2, concluida: false, causa: null }])
+    expect(db.obras_rdo_avanco).toEqual([{ rdo_id: 'id1', numero: 9, de: 0, para: 0.2, concluida: false, causa: null, causa_texto: null }])
   })
   it('incluída mas travada: a trava vale', async () => {
     const r = await salvarRascunhoAction(OBRA, DIA, corpo({ avancos: [av({ numero: 12, de: 0, para: 0.2 })] }))

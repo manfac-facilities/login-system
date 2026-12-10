@@ -25,17 +25,21 @@ export function montarDiario(p: {
   ultimo: { efetivo: number | null; equipeTexto: string | null } | null
 }): { inicial: RascunhoRdo; atividades: AtividadeDiario[]; outras: AtividadeDiario[]; sugestaoAnterior: string | null } {
   const salvos = new Map(p.avancosSalvos.map((a) => [a.numero, a]))
+  // Código exibido ("2.3"), nunca o numero interno: vai à tela e, no "Amanhã", ao cliente.
+  const codigos = codigosDeAtividades(p.calc.atividades, p.feriados)
   const doDia = (a: ResultadoCronograma['atividades'][number]) =>
     salvos.has(a.numero) || a.status === 'em_andamento' || (a.status === 'nao_iniciado' && a.inicioPrevisto <= p.data)
   const linha = (a: ResultadoCronograma['atividades'][number]): AtividadeDiario => {
     const t = podeIniciar(a.numero, p.plano, p.exec, p.atividadeTrava)
     return {
       numero: a.numero,
+      codigo: codigos.get(a.numero) ?? String(a.numero),
       etapa: a.etapa,
       descricao: a.descricao,
       atual: a.percentual,
       travada: !t.ok,
-      motivoTrava: t.ok ? null : t.motivo,
+      // A trava cita o código do cronograma (o numero de `podeIniciar` é interno e não aparece na tela).
+      motivoTrava: t.ok ? null : `Travada até a atividade ${codigos.get(p.atividadeTrava!) ?? p.atividadeTrava} ser concluída`,
     }
   }
   const atividades: AtividadeDiario[] = p.calc.atividades.filter(doDia).map(linha)
@@ -46,8 +50,6 @@ export function montarDiario(p: {
   )
 
   const amanha = somarDiasUteis(p.data, 1, p.feriados)
-  // Código exibido ("2.3"), nunca o numero interno: o texto vai ao cliente.
-  const codigos = codigosDeAtividades(p.calc.atividades, p.feriados)
   const sugestao = p.calc.atividades
     .filter((a) => a.inicioPrevisto === amanha)
     .map((a) => `${codigos.get(a.numero)} · ${a.descricao}`)

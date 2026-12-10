@@ -299,9 +299,66 @@ describe('montarEmailDiario', () => {
       expect(texto).toContain('Atividade 2 (20%) — causa: Material · responsável: Manfac')
     })
 
+    describe('motivo do "Outro" (José, 10/12/2026)', () => {
+      const outro = (causaTexto?: string) => [{ numero: 4, de: 0, para: 0, concluida: false, causa: 'outro' as const, causaTexto }]
+
+      it('"Outro" com motivo: cliente e interno mostram o texto', () => {
+        for (const lado of ['cliente', 'interno'] as const) {
+          const { html, texto } = montar(lado, {}, { avancos: outro('falta de tempo') })
+          for (const t of [html, texto]) expect(t).toContain('Atividade 4 (0%) — causa: Outro — falta de tempo')
+        }
+      })
+
+      it('"Outro" sem motivo (diário antigo) continua "causa: Outro"', () => {
+        const { texto } = montar('cliente', {}, { avancos: outro() })
+        expect(texto).toContain('Atividade 4 (0%) — causa: Outro')
+        expect(texto).not.toContain('Outro —')
+      })
+
+      it('motivo com HTML sai escapado', () => {
+        const { html } = montar('cliente', {}, { avancos: outro('<b>x</b>') })
+        expect(html).toContain('&lt;b&gt;x&lt;/b&gt;')
+        expect(html).not.toContain('<b>x</b>')
+      })
+    })
+
     it('sem causa informada ou dia sem execução: sem bloco', () => {
       expect(montar('cliente').texto).not.toMatch(/não avançou hoje/i)
       expect(montar('cliente', {}, { semExecucao: true, motivoSemExecucao: 'x', avancos }).texto).not.toMatch(/não avançou hoje/i)
+    })
+  })
+
+  describe('ordem do cronograma, não o numero interno (José, 10/12/2026)', () => {
+    // Macaé 3: atividades incluídas depois têm numero alto, mas ficam no meio da etapa.
+    const plano = (
+      [
+        [1, 'Isolamento'], [4, 'Ponto 1'], [97, 'Ponto 2'], [5, 'Fechamento'],
+        [70, 'Abertura da 2ª'], [99, 'Ponto 5'], [84, 'Desmobilização geral'],
+      ] as const
+    ).map(([numero, descricao]) => ({
+      numero, etapa: 'E', descricao, pred1: null, pred2: null, duracao: 1, bloqueiaPorTrava: false, pesoValor: 0,
+    }))
+    const avancos = [
+      { numero: 5, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 97, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 4, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 500, de: 0, para: 1, concluida: true, causa: null },
+      { numero: 84, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+      { numero: 99, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+      { numero: 70, de: 0, para: 0, concluida: false, causa: 'outro' as const },
+    ]
+
+    it('"o que a Manfac fez" e "não avançou" seguem o cronograma; fora da versão vai para o fim', () => {
+      const { html, texto } = montar('interno', { plano }, { avancos })
+      for (const t of [html, texto]) {
+        const ordem = (...s: string[]) => s.map((x) => t.indexOf(x))
+        const feitos = ordem('Ponto 1 — concluída', 'Ponto 2 — concluída', 'Fechamento — concluída', 'Atividade fora da versão vigente — concluída')
+        expect(feitos.every((p) => p >= 0)).toBe(true)
+        expect(feitos).toEqual([...feitos].sort((a, b) => a - b))
+        const nao = ordem('Abertura da 2ª (0%)', 'Ponto 5 (0%)', 'Desmobilização geral (0%)')
+        expect(nao.every((p) => p >= 0)).toBe(true)
+        expect(nao).toEqual([...nao].sort((a, b) => a - b))
+      }
     })
   })
 

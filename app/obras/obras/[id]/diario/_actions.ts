@@ -139,7 +139,11 @@ export async function salvarRascunhoAction(
         if (!trava.ok) return falha(`Atividade ${a.numero}: ${trava.motivo.charAt(0).toLowerCase()}${trava.motivo.slice(1)}`)
       }
       if (para < de && !a.causa) return falha(`Atividade ${a.numero}: o percentual caiu — diga por quê`)
-      avancos.push({ numero: a.numero, de, para, concluida, causa: a.causa })
+      // "Outro" em atividade que não andou exige o motivo escrito; fora disso o texto não é guardado.
+      const outroSemAndar = a.causa === 'outro' && !concluida && para <= de
+      const causaTexto = outroSemAndar ? (texto(a.causaTexto)?.slice(0, 300) ?? null) : null
+      if (outroSemAndar && !causaTexto) return falha('Escreva o motivo do "Outro" nas atividades que não andaram')
+      avancos.push({ numero: a.numero, de, para, concluida, causa: a.causa, causaTexto })
     }
   }
 
@@ -187,7 +191,13 @@ export async function salvarRascunhoAction(
   if (avancos.length) {
     const { error } = await supabase
       .from('obras_rdo_avanco')
-      .upsert(avancos.map((a) => ({ rdo_id: rdoId, ...a })), { onConflict: 'rdo_id,numero' })
+      .upsert(
+        avancos.map((a) => ({
+          rdo_id: rdoId, numero: a.numero, de: a.de, para: a.para, concluida: a.concluida, causa: a.causa,
+          causa_texto: a.causaTexto ?? null,
+        })),
+        { onConflict: 'rdo_id,numero' },
+      )
     if (error) return erroBanco('salvar o avanço', error)
   }
   let apagar = supabase.from('obras_rdo_avanco').delete().eq('rdo_id', rdoId)
@@ -337,6 +347,7 @@ const avancosDe = (linhas: Linha[] | null): AvancoRdo[] =>
     para: Number(a.para ?? 0),
     concluida: !!a.concluida,
     causa: CAUSAS.includes(a.causa) ? (a.causa as CausaNaoAndou) : null,
+    causaTexto: (a.causa_texto as string | null) ?? null,
   }))
 
 /**

@@ -92,6 +92,7 @@ export default async function DiarioObraPage({
       para: Number(a.para ?? 0),
       concluida: !!a.concluida,
       causa: (a.causa ?? null) as CausaNaoAndou | null,
+      causaTexto: (a.causa_texto as string | null) ?? null,
     }))
     const linhasFoto = (foR.data ?? []) as Linha[]
     const urls = new Map<string, string>()

@@ -30,7 +30,7 @@ export type RdoCompleto = {
   climaTarde?: ClimaRdo | null
   efetivo?: number | null
   equipeTexto?: string | null
-  avancos: { numero: number; de: number; para: number; concluida: boolean; causa?: CausaRdo | null }[]
+  avancos: { numero: number; de: number; para: number; concluida: boolean; causa?: CausaRdo | null; causaTexto?: string | null }[]
 }
 
 /** Causa de "não andou" do diário (mesmos valores de `CausaNaoAndou` em `[id]/diario/_tipos.ts`). */
@@ -286,12 +286,16 @@ export function montarConteudoDiario(p: {
       return o.descricao + quem + quando + oculta
     })
 
-  // 5. O que a Manfac fez hoje
+  // 5. O que a Manfac fez hoje — na ordem do cronograma (`plano` já vem na ordem de exibição), nunca pelo
+  // numero interno: atividade incluída depois tem numero alto (José, 10/12/2026). Fora da versão vai para o fim.
+  const posicao = new Map(plano.map((a, i) => [a.numero, i]))
+  const ordemDoCronograma = (a: { numero: number }, b: { numero: number }) =>
+    (posicao.get(a.numero) ?? Infinity) - (posicao.get(b.numero) ?? Infinity) || a.numero - b.numero
   const feitos = rdo.semExecucao
     ? []
     : rdo.avancos
         .filter((a) => a.concluida || a.para > a.de)
-        .sort((a, b) => a.numero - b.numero)
+        .sort(ordemDoCronograma)
         .map((a): FeitoDiario => ({ numero: a.numero, descricao: descricao(a.numero), de: a.de, para: a.para, concluida: a.concluida }))
   // 5b. Não avançou hoje (item 12 da reunião de 31/10): atividade sem avanço com causa informada.
   // Ao cliente, causa da Manfac (material/equipe) aparece só como "Manfac", sem detalhar a área interna.
@@ -299,14 +303,16 @@ export function montarConteudoDiario(p: {
     ? []
     : rdo.avancos
         .filter((a) => !a.concluida && a.para <= a.de && a.causa && a.causa in CAUSA)
-        .sort((a, b) => a.numero - b.numero)
+        .sort(ordemDoCronograma)
         .map((a): NaoAvancouDiario => {
           const c = CAUSA[a.causa!]
+          // "Outro" leva o motivo escrito, ao cliente e no interno (José, 10/12/2026).
+          const rotulo = a.causa === 'outro' && a.causaTexto?.trim() ? `${c.rotulo} — ${a.causaTexto.trim()}` : c.rotulo
           return {
             numero: a.numero,
             descricao: descricao(a.numero),
             de: a.de,
-            causa: lado === 'cliente' && c.resp === 'manfac' ? null : c.rotulo,
+            causa: lado === 'cliente' && c.resp === 'manfac' ? null : rotulo,
             responsavel: c.resp ? RESP[c.resp] : null,
           }
         })

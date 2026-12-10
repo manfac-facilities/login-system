@@ -27,9 +27,16 @@ describe('montarDiario', () => {
   it('lista em andamento + não iniciadas com início ≤ data; trava pela atividade 6', () => {
     const r = montarDiario({ ...base, data: '2026-10-29', ultimo: { efetivo: 6, equipeTexto: 'Própria' } })
     expect(r.atividades.map((a) => a.numero)).toEqual([6, 7, 11])
-    expect(r.atividades.find((a) => a.numero === 11)).toMatchObject({ travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' })
+    // A trava cita o código do cronograma da atividade 6 (1.2), não o numero interno (revisão de 10/12/2026).
+    expect(r.atividades.find((a) => a.numero === 11)).toMatchObject({ travada: true, motivoTrava: 'Travada até a atividade 1.2 ser concluída' })
     expect(r.inicial.avancos.find((a) => a.numero === 6)).toEqual({ numero: 6, de: 0.5, para: 0.5, concluida: false, causa: null })
     expect(r.inicial).toMatchObject({ efetivo: 6, equipeTexto: 'Própria', programacaoAmanha: '1.6 · Forro', semImpedimento: false })
+  })
+
+  it('cada atividade traz o código do cronograma, não o número interno (José, 10/12/2026)', () => {
+    const r = montarDiario({ ...base, data: '2026-10-29', ultimo: null })
+    expect(r.atividades.map((a) => a.codigo)).toEqual(['1.2', '1.3', '1.4'])
+    expect(r.outras.map((a) => a.codigo)).toEqual(['1.5', '1.6'])
   })
 
   it('outras: as demais atividades da versão (não concluídas), para incluir à mão (itens 6/11)', () => {
