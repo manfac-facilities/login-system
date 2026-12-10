@@ -32,6 +32,12 @@ describe('montarDiario', () => {
     expect(r.inicial).toMatchObject({ efetivo: 6, equipeTexto: 'Própria', programacaoAmanha: '1.6 · Forro', semImpedimento: false })
   })
 
+  it('cada atividade traz o código do cronograma, não o número interno (José, 10/12/2026)', () => {
+    const r = montarDiario({ ...base, data: '2026-10-29', ultimo: null })
+    expect(r.atividades.map((a) => a.codigo)).toEqual(['1.2', '1.3', '1.4'])
+    expect(r.outras.map((a) => a.codigo)).toEqual(['1.5', '1.6'])
+  })
+
   it('outras: as demais atividades da versão (não concluídas), para incluir à mão (itens 6/11)', () => {
     const r = montarDiario({ ...base, data: '2026-10-29', ultimo: null })
     expect(r.outras.map((a) => a.numero)).toEqual([8, 9])

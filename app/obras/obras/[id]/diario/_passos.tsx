@@ -160,7 +160,7 @@ function CartaoAtividade({
             <IconeCadeado tamanho={15} />
           </span>
         ) : null}
-        {a.numero} · {a.descricao}
+        {a.codigo} · {a.descricao}
         {noPlano ? (
           <span className="ml-2 inline-block rounded-full border border-[#00345e] px-2 py-0.5 align-middle text-xs font-semibold text-[#00345e]">
             no plano
@@ -226,6 +226,24 @@ function CartaoAtividade({
               </Chip>
             ))}
           </div>
+          {av.causa === 'outro' ? (
+            // "Outro" exige o motivo escrito, que vai no diário do cliente (José, 10/12/2026).
+            <div className="mt-2 flex flex-col gap-1">
+              <label className="flex flex-col gap-1 text-xs text-[#5a7380]">
+                Qual foi o motivo? (obrigatório)
+                <textarea
+                  value={av.causaTexto ?? ''}
+                  disabled={bloqueado}
+                  maxLength={300}
+                  rows={2}
+                  onChange={(e) => onChange({ ...av, causaTexto: e.target.value })}
+                  placeholder="ex.: falta de tempo"
+                  className="rounded-lg border border-[#dadad8] bg-[#ffffff] px-3 py-2 text-base text-[#333336]"
+                />
+              </label>
+              <span className="text-xs text-[#5a7380]">Este texto vai no diário do cliente.</span>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -244,7 +262,7 @@ function IncluirAtividade({ opcoes, onIncluir }: { opcoes: AtividadeDiario[]; on
   const [busca, setBusca] = useState('')
   const termo = normal(busca.trim())
   const filtradas = termo
-    ? opcoes.filter((a) => normal(`${a.numero} ${a.descricao} ${a.etapa}`).includes(termo))
+    ? opcoes.filter((a) => normal(`${a.codigo} ${a.descricao} ${a.etapa}`).includes(termo))
     : opcoes
   const etapas: [string, AtividadeDiario[]][] = []
   for (const a of filtradas) {
@@ -294,7 +312,7 @@ function IncluirAtividade({ opcoes, onIncluir }: { opcoes: AtividadeDiario[]; on
                         </span>
                       ) : null}
                       <span className="flex-1">
-                        {a.numero} · {a.descricao}
+                        {a.codigo} · {a.descricao}
                       </span>
                       <span className="text-xs text-[#5a7380]">{pct(a.atual)}%</span>
                     </button>
@@ -410,8 +428,17 @@ export default function PassosDiario({
   function validar(): string | null {
     if (corpo.semExecucao && !corpo.motivoSemExecucao?.trim()) return 'Diga o motivo de não ter tido execução hoje'
     if (!corpo.semExecucao) {
-      const caiu = corpo.avancos.find((a) => !a.concluida && a.para < a.de && !a.causa)
-      if (caiu) return `Atividade ${caiu.numero}: o percentual caiu — diga por quê`
+      // Na ordem da tela, com o código do cronograma (o numero é interno).
+      const naTela = lista.flatMap((a) => {
+        const av = porNumero.get(a.numero)
+        return av ? [{ codigo: a.codigo, av }] : []
+      })
+      const caiu = naTela.find(({ av }) => !av.concluida && av.para < av.de && !av.causa)
+      if (caiu) return `Atividade ${caiu.codigo}: o percentual caiu — diga por quê`
+      const semMotivo = naTela.find(
+        ({ av }) => !av.concluida && av.para <= av.de && av.causa === 'outro' && !av.causaTexto?.trim(),
+      )
+      if (semMotivo) return `Atividade ${semMotivo.codigo}: escreva o motivo do "Outro"`
     }
     return null
   }

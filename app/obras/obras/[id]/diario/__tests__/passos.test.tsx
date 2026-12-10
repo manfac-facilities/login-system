@@ -15,8 +15,8 @@ import { salvarRascunhoAction, validarEEnviarAction } from '../_actions'
 import type { AtividadeDiario, RascunhoRdo } from '../_tipos'
 
 const atividades: AtividadeDiario[] = [
-  { numero: 6, etapa: 'Estrutura', descricao: 'Escoramento sob a treliça', atual: 0.5, travada: false, motivoTrava: null },
-  { numero: 11, etapa: 'Estrutura', descricao: 'Abertura de porta', atual: 0, travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' },
+  { numero: 6, codigo: '2.1', etapa: 'Estrutura', descricao: 'Escoramento sob a treliça', atual: 0.5, travada: false, motivoTrava: null },
+  { numero: 11, codigo: '2.2', etapa: 'Estrutura', descricao: 'Abertura de porta', atual: 0, travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' },
 ]
 
 const inicial: RascunhoRdo = {
@@ -87,6 +87,56 @@ describe('PassosDiario', () => {
     expect(within(livre).queryByRole('button', { name: 'Material' })).not.toBeInTheDocument()
   })
 
+  describe('código do cronograma e motivo do "Outro" (José, 10/12/2026)', () => {
+    beforeEach(() => jest.clearAllMocks())
+    const MOTIVO = 'Qual foi o motivo? (obrigatório)'
+
+    it('cartão mostra o código do cronograma, não o número interno', () => {
+      montar()
+      abrirPasso(/O que andou/)
+      const livre = screen.getByTestId('atividade-6')
+      expect(within(livre).getByText(/2\.1 · Escoramento sob a treliça/)).toBeInTheDocument()
+      expect(within(livre).queryByText(/^6 · /)).not.toBeInTheDocument()
+    })
+
+    it('"Outro" abre o motivo obrigatório com o aviso; sem texto (ou só espaços) não salva', () => {
+      montar()
+      abrirPasso(/O que andou/)
+      const livre = screen.getByTestId('atividade-6')
+      expect(within(livre).queryByRole('textbox', { name: MOTIVO })).not.toBeInTheDocument()
+      fireEvent.click(within(livre).getByRole('button', { name: 'Outro' }))
+      expect(within(livre).getByRole('textbox', { name: MOTIVO })).toBeInTheDocument()
+      expect(within(livre).getByText('Este texto vai no diário do cliente.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Atividade 2.1: escreva o motivo do "Outro"')
+      fireEvent.change(within(livre).getByRole('textbox', { name: MOTIVO }), { target: { value: '   ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Atividade 2.1: escreva o motivo do "Outro"')
+      expect(salvarRascunhoAction).not.toHaveBeenCalled()
+    })
+
+    it('com o motivo escrito, salva com causaTexto', async () => {
+      montar()
+      abrirPasso(/O que andou/)
+      const livre = screen.getByTestId('atividade-6')
+      fireEvent.click(within(livre).getByRole('button', { name: 'Outro' }))
+      fireEvent.change(within(livre).getByRole('textbox', { name: MOTIVO }), { target: { value: 'falta de tempo' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }))
+      await screen.findByText(/Rascunho salvo/)
+      const corpo = (salvarRascunhoAction as jest.Mock).mock.calls.at(-1)[2] as RascunhoRdo
+      expect(corpo.avancos).toContainEqual(expect.objectContaining({ numero: 6, causa: 'outro', causaTexto: 'falta de tempo' }))
+    })
+
+    it('outra causa esconde a caixa', () => {
+      montar()
+      abrirPasso(/O que andou/)
+      const livre = screen.getByTestId('atividade-6')
+      fireEvent.click(within(livre).getByRole('button', { name: 'Outro' }))
+      fireEvent.click(within(livre).getByRole('button', { name: 'Clima' }))
+      expect(within(livre).queryByRole('textbox', { name: MOTIVO })).not.toBeInTheDocument()
+    })
+  })
+
   it('sem execução esconde equipe e avanço e exige o motivo', () => {
     montar()
     fireEvent.click(screen.getByRole('checkbox', { name: /Sem execução hoje/ }))
@@ -99,7 +149,7 @@ describe('PassosDiario', () => {
   })
 
   it('item do plano da semana fora da lista do dia entra já listado, com selo, e salva sem avanço', async () => {
-    const outra: AtividadeDiario = { numero: 20, etapa: 'Acabamento', descricao: 'Pintura do depósito', atual: 0.3, travada: false, motivoTrava: null }
+    const outra: AtividadeDiario = { numero: 20, codigo: '3.1', etapa: 'Acabamento', descricao: 'Pintura do depósito', atual: 0.3, travada: false, motivoTrava: null }
     montar({ outras: [outra], noPlano: [20] })
     abrirPasso(/O que andou/)
     const item = screen.getByTestId('atividade-20')
@@ -187,9 +237,9 @@ describe('PassosDiario', () => {
 
   describe('Incluir outra atividade (itens 6/11)', () => {
     const outras: AtividadeDiario[] = [
-      { numero: 20, etapa: 'Acabamento', descricao: 'Pintura da fachada', atual: 0.1, travada: false, motivoTrava: null },
-      { numero: 21, etapa: 'Acabamento', descricao: 'Forro de gesso', atual: 0, travada: false, motivoTrava: null },
-      { numero: 30, etapa: 'Elétrica', descricao: 'Quadro geral', atual: 0, travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' },
+      { numero: 20, codigo: '3.1', etapa: 'Acabamento', descricao: 'Pintura da fachada', atual: 0.1, travada: false, motivoTrava: null },
+      { numero: 21, codigo: '3.2', etapa: 'Acabamento', descricao: 'Forro de gesso', atual: 0, travada: false, motivoTrava: null },
+      { numero: 30, codigo: '4.1', etapa: 'Elétrica', descricao: 'Quadro geral', atual: 0, travada: true, motivoTrava: 'Travada até a atividade 6 ser concluída' },
     ]
     beforeEach(() => jest.clearAllMocks())
 
@@ -202,7 +252,7 @@ describe('PassosDiario', () => {
       expect(within(lista).getByRole('group', { name: 'Elétrica' })).toBeInTheDocument()
       fireEvent.change(within(lista).getByRole('searchbox', { name: /Buscar/ }), { target: { value: 'fachada' } })
       expect(within(lista).queryByText(/Forro de gesso/)).not.toBeInTheDocument()
-      fireEvent.click(within(lista).getByRole('button', { name: /20 · Pintura da fachada/ }))
+      fireEvent.click(within(lista).getByRole('button', { name: /3.1 · Pintura da fachada/ }))
 
       const cartao = screen.getByTestId('atividade-20')
       expect(within(cartao).getByText(/antes 10%/)).toBeInTheDocument()
@@ -221,10 +271,10 @@ describe('PassosDiario', () => {
       montar({ outras })
       abrirPasso(/O que andou/)
       fireEvent.click(screen.getByRole('button', { name: 'Incluir outra atividade' }))
-      fireEvent.click(screen.getByRole('button', { name: /30 · Quadro geral/ }))
+      fireEvent.click(screen.getByRole('button', { name: /4.1 · Quadro geral/ }))
       expect(within(screen.getByTestId('atividade-30')).getByRole('slider')).toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: 'Incluir outra atividade' }))
-      expect(screen.queryByRole('button', { name: /30 · Quadro geral/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /4.1 · Quadro geral/ })).not.toBeInTheDocument()
     })
   })
 

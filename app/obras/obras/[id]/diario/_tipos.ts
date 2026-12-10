@@ -42,6 +42,8 @@ export type RascunhoRdo = {
 /** Uma linha do passo "O que andou" (sem peso nem valor: nada disso vai ao navegador). */
 export type AtividadeDiario = {
   numero: number
+  /** Código exibido do cronograma ("2.4"); o `numero` é interno e não vai à tela. */
+  codigo: string
   etapa: string
   descricao: string
   /** Percentual atual da execução (0–1). */
