@@ -160,6 +160,13 @@ Docs: `docs/relatorio-email/`.
   - **Validar o diário exige resposta para cada impedimento aberto até o dia:** "Ainda permanece" (parâmetro `permanecem` das actions,
     não gravado) ou encerrar. O servidor recusa sem resposta; salvar rascunho e enviar o já validado não pedem.
   - Impedimento encerrado no dia do diário continua em "Onde está travado" daquele dia, com "encerrado em dd/mm/aaaa".
+- **Diário: ordem e "Outro" (José, 10/12/2026; `docs/cliente/2026-12-10-macae3-diario-ordem-e-outros.md`):**
+  - E-mail, PDF e prévia listam "O que a Manfac fez" e "Não avançou" na **ordem do cronograma** (`plano`), nunca pelo
+    `numero` interno (atividade incluída depois tem número alto). Fora da versão vigente vai para o fim.
+  - A tela do diário mostra o **código do cronograma** (`AtividadeDiario.codigo`, "2.4"), não o `numero`.
+  - Causa "Outro" em atividade que não andou exige o motivo escrito (`obras_rdo_avanco.causa_texto`, até 300; tela e
+    servidor). Sai como "causa: Outro — <texto>" **no diário do cliente e no interno**. Com outra causa, ou se a
+    atividade andou/concluiu, grava `null`. Diários anteriores a 10/12 ficam sem texto.
 - **SQL:** `sdd-sql-obras-modalidade-obra.sql` aplicado em 29/10/2026; `sdd-sql-obras-modalidade-obra-2.sql`
   (RPC com `modalidade`, guardas de engenheiro/admin, storage e caminhos canônicos) **aplicado em 29/10/2026**;
   Ver `.claude/rules/sql.md`.

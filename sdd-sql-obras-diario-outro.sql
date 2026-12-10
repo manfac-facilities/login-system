@@ -3,6 +3,7 @@
 -- Pedido: docs/cliente/2026-12-10-macae3-diario-ordem-e-outros.md
 -- Spec:   docs/superpowers/specs/2026-12-10-obras-diario-outro-e-ordem-design.md
 -- ============================================================
+-- ESTADO: APLICADO em 10/12/2026 via MCP (ok do José), verificação 3/3 OK.
 -- Rodar à mão no projeto de produção iyytcavcgukfjnjjrerx (confira o ref).
 -- ORDEM: este SQL ANTES do deploy do app — o app novo grava causa_texto em
 -- toda linha de obras_rdo_avanco (texto ou null); sem a coluna, salvar o
