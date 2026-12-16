@@ -23,6 +23,7 @@ import { lerVeloe } from '@/lib/sofia/extratos/veloe'
 import { ErroExtrato, type LinhaExtrato, type Plataforma } from '@/lib/sofia/extratos/tipos'
 import { codigoNumerico, dataIso, decimalDeTexto } from '@/lib/sofia/extratos/comum'
 import { acharDivergencias, ligacaoVigente, type Divergencia, type Ligacao } from '@/lib/sofia/extratos/agrupar'
+import { conferirRateio } from '@/lib/sofia/extratos/rateio'
 
 type ResultadoEnvio = {
   linhas: number
@@ -197,7 +198,12 @@ export async function encerrarLigacaoAction(_prev: Estado, formData: FormData): 
   return { success: true }
 }
 
-/** Equipe -> centro de custo do Omie a partir de vigente_desde. Linha nova sempre (E3). */
+/**
+ * Equipe -> centro de custo do Omie a partir de vigente_desde. Linha nova sempre (E3).
+ * Rateio (sdd-sql-sofia-cc-rateio.sql): os campos codigo/nome/percentual podem vir
+ * repetidos, um por parte; todas as partes vão num INSERT só, com o mesmo lote, e o
+ * banco recusa o lote que não somar 100%.
+ */
 export async function novaVigenciaCentroCustoAction(_prev: Estado, formData: FormData): Promise<Estado> {
   const supabase = await createClient()
   const erroGestor = await requireGestorFrotas(supabase)
@@ -205,17 +211,36 @@ export async function novaVigenciaCentroCustoAction(_prev: Estado, formData: For
 
   const equipe_id = textoDe(formData.get('equipe_id'))
   if (!UUID.test(equipe_id)) return { error: 'Escolha a equipe.' }
-  const codigo = textoDe(formData.get('codigo'))
-  if (!codigo) return { error: 'Informe o código do centro de custo no Omie.' }
-  const nome = textoDe(formData.get('nome'))
-  if (!nome) return { error: 'Informe o nome do centro de custo.' }
+  const codigos = formData.getAll('codigo').map(textoDe)
+  const nomes = formData.getAll('nome').map(textoDe)
+  const percentuais = formData.getAll('percentual').map(textoDe)
+  if (nomes.length !== codigos.length || (percentuais.length !== 0 && percentuais.length !== codigos.length)) {
+    return { error: 'Formulário incompleto. Feche e abra de novo.' }
+  }
+  const conferido = conferirRateio(
+    codigos.map((codigo, i) => ({ codigo, nome: nomes[i], percentual: percentuais[i] ?? '' }))
+  )
+  if ('erro' in conferido) return { error: conferido.erro }
   const vigente_desde = dataDe(formData.get('vigente_desde'))
   if (!vigente_desde) return { error: 'Informe a data a partir da qual o centro de custo vale.' }
 
-  const { error } = await supabase
-    .from('sofia_equipe_centro_custo')
-    .insert({ equipe_id, codigo, nome, vigente_desde })
-  if (error) return { error: error.code === '23503' ? 'Equipe não encontrada.' : 'Erro ao salvar o centro de custo' }
+  const lote = crypto.randomUUID()
+  const { error } = await supabase.from('sofia_equipe_centro_custo').insert(
+    conferido.partes.map((p, i) => ({
+      equipe_id,
+      codigo: p.codigo,
+      nome: p.nome,
+      vigente_desde,
+      lote,
+      ordem: i + 1,
+      percentual: (p.centesimos / 100).toFixed(2),
+    }))
+  )
+  if (error) {
+    if (error.code === 'SOF01') return { error: error.message }
+    if (error.code === '23505') return { error: 'O mesmo centro de custo aparece duas vezes.' }
+    return { error: error.code === '23503' ? 'Equipe não encontrada.' : 'Erro ao salvar o centro de custo' }
+  }
 
   revalidatePath(ROTA)
   return { success: true }

@@ -12,6 +12,7 @@ import {
   rotuloCentroCusto,
 } from '@/lib/sofia/extratos/leituras'
 import { agruparSemCentroCusto, brl, dataBR, ligacaoVigente, mascararCartao, type Ligacao } from '@/lib/sofia/extratos/agrupar'
+import { lotesDaEquipe } from '@/lib/sofia/extratos/rateio'
 import { BotaoCentroCusto, BotaoEncerrar, BotaoLigacao } from '../_form'
 
 const ABAS = [
@@ -246,12 +247,7 @@ async function AbaCentroCusto({ termo, podeGerir }: { termo: string; podeGerir: 
   const [equipes, centros] = await Promise.all([getEquipesExtrato(), getCentrosCusto()])
   const hoje = hojeSP()
   const linhas = equipes
-    .map((e) => {
-      const hist = centros
-        .filter((c) => c.equipe_id === e.id)
-        .sort((a, b) => (a.vigente_desde + a.criado_em).localeCompare(b.vigente_desde + b.criado_em))
-      return { equipe: e, hist, atual: centroCustoVigente(centros, e.id, hoje) }
-    })
+    .map((e) => ({ equipe: e, hist: lotesDaEquipe(centros, e.id), atual: centroCustoVigente(centros, e.id, hoje) }))
     .filter((l) => !termo || `${l.equipe.codigo} ${rotuloCentroCusto(l.atual) ?? ''}`.toLowerCase().includes(termo))
   const semCC = equipes.filter((e) => !centroCustoVigente(centros, e.id, hoje))
 
@@ -278,7 +274,7 @@ async function AbaCentroCusto({ termo, podeGerir }: { termo: string; podeGerir: 
                   {atual ? (
                     <>
                       {rotuloCentroCusto(atual)}
-                      <span className="text-[#94a3b8] text-xs"> · vigente desde {dataBR(atual.vigente_desde)}</span>
+                      <span className="text-[#94a3b8] text-xs"> · vigente desde {dataBR(atual[0].vigente_desde)}</span>
                     </>
                   ) : (
                     <span className="text-amber-400">sem centro de custo</span>
@@ -298,9 +294,9 @@ async function AbaCentroCusto({ termo, podeGerir }: { termo: string; podeGerir: 
               <details className="mt-2 text-xs text-[#94a3b8]">
                 <summary className="cursor-pointer hover:text-white">Ver histórico ({hist.length})</summary>
                 <ul className="mt-1 ml-1 border-l-2 border-[#1e3a5f] pl-3 space-y-1">
-                  {[...hist].reverse().map((c) => (
-                    <li key={c.vigente_desde + c.criado_em}>
-                      a partir de {dataBR(c.vigente_desde)}: <span className="text-[#cbd5e1]">{c.codigo} - {c.nome}</span>
+                  {[...hist].reverse().map((lote) => (
+                    <li key={lote[0].lote}>
+                      a partir de {dataBR(lote[0].vigente_desde)}: <span className="text-[#cbd5e1]">{rotuloCentroCusto(lote)}</span>
                     </li>
                   ))}
                 </ul>

@@ -308,10 +308,85 @@ describe('novaVigenciaCentroCustoAction', () => {
     return f
   }
 
-  it('grava linha nova (histórico, nunca update)', async () => {
+  const LOTE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+  function fdRateio(partes: [string, string, string][], over: Record<string, string> = {}) {
+    const f = new FormData()
+    f.set('equipe_id', EQUIPE)
+    f.set('vigente_desde', '2026-11-01')
+    for (const [codigo, nome, percentual] of partes) {
+      f.append('codigo', codigo)
+      f.append('nome', nome)
+      f.append('percentual', percentual)
+    }
+    for (const [k, v] of Object.entries(over)) f.set(k, v)
+    return f
+  }
+
+  it('grava linha nova (histórico, nunca update): uma parte, 100%, lote novo', async () => {
     expect(await novaVigenciaCentroCustoAction({}, fd())).toEqual({ success: true })
     expect(fromMock).toHaveBeenCalledWith('sofia_equipe_centro_custo')
-    expect(insertMock).toHaveBeenCalledWith({ equipe_id: EQUIPE, codigo: '2.01.003', nome: 'Obra Teste', vigente_desde: '2026-08-01' })
+    expect(insertMock).toHaveBeenCalledTimes(1)
+    const [linhas] = insertMock.mock.calls[0]
+    expect(linhas).toEqual([
+      { equipe_id: EQUIPE, codigo: '2.01.003', nome: 'Obra Teste', vigente_desde: '2026-08-01', lote: expect.stringMatching(LOTE), ordem: 1, percentual: '100.00' },
+    ])
+  })
+
+  it('rateio 50/50: as duas partes num INSERT só, mesmo lote, ordem 1 e 2', async () => {
+    const f = fdRateio([
+      ['10158110143', 'DPSP - SPOT MANUTENÇÃO', '50'],
+      ['10159908536', 'PROFARMA - SPOT MANUTENÇÃO', '50,00'],
+    ])
+    expect(await novaVigenciaCentroCustoAction({}, f)).toEqual({ success: true })
+    expect(insertMock).toHaveBeenCalledTimes(1)
+    const [linhas] = insertMock.mock.calls[0] as [Record<string, unknown>[]]
+    expect(linhas.map((l) => [l.codigo, l.ordem, l.percentual, l.vigente_desde])).toEqual([
+      ['10158110143', 1, '50.00', '2026-11-01'],
+      ['10159908536', 2, '50.00', '2026-11-01'],
+    ])
+    expect(new Set(linhas.map((l) => l.lote)).size).toBe(1)
+  })
+
+  it('rateio 25% x 4 (Gabriel Vidal)', async () => {
+    const f = fdRateio([
+      ['10158109996', 'DPSP - MANUTENÇÃO PREDIAL', '25'],
+      ['10158110143', 'DPSP - SPOT MANUTENÇÃO', '25'],
+      ['10159908437', 'PROFARMA - MANUTENÇÃO PREDIAL', '25'],
+      ['10159908536', 'PROFARMA - SPOT MANUTENÇÃO', '25'],
+    ])
+    expect(await novaVigenciaCentroCustoAction({}, f)).toEqual({ success: true })
+    const [linhas] = insertMock.mock.calls[0] as [Record<string, unknown>[]]
+    expect(linhas.map((l) => l.percentual)).toEqual(['25.00', '25.00', '25.00', '25.00'])
+  })
+
+  it.each([
+    [[['A', 'a', '50'], ['B', 'b', '40']], /somam 90%/],
+    [[['A', 'a', '50'], ['A', 'a', '50']], /duas vezes/],
+    [[['A', 'a', '50'], ['B', 'b', 'x']], /Percentual inválido \(linha 2\)/],
+    [[['A', 'a', '50'], ['', 'b', '50']], /código.*linha 2/i],
+  ] as [[string, string, string][], RegExp][])('rateio inválido %#: recusa e não grava', async (partes, msg) => {
+    expect((await novaVigenciaCentroCustoAction({}, fdRateio(partes))).error).toMatch(msg)
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('campos desencontrados (2 códigos, 1 nome): recusa e não grava', async () => {
+    const f = fdRateio([['A', 'a', '50']])
+    f.append('codigo', 'B')
+    f.append('percentual', '50')
+    expect((await novaVigenciaCentroCustoAction({}, f)).error).toMatch(/incompleto/)
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('erro do banco: SOF01 mostra o texto; unique vira mensagem própria; resto genérico', async () => {
+    insertMock.mockResolvedValueOnce({ error: { code: 'SOF01', message: 'Os percentuais do rateio somam 90,00%; precisam somar 100%.' } })
+    expect(await novaVigenciaCentroCustoAction({}, fd())).toEqual({ error: 'Os percentuais do rateio somam 90,00%; precisam somar 100%.' })
+    insertMock.mockResolvedValueOnce({ error: { code: '23505', message: 'duplicate key' } })
+    expect(await novaVigenciaCentroCustoAction({}, fd())).toEqual({ error: 'O mesmo centro de custo aparece duas vezes.' })
+    insertMock.mockResolvedValueOnce({ error: { code: '23503', message: 'fk' } })
+    expect(await novaVigenciaCentroCustoAction({}, fd())).toEqual({ error: 'Equipe não encontrada.' })
+    insertMock.mockResolvedValueOnce({ error: { code: 'XX000', message: 'segredo do banco' } })
+    expect(await novaVigenciaCentroCustoAction({}, fd())).toEqual({ error: 'Erro ao salvar o centro de custo' })
   })
 
   it('quem não pode gerir: nega e não grava', async () => {

@@ -2,6 +2,7 @@
 import { useActionState, useCallback, useEffect, useState } from 'react'
 import Dialogo from '@/components/sofia/Dialogo'
 import { criarLigacaoAction, encerrarLigacaoAction, novaVigenciaCentroCustoAction } from './_actions'
+import { MAX_PARTES, formatarPercentual, percentualDeTexto } from '@/lib/sofia/extratos/rateio'
 
 export interface EquipeOpcao {
   id: string
@@ -208,11 +209,20 @@ type PropsCC = {
   desdeSugerida: string
 }
 
+type ParteForm = { chave: number; codigo: string; nome: string; percentual: string }
+
 function DialogoCentroCusto({ equipe, atual, desdeSugerida, onFechar }: PropsCC & { onFechar: () => void }) {
   const [state, formAction, pendente] = useActionState(novaVigenciaCentroCustoAction, {})
+  const [partes, setPartes] = useState<ParteForm[]>([{ chave: 0, codigo: '', nome: '', percentual: '100' }])
   useEffect(() => {
     if (state.success) onFechar()
   }, [state, onFechar])
+  const mudar = (chave: number, campo: 'codigo' | 'nome' | 'percentual', valor: string) =>
+    setPartes((ps) => ps.map((p) => (p.chave === chave ? { ...p, [campo]: valor } : p)))
+  const centesimos = partes.map((p) => percentualDeTexto(p.percentual))
+  const soma = centesimos.reduce<number>((a, c) => a + (c ?? 0), 0)
+  const somaOk = centesimos.every((c) => c !== null) && soma === 10000
+  const rateado = partes.length > 1
   return (
     <Dialogo
       titulo={`${atual ? 'Trocar' : 'Definir'} centro de custo — ${equipe.codigo}`}
@@ -221,19 +231,81 @@ function DialogoCentroCusto({ equipe, atual, desdeSugerida, onFechar }: PropsCC 
     >
       <form action={formAction}>
         <input type="hidden" name="equipe_id" value={equipe.id} />
-        <div className="grid grid-cols-3 gap-3 mb-3">
-          <div>
-            <label className={lbl} htmlFor="cc-cod">
-              Código no Omie
-            </label>
-            <input id="cc-cod" name="codigo" className={fld} required />
+        {partes.map((p, i) => (
+          <div key={p.chave} className="grid grid-cols-12 gap-2 mb-3 items-end">
+            <div className="col-span-4">
+              <label className={lbl} htmlFor={`cc-cod-${p.chave}`}>
+                {i === 0 ? 'Código no Omie' : `Código ${i + 1}`}
+              </label>
+              <input
+                id={`cc-cod-${p.chave}`}
+                name="codigo"
+                value={p.codigo}
+                onChange={(e) => mudar(p.chave, 'codigo', e.target.value)}
+                className={fld}
+                required
+              />
+            </div>
+            <div className="col-span-5">
+              <label className={lbl} htmlFor={`cc-nome-${p.chave}`}>
+                Nome
+              </label>
+              <input
+                id={`cc-nome-${p.chave}`}
+                name="nome"
+                value={p.nome}
+                onChange={(e) => mudar(p.chave, 'nome', e.target.value)}
+                className={fld}
+                required
+              />
+            </div>
+            <div className="col-span-2">
+              <label className={lbl} htmlFor={`cc-pct-${p.chave}`}>
+                %
+              </label>
+              <input
+                id={`cc-pct-${p.chave}`}
+                name="percentual"
+                inputMode="decimal"
+                value={p.percentual}
+                onChange={(e) => mudar(p.chave, 'percentual', e.target.value)}
+                className={fld}
+                required
+              />
+            </div>
+            <div className="col-span-1 pb-2 text-right">
+              {rateado && (
+                <button
+                  type="button"
+                  aria-label={`Tirar a linha ${i + 1}`}
+                  onClick={() => setPartes((ps) => ps.filter((x) => x.chave !== p.chave))}
+                  className="text-[#94a3b8] hover:text-red-400 text-sm"
+                >
+                  ×
+                </button>
+              )}
+            </div>
           </div>
-          <div className="col-span-2">
-            <label className={lbl} htmlFor="cc-nome">
-              Nome
-            </label>
-            <input id="cc-nome" name="nome" className={fld} required />
-          </div>
+        ))}
+        <div className="flex items-center justify-between mb-3">
+          {partes.length < MAX_PARTES ? (
+            <button
+              type="button"
+              onClick={() =>
+                setPartes((ps) => [...ps, { chave: Math.max(...ps.map((x) => x.chave)) + 1, codigo: '', nome: '', percentual: '' }])
+              }
+              className="text-xs text-[#f05a28] hover:underline"
+            >
+              + Dividir com outro centro de custo
+            </button>
+          ) : (
+            <span />
+          )}
+          {rateado && (
+            <span className={`text-xs tabular-nums ${somaOk ? 'text-green-400' : 'text-amber-300'}`}>
+              Soma: {formatarPercentual(soma)}%{somaOk ? '' : ' (precisa dar 100%)'}
+            </span>
+          )}
         </div>
         <label className={lbl} htmlFor="cc-desde">
           Vigente desde
@@ -241,6 +313,7 @@ function DialogoCentroCusto({ equipe, atual, desdeSugerida, onFechar }: PropsCC 
         <input id="cc-desde" name="vigente_desde" type="date" defaultValue={desdeSugerida} className={fld} required />
         <p className="text-xs text-[#94a3b8] mt-2">
           Gastos com data de uso a partir desta data usam o novo centro de custo.
+          {rateado && ' Cada gasto é dividido pelos percentuais; o centavo que sobra fica com a parte de maior resto.'}
         </p>
         <Rodape erro={state.error} pendente={pendente} onFechar={onFechar} />
       </form>

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import type { Ligacao, LinhaSemCC } from './agrupar'
+import { rateioVigente, rotuloRateio, type ParteCentroCusto } from './rateio'
 
 /**
  * Leituras das telas de extratos. Tudo passa pela RLS do Sofia (quem tem
@@ -9,7 +10,8 @@ import type { Ligacao, LinhaSemCC } from './agrupar'
 const LOTE = 1000 // limite padrão de linhas por consulta do PostgREST
 
 export type Equipe = { id: string; codigo: string }
-export type CentroCusto = { equipe_id: string; codigo: string; nome: string; vigente_desde: string; criado_em: string }
+/** Uma parte do rateio (sdd-sql-sofia-cc-rateio.sql); equipe sem rateio = lote de uma parte, 100%. */
+export type CentroCusto = ParteCentroCusto
 export type LigacaoRow = Ligacao & { id: string }
 export type Gasto = LinhaSemCC & {
   id: string
@@ -24,6 +26,11 @@ export type Gasto = LinhaSemCC & {
   equipe_codigo: string | null
   centro_custo_codigo: string | null
   centro_custo_nome: string | null
+  /** uma linha por parte do rateio: valor = valor da parte; valor_transacao = valor cheio */
+  rateio_parte: number
+  rateio_partes: number
+  rateio_percentual: number | string
+  valor_transacao: number | string
 }
 export type Envio = {
   id: string
@@ -70,7 +77,7 @@ export async function getCentrosCusto(): Promise<CentroCusto[]> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('sofia_equipe_centro_custo')
-    .select('equipe_id, codigo, nome, vigente_desde, criado_em')
+    .select('equipe_id, codigo, nome, vigente_desde, criado_em, lote, ordem, percentual')
   if (error) falha('getCentrosCusto', error)
   return data ?? []
 }
@@ -93,7 +100,7 @@ export async function getGastos(f: FiltroGastos = {}): Promise<Gasto[]> {
     let q = supabase
       .from('sofia_extrato_consumo')
       .select(
-        'id, plataforma, identificador, data_uso, hora_uso, valor, servico, tipo_movimento, litros, valor_litro, estabelecimento, cidade, placa, equipe_id, equipe_codigo, centro_custo_codigo, centro_custo_nome, motivo_sem_centro_custo'
+        'id, plataforma, identificador, data_uso, hora_uso, valor, servico, tipo_movimento, litros, valor_litro, estabelecimento, cidade, placa, equipe_id, equipe_codigo, centro_custo_codigo, centro_custo_nome, motivo_sem_centro_custo, rateio_parte, rateio_partes, rateio_percentual, valor_transacao'
       )
     if (f.plataforma) q = q.eq('plataforma', f.plataforma)
     if (f.equipeId) q = q.eq('equipe_id', f.equipeId)
@@ -105,6 +112,7 @@ export async function getGastos(f: FiltroGastos = {}): Promise<Gasto[]> {
       .order('data_uso', { ascending: false })
       .order('hora_uso', { ascending: false })
       .order('id')
+      .order('rateio_parte')
       .range(de, de + LOTE - 1)
     if (error) falha('getGastos', error)
     out.push(...((data ?? []) as Gasto[]))
@@ -134,17 +142,12 @@ export function hojeSP(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 }
 
-/** Centro de custo vigente de uma equipe numa data (mesma regra da view: vigente_desde, depois criado_em). */
-export function centroCustoVigente(centros: CentroCusto[], equipeId: string, data: string): CentroCusto | null {
-  let r: CentroCusto | null = null
-  for (const c of centros) {
-    if (c.equipe_id !== equipeId || c.vigente_desde > data) continue
-    if (!r || c.vigente_desde > r.vigente_desde || (c.vigente_desde === r.vigente_desde && c.criado_em > r.criado_em)) r = c
-  }
-  return r
+/** Rateio vigente de uma equipe numa data (mesma regra da view: vigente_desde, depois criado_em; o lote dá as partes). */
+export function centroCustoVigente(centros: CentroCusto[], equipeId: string, data: string): CentroCusto[] | null {
+  return rateioVigente(centros, equipeId, data)
 }
 
-export const rotuloCentroCusto = (c: CentroCusto | null) => (c ? `${c.codigo} - ${c.nome}` : null)
+export const rotuloCentroCusto = (partes: CentroCusto[] | null) => rotuloRateio(partes)
 
 /** Equipes com o centro de custo de hoje, para os seletores dos diálogos. */
 export async function getOpcoesEquipe() {

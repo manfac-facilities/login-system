@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCentrosCusto, getEquipesExtrato, getGastos } from '@/lib/sofia/extratos/leituras'
 import { brl, dataBR } from '@/lib/sofia/extratos/agrupar'
+import { formatarPercentual } from '@/lib/sofia/extratos/rateio'
 
 const PAGE_SIZE = 25
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -25,7 +26,9 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
     getCentrosCusto(),
   ])
   const opcoesCC = [...new Map(centros.map((c) => [c.codigo, c.nome])).entries()].sort(([a], [b]) => a.localeCompare(b))
+  // uma linha por parte do rateio: o total soma as partes; a contagem é de transações
   const totalCentavos = gastos.reduce((a, g) => a + Math.round(Number(g.valor) * 100), 0)
+  const transacoes = new Set(gastos.map((g) => g.id)).size
   const limite = Math.max(PAGE_SIZE, Number(sp.limit) || PAGE_SIZE)
   const visiveis = gastos.slice(0, limite)
   const filtrado = Boolean(plataforma || equipeId || de || ate || centroCusto)
@@ -87,7 +90,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
       </form>
 
       <p className="text-sm text-[#94a3b8] mb-3">
-        {gastos.length} gastos · total <b className="text-white tabular-nums">{brl(totalCentavos / 100)}</b>
+        {transacoes} gastos · total <b className="text-white tabular-nums">{brl(totalCentavos / 100)}</b>
       </p>
 
       {gastos.length === 0 ? (
@@ -116,12 +119,19 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
               </thead>
               <tbody>
                 {visiveis.map((g) => (
-                  <tr key={g.id} className="border-b border-[#12294d] text-[#cbd5e1] align-top">
+                  <tr key={`${g.id}-${g.rateio_parte}`} className="border-b border-[#12294d] text-[#cbd5e1] align-top">
                     <td className="px-3 py-2 whitespace-nowrap tabular-nums">
                       {dataBR(g.data_uso)} {g.hora_uso?.slice(0, 5) ?? ''}
                     </td>
                     <td className="px-3 py-2">{g.plataforma === 'ticketlog' ? 'Ticketlog' : 'Veloe'}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-white">{brl(g.valor)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-white">
+                      {brl(g.valor)}
+                      {g.rateio_partes > 1 && (
+                        <div className="text-[11px] text-[#94a3b8] whitespace-nowrap">
+                          {formatarPercentual(Math.round(Number(g.rateio_percentual) * 100))}% de {brl(g.valor_transacao)}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{g.equipe_codigo ?? <span className="text-amber-400">sem equipe</span>}</td>
                     <td className="px-3 py-2">
                       {g.centro_custo_codigo ? `${g.centro_custo_codigo} - ${g.centro_custo_nome}` : <span className="text-amber-400">sem centro de custo</span>}
