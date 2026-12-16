@@ -128,7 +128,7 @@ Design `docs/superpowers/specs/2026-10-28-frotas-extratos-cadastros-design.md` (
 - **Nome de motorista, CPF/CNPJ e matrícula não são lidos** — não existe coluna para eles.
 - O financeiro lê só pelas views `sofia_extrato_*_financeiro` (funções definer, guarda
   `sofia_extrato_pode_ler()`); as tabelas ficam com a RLS do Sofia.
-- **Rateio (`sdd-sql-sofia-cc-rateio.sql`, NÃO APLICADO, branch `feat/frotas-cc-rateio`):** uma equipe
+- **Rateio (`sdd-sql-sofia-cc-rateio.sql`, aplicado em 16/12/2026):** uma equipe
   pode ter vários centros de custo com percentual (ex.: 50/50, 25% × 4). Partes do mesmo cadastro =
   mesmo `lote`, gravadas num INSERT só; trigger por comando recusa lote que não soma 100%. A vigência
   escolhe o lote (mesma regra de antes) e **`sofia_extrato_consumo` passa a ter uma linha por parte**:

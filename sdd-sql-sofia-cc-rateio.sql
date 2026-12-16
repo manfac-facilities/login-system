@@ -1,7 +1,7 @@
 -- ============================================================
--- *** NÃO APLICADO *** (escrito em 16/12/2026, branch feat/frotas-cc-rateio)
--- Rodado só em PGlite local com stubs de auth/hub/financeiro (ver o fim do
--- arquivo). Em produção, NUNCA RODOU. Aplicar só com autorização escrita do João.
+-- APLICADO EM PRODUÇÃO em 16/12/2026 (autorização do Jose Guilherme), verificação 22/22 OK.
+-- O teste de comportamento (-teste.sql) não foi rodado em produção (cria usuário em auth.users);
+-- rodou só em PGlite local, 23/23.
 --
 -- Gestão de Frotas (Sofia) — RATEIO de uma equipe em vários centros de custo
 -- (pedido do financeiro, 16/12/2026: MANFAC 20 e 28 = 50% DPSP - SPOT / 50%
