@@ -1,5 +1,7 @@
-import type { ClienteConferencia, EtapaDoCiclo, OsCiclo } from './tipos'
-import { naoFaturadoCentavos, estaPulada, vezDaOS, type Vez } from './vez'
+import type { Etapa } from '../../_lib/tipos'
+import { seloDaNota } from '../../_lib/nota-selo'
+import type { ClienteConferencia, EtapaDoCiclo, OsCiclo, OsComNota } from './tipos'
+import { naoFaturadoCentavos, vezDaOS, type Vez } from './vez'
 import { diaSaoPaulo } from './hoje'
 
 export type Soma = { qtd: number; centavos: number }
@@ -8,6 +10,24 @@ type ClienteChave = 'DPSP' | 'D1000' | 'outros'
 
 export type UltimaConferencia = { cliente: ClienteConferencia; criadoEm: string | null; diasAviso: number }
 
+export type ItemNota = {
+  id: string
+  os: string | null
+  loja: string | null
+  etapa: Etapa
+  nfs: string[]
+  faturadoCentavos: number
+  faltaCentavos: number | null
+}
+
+/** OS que já têm nota, separadas por quem precisa agir. Nenhuma delas é cobrada do cliente. */
+export type ParaOlhar = {
+  esperando: { executar: ItemNota[]; aprovadaPelaNota: ItemNota[]; fechar: ItemNota[]; centavos: number }
+  emParte: ItemNota[]
+  canceladas: ItemNota[]
+  naoVirou: ItemNota[]
+}
+
 export type PainelCiclo = {
   total: Soma
   porEtapa: Record<EtapaDoCiclo, Soma & { porCliente: Record<ClienteChave, Soma>; esperaMedia: number | null }>
@@ -15,7 +35,7 @@ export type PainelCiclo = {
   porCliente: Record<ClienteChave, Soma>
   faixasPendFat: Record<Faixa, number>
   conferencias: { cliente: ClienteConferencia; dias: number | null; vencida: boolean }[]
-  puladas: OsCiclo[]
+  paraOlhar: ParaOlhar
 }
 
 export type FiltrosFila = {
@@ -57,7 +77,66 @@ const somar = (s: Soma, c: number) => {
   s.centavos += c
 }
 
-export function montarPainelCiclo(oss: OsCiclo[], conferencias: UltimaConferencia[], hoje: string): PainelCiclo {
+/**
+ * Classifica pelo selo da nota (`seloDaNota`): cancelada, em parte, cheia em Pendente faturamento (a regra que
+ * deveria ter virado Faturado falhou) e cheia esperando a etapa, agrupada por quem age.
+ */
+export function montarParaOlhar(doCiclo: OsCiclo[], fora: OsComNota[]): ParaOlhar {
+  const r: ParaOlhar = {
+    esperando: { executar: [], aprovadaPelaNota: [], fechar: [], centavos: 0 },
+    emParte: [],
+    canceladas: [],
+    naoVirou: [],
+  }
+  const esperando = (lista: ItemNota[], item: ItemNota) => {
+    lista.push(item)
+    r.esperando.centavos += item.faturadoCentavos
+  }
+
+  for (const o of [...doCiclo, ...fora]) {
+    const selo = seloDaNota(o, o.faturadoCentavos)
+    if (!selo) continue
+    const item: ItemNota = {
+      id: o.id,
+      os: o.os,
+      loja: o.loja,
+      etapa: o.etapa,
+      nfs: selo.nfs,
+      faturadoCentavos: o.faturadoCentavos,
+      faltaCentavos: selo.faltaCentavos,
+    }
+    if (selo.tipo === 'cancelada') r.canceladas.push(item)
+    else if (selo.tipo === 'parte') r.emParte.push(item)
+    else {
+      switch (o.etapa) {
+        case 'pendFat':
+          r.naoVirou.push(item)
+          break
+        case 'definir':
+        case 'levantamento':
+        case 'andamento':
+        case 'paralisado':
+          esperando(r.esperando.executar, item)
+          break
+        case 'aprovarOS':
+          esperando(o.aprovacao ? r.esperando.fechar : r.esperando.aprovadaPelaNota, item)
+          break
+        case 'relatorio':
+        case 'fecharOS':
+          esperando(r.esperando.fechar, item)
+          break
+      }
+    }
+  }
+  return r
+}
+
+export function montarPainelCiclo(
+  oss: OsCiclo[],
+  conferencias: UltimaConferencia[],
+  hoje: string,
+  fora: OsComNota[] = [],
+): PainelCiclo {
   const total = zero()
   const porCliente = porClienteVazio()
   const porVez: Record<Vez, Soma> = { gabriel: zero(), cop: zero() }
@@ -66,7 +145,6 @@ export function montarPainelCiclo(oss: OsCiclo[], conferencias: UltimaConferenci
   ) as PainelCiclo['porEtapa']
   const faixasPendFat: Record<Faixa, number> = { ate7: 0, de8a30: 0, mais30: 0, semData: 0 }
   const espera: Record<EtapaDoCiclo, number[]> = { relatorio: [], aprovarOS: [], fecharOS: [], pendFat: [] }
-  const puladas: OsCiclo[] = []
 
   for (const o of oss) {
     const c = naoFaturadoCentavos(o)
@@ -79,7 +157,6 @@ export function montarPainelCiclo(oss: OsCiclo[], conferencias: UltimaConferenci
     somar(porEtapa[o.etapa].porCliente[k], c)
     if (dias !== null) espera[o.etapa].push(dias)
     if (o.etapa === 'pendFat') faixasPendFat[faixaDeEspera(dias)] += 1
-    if (estaPulada(o)) puladas.push(o)
   }
   for (const e of ETAPAS) {
     const d = espera[e]
@@ -97,7 +174,7 @@ export function montarPainelCiclo(oss: OsCiclo[], conferencias: UltimaConferenci
       const dias = cf.criadoEm ? diasEntre(diaSaoPaulo(cf.criadoEm), hoje) : null
       return { cliente: cf.cliente, dias, vencida: dias === null || dias > cf.diasAviso }
     }),
-    puladas,
+    paraOlhar: montarParaOlhar(oss, fora),
   }
 }
 

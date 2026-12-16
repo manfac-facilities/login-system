@@ -6,7 +6,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { EstadoVazio } from '../_ui/primitivos'
-import { lerOsDoCiclo, lerUltimasConferencias } from './_lib/leitura'
+import { lerOsComNotaForaDoCiclo, lerOsDoCiclo, lerUltimasConferencias } from './_lib/leitura'
 import { montarPainelCiclo } from './_lib/painel'
 import { hojeSaoPaulo } from './_lib/hoje'
 import PainelCicloView from './_painel'
@@ -23,9 +23,14 @@ export default async function CicloPage() {
     return <EstadoVazio>Esta tela é de quem é responsável pelas obras</EstadoVazio>
   }
 
-  const [oss, conferencias] = await Promise.all([lerOsDoCiclo(supabase), lerUltimasConferencias(supabase)])
+  const [oss, conferencias, fora] = await Promise.all([
+    lerOsDoCiclo(supabase),
+    lerUltimasConferencias(supabase),
+    lerOsComNotaForaDoCiclo(supabase),
+  ])
   if ('error' in oss) return <PainelCicloView erro={oss.error} />
   if ('error' in conferencias) return <PainelCicloView erro={conferencias.error} />
+  if ('error' in fora) return <PainelCicloView erro={fora.error} />
 
-  return <PainelCicloView painel={montarPainelCiclo(oss.data, conferencias.data, hojeSaoPaulo())} />
+  return <PainelCicloView painel={montarPainelCiclo(oss.data, conferencias.data, hojeSaoPaulo(), fora.data)} />
 }

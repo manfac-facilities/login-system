@@ -19,6 +19,7 @@ function os(over: Partial<OsCiclo>): OsCiclo {
     desdeEtapa: '2026-11-30',
     analistaCliente: null,
     fatPedido: null,
+    fatNfse: null,
     faturadoCentavos: 0,
     ...over,
   }
