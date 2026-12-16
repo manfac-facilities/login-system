@@ -42,10 +42,13 @@
 -- ajuste e valor = depois). Nada se repete.
 --
 -- DESFAZER: não há rollback automático (o passo 3 nem pode ser desfeito por script: a OS que voltasse a
--- Pendente faturamento viraria Faturado de novo pela regra). O que a carga gravou fica identificável:
--- obras_historico com quem = 'carga-faturada-antes-da-etapa@hub' (passos 2 e 4), obras_historico com
--- quem = 'financeiro@hub' e motivo '... já emitida (faturada antes da etapa)' na hora da carga (passo 3) e
--- obras_valor_pela_nota das 12 OS (passo 4, valor_antes). Correção, se preciso, OS por OS com o ok do Jose.
+-- Pendente faturamento viraria Faturado de novo pela regra). O resultado final lista, da linha 100 em diante,
+-- o antes e depois de cada OS tocada (fat_nfse, etapa, valor): GUARDAR essa saída junto com a parte A do dia.
+-- Onde refazer, se preciso: fat_nfse das 7 etapas e da cancelada pelo histórico (linha 'nota antes da etapa',
+-- quem = 'carga-faturada-antes-da-etapa@hub', com os números que entraram); fat_nfse das pendFat SÓ pela saída
+-- final (o passo 2 não grava histórico nelas); passo 3 pelo histórico de quem = 'financeiro@hub' (motivo
+-- '... já emitida (faturada antes da etapa)'); passo 4 por obras_valor_pela_nota (valor_antes) e pela linha
+-- 'valor' do histórico. Correção, se preciso, OS por OS com o ok do Jose.
 -- ============================================================
 
 
@@ -199,8 +202,10 @@ declare
   v_quem constant text := 'carga-faturada-antes-da-etapa@hub';
   v_quando constant timestamptz := now();
   v_o public.obras_obra;
+  v_depois public.obras_obra;
   v_r record;
   v_novos text;
+  v_lista text;
   v_nfse text;
   v_soma bigint;
   v_n int;
@@ -253,10 +258,9 @@ begin
              group by btrim(x.nfse)) u;
 
     if v_novos is not null then
-      update public.obras_obra o
-         set fat_nfse = case when nullif(btrim(o.fat_nfse), '') is null then v_novos
-                             else o.fat_nfse || ', ' || v_novos end
-       where o.id = v_o.id;
+      v_lista := case when nullif(btrim(v_o.fat_nfse), '') is null then v_novos
+                      else v_o.fat_nfse || ', ' || v_novos end;
+      update public.obras_obra o set fat_nfse = v_lista where o.id = v_o.id;
 
       -- Mesmo texto de obras_marcar_faturada (sdd-sql-obras-faturada-antes-da-etapa.sql, seção 5).
       if v_o.etapa in ('definir', 'levantamento', 'andamento', 'paralisado',
@@ -276,9 +280,11 @@ begin
                      end
                   || ')',
                 'Carga inicial de 16/12/2026: nota emitida antes da etapa', v_quem, v_quando);
-        insert into carga_faturada_resultado values (2, v_o.id, v_o.os, v_o.etapa, 'lista + linha: ' || v_novos);
+        insert into carga_faturada_resultado values (2, v_o.id, v_o.os, v_o.etapa,
+          'fat_nfse: ' || coalesce(v_o.fat_nfse, '(vazia)') || ' -> ' || v_lista || ' · com linha "nota antes da etapa"');
       else
-        insert into carga_faturada_resultado values (2, v_o.id, v_o.os, v_o.etapa, 'lista: ' || v_novos);
+        insert into carga_faturada_resultado values (2, v_o.id, v_o.os, v_o.etapa,
+          'fat_nfse: ' || coalesce(v_o.fat_nfse, '(vazia)') || ' -> ' || v_lista || ' · sem linha de histórico (pendFat)');
       end if;
     end if;
   end loop;
@@ -287,14 +293,20 @@ begin
   -- 3. Pendente faturamento com nota: a regra decide (cobre = Faturado; em parte = fica)
   -- ------------------------------------------------------------
   for v_r in
-    select o.id, o.os from public.obras_obra o
+    select o.id, o.os, o.valor, o.fat_nfse from public.obras_obra o
      where o.modalidade = 'spot'
        and o.etapa = 'pendFat'
        and public.obras_spot_faturado_centavos(o.id) > 0
      order by o.os, o.id
   loop
     if public.obras_faturar_se_coberta(v_r.id) then
-      insert into carga_faturada_resultado values (3, v_r.id, v_r.os, 'pendFat', 'virou Faturado');
+      select * into v_depois from public.obras_obra o where o.id = v_r.id;
+      insert into carga_faturada_resultado values (3, v_r.id, v_r.os, 'pendFat',
+        'etapa: Pendente faturamento -> ' || case v_depois.etapa when 'faturado' then 'Faturado' else v_depois.etapa end
+        || case when v_depois.valor is distinct from v_r.valor
+                then ' · valor: ' || coalesce(v_r.valor::text, '(vazio)') || ' -> ' || coalesce(v_depois.valor::text, '(vazio)') else '' end
+        || case when v_depois.fat_nfse is distinct from v_r.fat_nfse
+                then ' · fat_nfse: ' || coalesce(v_r.fat_nfse, '(vazia)') || ' -> ' || coalesce(v_depois.fat_nfse, '(vazia)') else '' end);
     end if;
   end loop;
 
@@ -358,7 +370,7 @@ begin
 
     v_ids := v_ids || v_o.id;
     insert into carga_faturada_resultado values (4, v_o.id, v_o.os, v_o.etapa,
-      'valor ' || v_o.valor || ' -> ' || round(v_r.depois, 2) || ' (NFS-e ' || v_nfse || ')');
+      'valor: ' || v_o.valor || ' -> ' || round(v_r.depois, 2) || ' (NFS-e ' || v_nfse || ')');
   end loop;
 
   -- ------------------------------------------------------------
@@ -409,7 +421,8 @@ commit;
 -- ============================================================
 -- RESULTADO — roda junto, logo depois do commit (mesma sessão).
 -- Linhas 1 a 6: contagens do dia, comparadas com 16/12 (se a data for outra, a parte A do dia é a referência).
--- Linhas 7 a 10: invariantes; a última linha é "RESUMO: 4/4 OK". Qualquer *** FALHOU *** = parar e avisar.
+-- Linhas 7 a 10: invariantes; a linha 99 é "RESUMO: 4/4 OK". Qualquer *** FALHOU *** = parar e avisar.
+-- Linhas 100 em diante: uma por OS tocada, com o antes e depois (GUARDAR esta saída; ver DESFAZER no cabeçalho).
 -- ============================================================
 with spot as (
   select o.id, o.os, o.etapa, o.fat_nfse, o.marco_faturou,
@@ -433,7 +446,7 @@ r(n, item, quantidade, esperado, invariante) as (values
   (5, 'viraram Faturado na carga (passo 3)',
       (select count(*) from pg_temp.carga_faturada_resultado where passo = 3), 5, false),
   (6, 'linhas "nota antes da etapa" gravadas (passo 2; sem valor medido em 16/12)',
-      (select count(*) from pg_temp.carga_faturada_resultado where passo = 2 and detalhe like 'lista + linha:%'), null, false),
+      (select count(*) from pg_temp.carga_faturada_resultado where passo = 2 and detalhe like '%com linha "nota antes da etapa"'), null, false),
   (7, 'ajustes de valor pela nota gravados (passo 4), esperando conferência',
       (select count(*) from public.obras_valor_pela_nota v
         where v.conferido_em is null
@@ -460,4 +473,8 @@ select n, item, quantidade, esperado,
 union all
 select 99, 'RESUMO: ' || count(*) filter (where quantidade = esperado) || '/' || count(*) || ' OK', null, null, null
   from r where invariante
+union all
+select (100 + row_number() over (order by c.passo, c.os))::int, c.os || ' (' || c.etapa_antes || ')', null, null,
+       'passo ' || c.passo || ': ' || c.detalhe
+  from pg_temp.carga_faturada_resultado c
 order by n;
