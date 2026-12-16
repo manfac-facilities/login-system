@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faturada antes da etapa</title>
+<meta name="claude:search" content="Mockup de um sistema interno de gestão de obras: ordens de serviço que recebem nota fiscal antes de terminar a execução continuam na etapa em que estão e ganham um selo de faturada. Tem abas com a explicação animada, a lista de obras com filtro, a ficha de uma OS, o painel de cobrança do cliente, a programação e a conferência da nota. Tema escuro, azul-marinho com laranja.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1628;--navy:#0d2050;--sunk:#081328;--line:#1e3a5f;--line2:#2d5687;--ink:#e8eef8;--mut:#94a3b8;--or:#f05a28;--or2:#f8a47f;--info:#5aa9f0;--ok:#35c98a;--crit:#ff4d6d;--warn:#f4b73f;--faint:#64748b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.g{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.top{background:#081226;border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding-block:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--or);display:grid;place-items:center;font-weight:700;color:#fff}
+.crumb{color:var(--mut);font-size:14px}
+.crumb b{color:var(--ink);font-weight:600}
+.mk{margin-left:auto;font-size:13px;color:var(--mut);border:1px dashed var(--line2);border-radius:999px;padding:3px 10px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.06;letter-spacing:-.02em;margin:28px 0 8px;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+h3{font-size:17px;line-height:1.3;margin:0 0 10px;font-weight:600}
+p{margin:0 0 10px}
+.lead{color:var(--mut);margin:0;max-width:72ch}
+.mut{color:var(--mut)}
+.sm{font-size:14px}
+.note{font-size:13px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:14px 0 0}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:22px 0 26px;scrollbar-width:none}
+.tab{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);font:600 15px Inter,sans-serif;padding:12px 14px;cursor:pointer;white-space:nowrap;min-height:44px}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--or)}
+section{padding-bottom:56px}
+.panel{background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:18px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.92em}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.r{text-align:right}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:600 14px Inter,sans-serif;border-radius:8px;padding:10px 16px;border:1px solid var(--line);background:var(--navy);color:var(--ink);cursor:pointer;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--line2)}
+.btn.pri{background:var(--or);border-color:var(--or);color:#fff}
+.btn.pri:hover{background:#ff6a38}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.ex:focus-visible{outline:2px solid var(--or2);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:4px;border:1px solid;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:500;line-height:20px;white-space:nowrap}
+.selo{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 10px 1px 7px;font-size:13px;font-weight:600;line-height:20px;white-space:nowrap;background:var(--ink);color:#0a1628;border:1px solid var(--ink)}
+.selo svg{width:14px;height:14px;flex:none}
+.selo.parte{background:transparent;color:var(--ink);border-style:dashed}
+.selo.canc{background:var(--crit);border-color:var(--crit);color:#2a0610}
+.selo.maior{background:transparent;color:var(--warn);border-color:var(--warn)}
+.tracks{display:grid;gap:14px;margin-top:18px}
+.trk{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center}
+.trk>b{font-size:14px;color:var(--mut);font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.st{border-radius:8px;padding:8px 6px;font-size:13px;line-height:1.25;text-align:center;background:var(--sunk);border:1px solid var(--line);color:var(--mut);min-height:52px;display:grid;place-items:center}
+.st.feito{color:var(--ink);border-color:var(--line2)}
+.st.atual{background:var(--or);border-color:var(--or);color:#fff;font-weight:600}
+.st.fim{background:var(--faint);border-color:var(--faint);color:#fff;font-weight:600}
+.nota{min-height:52px;border-radius:8px;border:1px dashed var(--line2);display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:14px;color:var(--mut)}
+.nota.on{border:1px solid var(--ink);color:var(--ink)}
+.msg{margin-top:16px;border-radius:10px;padding:12px 14px;background:var(--sunk);border:1px solid var(--line);font-size:15px;min-height:72px}
+.msg b{color:var(--ink)}
+.exs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.ex{font:500 14px Inter,sans-serif;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:44px;text-align:left}
+.ex:hover{color:var(--ink);border-color:var(--line2)}
+.ex[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-top:22px}
+.rule{background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15px}
+.rule h3{margin-bottom:6px;font-size:16px}
+.rule p{margin:0;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.kpi .l{font-size:14px;color:var(--mut)}
+.kpi .x{font-size:13px;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.kpi.novo{border-color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 14px}
+.fg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fg>span:first-child{color:var(--mut);font-size:13px;margin-right:2px}
+.chip{font:500 14px Inter,sans-serif;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:40px}
+.chip:hover{color:var(--ink);border-color:var(--line2)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+.tb{width:100%;border-collapse:collapse;font-size:14px}
+.tb th{text-align:left;color:var(--mut);font-weight:500;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td{padding:10px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);vertical-align:middle}
+.tb .gh td{background:var(--navy);font-weight:600;font-size:13px;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.hd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:14px}
+.hd h2{margin:0}
+.big{border:1px solid var(--ink);border-radius:12px;padding:16px 18px;background:color-mix(in srgb,var(--ink) 6%,var(--navy))}
+.big .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;margin-bottom:8px}
+.big dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0 0 10px;font-size:15px}
+.big dt{color:var(--mut)}
+.big dd{margin:0}
+.vl{list-style:none;margin:0;padding:0}
+.vl li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:0 0 14px;position:relative}
+.vl li::before{content:"";position:absolute;left:10px;top:22px;bottom:0;width:2px;background:var(--line)}
+.vl li:last-child::before{display:none}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);background:var(--sunk);margin-top:1px}
+.vl .feito .dot{background:var(--line2)}
+.vl .atual .dot{background:var(--or);border-color:var(--or)}
+.vl .alvo .dot{border-style:dashed;border-color:var(--ink)}
+.vl b{font-weight:600}
+.vl small{display:block;color:var(--mut);font-size:13px}
+.hist{font-size:14px;color:var(--mut);margin:0;padding:0;list-style:none}
+.hist li{padding:8px 0;border-bottom:1px solid var(--line)}
+.hist li b{color:var(--ink);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.card{background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .w{font-size:13px;color:var(--mut)}
+.card .n{font-size:15px;font-weight:600}
+.card .v{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.card .q{font-size:13px;color:var(--mut)}
+.card .d{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.card .d s{opacity:.8}
+.box{background:var(--navy);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.box>h3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0;padding:12px 16px;border-bottom:1px solid var(--line);font-size:15px}
+.box>h3 span{color:var(--mut);font-weight:500}
+.box>div{padding:12px 16px}
+.box.red{border-color:var(--crit)}
+.li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:14px}
+.li:last-child{border-bottom:0}
+.li .what{margin-left:auto;color:var(--mut)}
+.who{display:inline-flex;font-size:13px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid}
+.who.cop{color:#a9c9ff;border-color:#3d6db3}
+.who.gab{color:var(--or2);border-color:#9b4a2a}
+.who.vc{color:var(--ink);border-color:var(--ink)}
+.prog{display:grid;gap:10px}
+.oc{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px 14px;background:var(--navy);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.oc .t{font-weight:600}
+.oc .s{font-size:14px;color:var(--mut)}
+.alert{border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:15px;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.alert.red{border-color:var(--crit);background:color-mix(in srgb,var(--crit) 10%,transparent)}
+.alert h3{font-size:15px;margin:0 0 6px}
+.alert ul{margin:6px 0 8px;padding-left:20px}
+.ck{display:flex;align-items:center;gap:10px;font-size:15px;min-height:44px}
+.ck input{width:20px;height:20px;accent-color:var(--or)}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:16px}
+.ba>div{border-radius:10px;padding:10px 14px;font-size:14px;border:1px solid var(--line)}
+.ba h3{font-size:14px;margin:0 0 4px;color:var(--mut)}
+@media(max-width:900px){.two,.ba{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.oc{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(4,minmax(0,1fr))}.trk{grid-template-columns:minmax(0,1fr)}.cards{grid-template-columns:minmax(0,1fr)}.tb{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.st,.nota,.selo{transition:background .25s,border-color .25s,color .25s}}
+</style>
+</head>
+<body>
+<header class="top g"><div class="in topin">
+<div class="logo" aria-hidden="true">M</div>
+<div class="crumb">Hub · <b>Gestão de Obras</b></div>
+<span class="mk">Mockup · nada aqui grava</span>
+</div></header>
+
+<main class="g"><div class="in">
+<h1>Nota que sai antes da hora não mexe na etapa</h1>
+<p class="lead">A etapa continua dizendo o que falta fazer na obra. A nota vira um selo ao lado dela. Quando a OS chega em Pendente faturamento, o hub vê que a nota já cobre o valor e passa para Faturado na hora.</p>
+
+<nav class="tabs" role="tablist" aria-label="Telas do mockup">
+<button class="tab" role="tab" id="t-como" aria-controls="p-como" aria-selected="true">Como funciona</button>
+<button class="tab" role="tab" id="t-base" aria-controls="p-base" aria-selected="false">Base</button>
+<button class="tab" role="tab" id="t-ficha" aria-controls="p-ficha" aria-selected="false">Ficha da OS</button>
+<button class="tab" role="tab" id="t-ciclo" aria-controls="p-ciclo" aria-selected="false">Ciclo do cliente</button>
+<button class="tab" role="tab" id="t-prog" aria-controls="p-prog" aria-selected="false">Programação</button>
+<button class="tab" role="tab" id="t-fin" aria-controls="p-fin" aria-selected="false">Financeiro</button>
+</nav>
+
+<!-- COMO FUNCIONA -->
+<section id="p-como" role="tabpanel" aria-labelledby="t-como">
+<h2>Dois trilhos, um em cima do outro</h2>
+<p class="lead">Escolha uma OS e ande com ela pelas etapas. São casos reais de hoje.</p>
+<div class="exs" id="exs"></div>
+<div class="panel">
+<div class="tracks">
+<div class="trk"><b>Etapa</b><div class="steps" id="steps"></div></div>
+<div class="trk"><b>Nota</b><div class="nota" id="nota"></div></div>
+</div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="row" style="margin-top:14px">
+<button class="btn pri" id="andar" type="button">Andar uma etapa</button>
+<button class="btn" id="corrigir" type="button" hidden>Corrigir o valor da OS para o valor da nota</button>
+<button class="btn" id="voltar" type="button">Recomeçar</button>
+</div>
+</div>
+
+<div class="rules">
+<div class="rule"><h3>A nota nunca move a etapa</h3><p>Quem move a etapa continua sendo quem faz o trabalho: COP, analistas, conferência do ciclo. A nota só põe o selo.</p></div>
+<div class="rule"><h3>Chegou em Pendente faturamento, vira Faturado</h3><p>Na mesma hora, pelo próprio hub. A data de faturado é a da nota. Hoje isso depende de uma busca do Financeiro a cada 5 minutos, que falha quando a nota já foi registrada antes.</p></div>
+<div class="rule"><h3>Em Pend. aprovação, a nota vale como aprovação</h3><p>O cliente não é cobrado pela aprovação e a vez passa para o COP fechar a OS. A data da aprovação fica a confirmar até a conferência do desk (DPSP) ou o e-mail da analista (D1000) trazer a real.</p></div>
+<div class="rule"><h3>Cancelada com nota é alerta</h3><p>O hub não reabre nem fatura OS cancelada sozinho. Ela aparece em vermelho até alguém decidir.</p></div>
+<div class="rule"><h3>Com selo, o cliente não é cobrado</h3><p>O Ciclo do cliente tira do extrato e do "parado" o dinheiro que já tem nota.</p></div>
+<div class="rule"><h3>Diferença de valor é sua</h3><p>Nota maior ou menor que a OS ganha um aviso, e o hub não decide qual está certo. Se alguém corrige o valor da OS para bater, ela vira Faturado na hora. Hoje 5 OS estão presas assim.</p></div>
+</div>
+</section>
+
+<!-- BASE -->
+<section id="p-base" role="tabpanel" aria-labelledby="t-base" hidden>
+<h2>Base</h2>
+<p class="lead" style="margin-bottom:16px">Os indicadores separam o que já tem nota. O filtro novo junta as OS faturadas que ainda têm pendência, na etapa em que estão.</p>
+<div class="kpis">
+<div class="kpi"><div class="v">25</div><div class="l">em andamento</div><div class="x"><span class="selo">5 já faturadas</span></div></div>
+<div class="kpi"><div class="v">92</div><div class="l">executadas, ainda no fechamento</div><div class="x"><span class="selo">12 já faturadas</span></div></div>
+<div class="kpi"><div class="v">52</div><div class="l">pendente faturamento</div><div class="x mut">2 faturadas em parte</div></div>
+<div class="kpi novo"><div class="v">19</div><div class="l">faturadas com pendência</div><div class="x"><span class="selo canc">2 canceladas com nota</span></div></div>
+</div>
+<div class="filters">
+<div class="fg"><span>Etapa</span><span id="fEtapa" class="row"></span></div>
+<div class="fg"><span>Nota</span><span id="fNota" class="row"></span></div>
+</div>
+<div class="scroll"><table class="tb" id="tbBase"><thead><tr><th>OS</th><th>Loja</th><th>Etapa</th><th>Nota</th><th class="r">Valor da OS</th><th>O que falta</th></tr></thead><tbody></tbody></table></div>
+<p class="note">OS reais, tiradas do banco em 16/12/2026. Os números de cima já contam a regra nova: as 5 OS que hoje estão presas em Pendente faturamento com a nota cobrindo o valor viram Faturado assim que ela entrar.</p>
+</section>
+
+<!-- FICHA -->
+<section id="p-ficha" role="tabpanel" aria-labelledby="t-ficha" hidden>
+<div class="hd"><h2><span class="mono">0926-016196</span> · DP BARRA PENINSULA</h2><span class="pill" style="color:var(--ok);border-color:var(--ok);background:#35c98a2e">Em andamento</span><span class="selo" data-ic>Faturada · NF 1831</span></div>
+<div class="two">
+<div>
+<div class="big">
+<div class="t" data-ic2>Nota já emitida</div>
+<dl>
+<dt>NFS-e</dt><dd class="mono">1831</dd>
+<dt>Autorizada em</dt><dd>11/12/2026</dd>
+<dt>Valor</dt><dd class="num">R$ 30.148,15 · cobre 100% da OS</dd>
+</dl>
+<p style="margin:0">A OS continua em <b>Em andamento</b>. Falta executar (agendada no Field para 16/12), entregar o relatório, a aprovação e fechar a OS. Quando chegar em Pendente faturamento, vira Faturado sozinha, com a data da nota.</p>
+</div>
+<h3 style="margin-top:22px">Histórico</h3>
+<ul class="hist">
+<li><b>14/12 · Gabriel</b> · início planejado 11/12 → 15/12 (disponibilidade de equipe)</li>
+<li><b>11/12 · Financeiro</b> · nota 1831 emitida com a OS em Em andamento. Etapa mantida, selo Faturada.</li>
+<li><b>04/12 · Yuri</b> · Paralisado → Em andamento</li>
+</ul>
+</div>
+<div class="panel">
+<h3>Caminho da OS</h3>
+<ol class="vl" id="vl"></ol>
+</div>
+</div>
+</section>
+
+<!-- CICLO -->
+<section id="p-ciclo" role="tabpanel" aria-labelledby="t-ciclo" hidden>
+<h2>Ciclo do cliente · SPOTs</h2>
+<p class="lead" style="margin-bottom:16px">"Onde está parado" passa a somar só o dinheiro que ainda não tem nota. As OS faturadas saem da cobrança e ganham um quadro próprio, com quem precisa agir.</p>
+<h3>Onde está parado, etapa por etapa</h3>
+<div class="cards" id="cards"></div>
+<div class="box"><h3>Já faturadas, esperando a etapa <span>17 OS · R$ 86.410,86</span></h3><div id="esperando"></div></div>
+<div class="box"><h3>Faturadas em parte <span>você decide a diferença</span></h3><div id="parte"></div></div>
+<div class="box red"><h3>Canceladas com nota <span>alguém precisa decidir</span></h3><div id="canc"></div></div>
+<p class="note">O quadro "Para olhar" de hoje já mostra parte disso, mas só a partir de Relatório de entrega, e o dinheiro dessas OS continua somado como "parado". As 5 em Em andamento não aparecem lá hoje.</p>
+</section>
+
+<!-- PROGRAMAÇÃO -->
+<section id="p-prog" role="tabpanel" aria-labelledby="t-prog" hidden>
+<h2>Programação</h2>
+<p class="lead" style="margin-bottom:16px">A OS faturada continua na programação, na agenda e no quadro como qualquer OS em andamento. O selo avisa a equipe de campo que o cliente já pagou por aquele serviço.</p>
+<div class="filters"><div class="fg"><span>Atalhos</span><span class="row"><button class="chip" type="button" aria-pressed="false">Paralisadas</button><button class="chip" type="button" aria-pressed="true">Faturadas sem execução · 5</button></span></div></div>
+<div class="prog" id="prog"></div>
+</section>
+
+<!-- FINANCEIRO -->
+<section id="p-fin" role="tabpanel" aria-labelledby="t-fin" hidden>
+<h2>Financeiro · conferir a nota antes de emitir</h2>
+<p class="lead" style="margin-bottom:16px">O aviso que já existe passa a dizer o que vai acontecer com cada OS, para quem emite não achar que ela some da obra.</p>
+<div class="ba">
+<div><h3>Hoje</h3>fora de pendente faturamento: 0926-016196 (andamento)</div>
+<div style="border-color:var(--ink)"><h3>Proposta</h3>O texto abaixo.</div>
+</div>
+<div class="alert">
+<h3>1 OS ainda não está em Pendente faturamento</h3>
+<ul><li><span class="mono">0926-016196</span> DP BARRA PENINSULA · Em andamento</li></ul>
+<p style="margin:0">A nota sai normalmente. A OS fica na etapa em que está com o selo Faturada e vira Faturado quando chegar em Pendente faturamento.</p>
+<label class="ck"><input type="checkbox" id="ck1"> Conferi: o cliente pediu a nota desta OS</label>
+</div>
+<div class="alert red">
+<h3>1 OS está cancelada no Gestão de Obras</h3>
+<ul><li><span class="mono">0826-005453</span> DP LUCIO COSTA · cancelada em 30/11</li></ul>
+<p style="margin:0">A nota não reabre a OS. Ela vai aparecer em vermelho no Ciclo até alguém decidir entre reabrir a OS ou cancelar a nota.</p>
+<label class="ck"><input type="checkbox" id="ck2"> Conferi com o Obras e quero emitir assim mesmo</label>
+</div>
+</section>
+</div></main>
+
+<script>
+{
+const IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
+const brl=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const ET=[['definir','Aguardando definição','#f05a28'],['andamento','Em andamento','#35c98a'],['relatorio','Relatório de entrega','#5aa9f0'],['aprovarOS','Pend. aprovação','#ff4d6d'],['fecharOS','Fechar OS','#f4b73f'],['pendFat','Pend. faturamento','#f4b73f'],['faturado','Faturado','#64748b'],['cancelado','Cancelada','#64748b']];
+const nomeEt=k=>ET.find(e=>e[0]===k)[1];
+const pill=k=>{const e=ET.find(x=>x[0]===k);return '<span class="pill" style="color:'+e[2]+';border-color:'+e[2]+';background:'+e[2]+'2e">'+e[1]+'</span>'};
+const selo=o=>{
+ if(o.e==='cancelado')return '<span class="selo canc">'+IC+'Cancelada com nota · NF '+o.nf+'</span>';
+ if(o.nv<o.v-0.001)return '<span class="selo parte">'+IC+'Faturada em parte · falta '+brl(o.v-o.nv)+'</span>';
+ let s='<span class="selo">'+IC+'Faturada · NF '+o.nf+'</span>';
+ if(o.nv>o.v+0.001)s+=' <span class="selo maior">nota maior: '+brl(o.nv)+'</span>';
+ return s;
+};
+const FALTA={andamento:'executar',aprovarOS:'fechar OS · aprovada pela nota, data a confirmar',fecharOS:'fechar OS no sistema do cliente',pendFat:'diferença de valor',cancelado:'decidir: reabrir a OS ou cancelar a nota'};
+
+// OS reais, 16/12/2026
+const OS=[
+ {os:'0926-016196',l:'DP BARRA PENINSULA',e:'andamento',v:30148.15,nf:'1831',d:'11/12',nv:30148.15,ini:'15/12'},
+ {os:'0926-016193',l:'DP BARRA DA TIJUCA 7',e:'andamento',v:47423.50,nf:'1874',d:'13/12',nv:47423.50,ini:'14/12'},
+ {os:'1226-009043',l:'DP PIABETA 1',e:'andamento',v:262.12,nf:'1894',d:'14/12',nv:262.12,ini:'16/12'},
+ {os:'1226-009041',l:'DP PARADA ANGELICA',e:'andamento',v:397.12,nf:'1898',d:'14/12',nv:397.12,ini:'16/12'},
+ {os:'1226-009039',l:'DP NOVA FRIBURGO',e:'andamento',v:732.12,nf:'1905',d:'14/12',nv:732.12,ini:'18/12'},
+ {os:'1226-006604',l:'DP SAO GONCALO 3',e:'aprovarOS',v:397.12,nf:'1897',d:'14/12',nv:397.12},
+ {os:'1226-006635',l:'DP TRINDADE',e:'aprovarOS',v:307.12,nf:'1911',d:'14/12',nv:307.12},
+ {os:'1226-005600',l:'DP BOTAFOGO 3',e:'aprovarOS',v:397.12,nf:'1925',d:'14/12',nv:624.15},
+ {os:'1226-007748',l:'DP TAQUARA 2',e:'aprovarOS',v:397.12,nf:'1930',d:'14/12',nv:397.12},
+ {os:'1226-009046',l:'DP RIO BONITO',e:'fecharOS',v:524.62,nf:'1906',d:'14/12',nv:524.62},
+ {os:'1126-018652',l:'DP MARICA 1',e:'fecharOS',v:1026.96,nf:'1915',d:'14/12',nv:1026.96},
+ {os:'1226-008863',l:'DP PARQUE GUARUS 2',e:'fecharOS',v:1052.12,nf:'1919',d:'14/12',nv:1052.12},
+ {os:'1226-009069',l:'DP ALCANTARA 3',e:'fecharOS',v:397.12,nf:'1921',d:'14/12',nv:397.12},
+ {os:'1226-008855',l:'DP ITAPERUNA',e:'fecharOS',v:1152.12,nf:'1927',d:'14/12',nv:1152.12},
+ {os:'1126-018983',l:'DP UNAMAR',e:'fecharOS',v:813.37,nf:'1922',d:'14/12',nv:813.37},
+ {os:'1226-005080',l:'DP SAO JOSE RJ',e:'fecharOS',v:352.12,nf:'1944',d:'15/12',nv:352.12},
+ {os:'1226-009846',l:'DP PRESIDENTE VARGAS',e:'fecharOS',v:630.94,nf:'1952',d:'15/12',nv:630.94},
+ {os:'0726-018280',l:'DP SANTA ROSA',e:'pendFat',v:574.96,nf:'1798',d:'11/12',nv:461.96},
+ {os:'0826-008756',l:'DP SANTA ROSA 3',e:'pendFat',v:918.52,nf:'1890',d:'14/12',nv:918.51},
+ {os:'3199171',l:'DML-27 (D1000)',e:'cancelado',v:368.26,nf:'1522',d:'23/10',nv:368.26,quando:'06/10'},
+ {os:'0826-005453',l:'DP LUCIO COSTA',e:'cancelado',v:619.00,nf:'1710',d:'10/12',nv:619.00,quando:'30/11'}
+];
+
+// tabs
+const tabs=[...document.querySelectorAll('.tab')];
+const show=id=>{tabs.forEach(t=>{const on=t.id==='t-'+id;t.setAttribute('aria-selected',on);document.getElementById(t.getAttribute('aria-controls')).hidden=!on});};
+tabs.forEach(t=>t.addEventListener('click',()=>{const id=t.id.slice(2);show(id);history.replaceState(null,'','#'+id)}));
+tabs.forEach((t,i)=>t.addEventListener('keydown',ev=>{if(ev.key!=='ArrowRight'&&ev.key!=='ArrowLeft')return;const n=tabs[(i+(ev.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();n.click()}));
+const h=location.hash.slice(1);if(tabs.some(t=>t.id==='t-'+h))show(h);
+window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(tabs.some(t=>t.id==='t-'+k))show(k)});
+
+// COMO FUNCIONA
+const PASSOS=['definir','andamento','relatorio','aprovarOS','fecharOS','pendFat','faturado'];
+const EXS=[
+ {id:'a',t:'0926-016196 · Em andamento',os:'0926-016196',l:'DP BARRA PENINSULA',e:'andamento',v:30148.15,nv:30148.15,nf:'1831',d:'11/12'},
+ {id:'b',t:'1226-006604 · Pend. aprovação',os:'1226-006604',l:'DP SAO GONCALO 3',e:'aprovarOS',v:397.12,nv:397.12,nf:'1897',d:'14/12'},
+ {id:'c',t:'0726-018280 · nota menor que a OS',os:'0726-018280',l:'DP SANTA ROSA',e:'fecharOS',v:574.96,nv:461.96,nf:'1798',d:'11/12'},
+ {id:'d',t:'0826-005453 · cancelada',os:'0826-005453',l:'DP LUCIO COSTA',e:'cancelado',v:619,nv:619,nf:'1710',d:'10/12'}
+];
+let ex=EXS[0],et=ex.e,val=ex.v;
+const exs=document.getElementById('exs');
+exs.innerHTML=EXS.map(x=>'<button class="ex" type="button" data-x="'+x.id+'" aria-pressed="'+(x===ex)+'">'+esc(x.t)+'</button>').join('');
+const desenhar=()=>{
+ const i=PASSOS.indexOf(et);
+ document.getElementById('steps').innerHTML=PASSOS.map((k,j)=>{
+  const cls=et==='cancelado'?'':(k===et?(k==='faturado'?'fim':'atual'):(j<i?'feito':''));
+  return '<div class="st '+cls+'">'+nomeEt(k)+'</div>'}).join('');
+ const nota=document.getElementById('nota');
+ const o={e:et,v:val,nv:ex.nv,nf:ex.nf};
+ nota.className='nota on';
+ nota.innerHTML=et==='faturado'?'<span class="mut">NFS-e '+ex.nf+' de '+ex.d+' · '+brl(ex.nv)+'</span>':selo(o)+'<span class="mut sm">NFS-e '+ex.nf+' de '+ex.d+' · '+brl(ex.nv)+'</span>';
+ const m=document.getElementById('msg');const andar=document.getElementById('andar');const cor=document.getElementById('corrigir');
+ cor.hidden=true;andar.disabled=false;
+ if(et==='cancelado'){m.innerHTML='<b>'+ex.os+' foi cancelada em 30/11 e a nota '+ex.nf+' saiu em 10/12.</b> O hub não reabre nem fatura sozinho. Fica em vermelho no Ciclo até alguém decidir entre reabrir a OS ou cancelar a nota.';andar.disabled=true;return}
+ if(et==='faturado'){m.innerHTML='<b>Faturado.</b> Passou sozinha, na hora em que chegou em Pendente faturamento, com a data da nota ('+ex.d+'). O selo sai porque não falta mais nada.';andar.disabled=true;return}
+ if(et==='pendFat'){m.innerHTML='<b>Chegou em Pendente faturamento, mas a nota cobre '+brl(ex.nv)+' de '+brl(val)+'.</b> Fica aqui com o selo "Faturada em parte". Você decide: emitir nota do resto ou corrigir o valor da OS.';cor.hidden=false;andar.disabled=true;return}
+ if(et==='aprovarOS'){m.innerHTML='<b>Continua em Pend. aprovação, com o selo, e a nota vale como aprovação.</b> A vez passa para o COP fechar a OS, e o cliente não é cobrado pela aprovação. A data fica "a confirmar": a conferência do desk traz a real e anda a OS para Fechar OS, como já faz hoje.';return}
+ const falta={andamento:'executar, relatório e fechar OS',relatorio:'relatório e fechar OS',fecharOS:'fechar a OS no sistema do cliente'}[et];
+ m.innerHTML='<b>Continua em '+nomeEt(et)+', com o selo.</b> Falta: '+falta+'. A programação, a agenda e o quadro seguem mostrando a OS. O cliente não é cobrado por ela no Ciclo.';
+};
+exs.addEventListener('click',ev=>{const b=ev.target.closest('.ex');if(!b)return;ex=EXS.find(x=>x.id===b.dataset.x);et=ex.e;val=ex.v;exs.querySelectorAll('.ex').forEach(x=>x.setAttribute('aria-pressed',x===b));desenhar()});
+document.getElementById('andar').addEventListener('click',()=>{
+ const i=PASSOS.indexOf(et);if(i<0||i>=PASSOS.length-2)return;
+ et=PASSOS[i+1];
+ if(et==='pendFat'&&ex.nv>=val-0.001)et='faturado';
+ desenhar();
+});
+document.getElementById('corrigir').addEventListener('click',()=>{val=ex.nv;et='faturado';desenhar()});
+document.getElementById('voltar').addEventListener('click',()=>{et=ex.e;val=ex.v;desenhar()});
+desenhar();
+
+// BASE
+const FE=[['todas','Todas'],['andamento','Em andamento'],['aprovarOS','Pend. aprovação'],['fecharOS','Fechar OS'],['pendFat','Pend. faturamento']];
+const FN=[['com','Faturadas com pendência · 19'],['canc','Canceladas com nota · 2'],['todas','Todas']];
+let fe='todas',fn='com';
+const chips=(arr,cur,k)=>arr.map(a=>'<button class="chip" type="button" data-'+k+'="'+a[0]+'" aria-pressed="'+(a[0]===cur)+'">'+a[1]+'</button>').join('');
+const base=()=>{
+ document.getElementById('fEtapa').innerHTML=chips(FE,fe,'e');
+ document.getElementById('fNota').innerHTML=chips(FN,fn,'n');
+ const l=OS.filter(o=>(fn==='canc'?o.e==='cancelado':o.e!=='cancelado')&&(fn==='canc'||fe==='todas'||o.e===fe));
+ const tb=document.querySelector('#tbBase tbody');
+ if(fn==='todas'){tb.innerHTML='<tr><td colspan="6" class="mut">Aqui viria a Base inteira, com o selo nas 21 OS que têm nota. O mockup mostra só o filtro novo.</td></tr>';return}
+ tb.innerHTML=l.length?l.map(o=>'<tr><td class="mono">'+o.os+'</td><td>'+esc(o.l)+'</td><td>'+pill(o.e)+'</td><td>'+selo(o)+'</td><td class="r num">'+brl(o.v)+'</td><td class="mut">'+(o.e==='andamento'?'executar · início '+o.ini:FALTA[o.e])+'</td></tr>').join(''):'<tr><td colspan="6" class="mut">Nenhuma OS faturada nesta etapa.</td></tr>';
+};
+document.querySelector('#p-base .filters').addEventListener('click',ev=>{const b=ev.target.closest('.chip');if(!b)return;if(b.dataset.e)fe=b.dataset.e;if(b.dataset.n)fn=b.dataset.n;base()});
+base();
+
+// FICHA
+document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',IC));
+document.querySelectorAll('[data-ic2]').forEach(e=>e.insertAdjacentHTML('afterbegin',IC.replace('<svg','<svg width="20" height="20"')));
+const VL=[
+ ['feito','Levantamento','COP',''],
+ ['atual','Em andamento','Responsável da obra','desde 04/12 · Field: agendada para 16/12'],
+ ['','Relatório de entrega','COP',''],
+ ['','Executado, pendente aprovação OS','Cliente',''],
+ ['','Fechar OS','Analista de obras','nunca é pulado'],
+ ['','Pendente faturamento','Cliente','ao chegar aqui, passa direto para Faturado'],
+ ['alvo','Faturado','Financeiro','NF 1831 já emitida em 11/12']
+];
+document.getElementById('vl').innerHTML=VL.map(s=>'<li class="'+s[0]+'"><span class="dot" aria-hidden="true"></span><div><b>'+s[1]+'</b><small>'+s[2]+(s[3]?' · '+s[3]:'')+'</small></div></li>').join('');
+
+// CICLO
+const CARDS=[
+ ['COP','Relatório de entrega',0,0,0,0,''],
+ ['Gabriel','Pend. aprovação',150006.66,58,151505.14,4,'4 OS aprovadas pela nota (R$ 1.498,48) saem da soma e passam para o COP'],
+ ['COP','Fechar OS',14021.36,34,19970.73,8,'8 OS já com nota (R$ 5.949,37) saem da soma'],
+ ['Gabriel','Pend. faturamento',102099.10,52,102099.10,0,'5 OS cobertas pela nota viram Faturado']
+];
+document.getElementById('cards').innerHTML=CARDS.map(c=>'<div class="card"><div class="w">'+c[0]+'</div><div class="n">'+c[1]+'</div><div class="v num">'+brl(c[2])+'</div><div class="q">'+c[3]+' OS</div>'+(c[6]?'<div class="d">'+c[6]+(c[4]!==c[2]?'<br>hoje: <s>'+brl(c[4])+'</s>':'')+'</div>':'')+'</div>').join('');
+const grupo=(k,who,cls,txt)=>{const l=OS.filter(o=>o.e===k);return '<div class="li" style="font-weight:600"><span class="who '+cls+'">'+who+'</span> '+txt+' <span class="what">'+l.length+' OS · '+brl(l.reduce((a,o)=>a+o.v,0))+'</span></div>'+l.map(o=>'<div class="li"><span class="mono">'+o.os+'</span> '+esc(o.l)+' '+selo(o)+'<span class="what">'+(o.e==='andamento'?'início '+o.ini:'')+'</span></div>').join('')};
+document.getElementById('esperando').innerHTML=grupo('andamento','COP','cop','executar')+grupo('aprovarOS','COP','cop','fechar a OS · aprovadas pela nota, data da aprovação a confirmar')+grupo('fecharOS','COP','cop','fechar a OS no sistema do cliente');
+document.getElementById('parte').innerHTML=OS.filter(o=>o.e==='pendFat').map(o=>'<div class="li"><span class="mono">'+o.os+'</span> '+esc(o.l)+' '+selo(o)+'<span class="what">OS '+brl(o.v)+' · nota '+brl(o.nv)+'</span></div>').join('');
+document.getElementById('canc').innerHTML=OS.filter(o=>o.e==='cancelado').map(o=>'<div class="li"><span class="mono">'+o.os+'</span> '+esc(o.l)+' '+selo(o)+'<span class="what">cancelada em '+o.quando+' · nota de '+o.d+'</span></div>').join('');
+
+// PROGRAMAÇÃO
+document.getElementById('prog').innerHTML=OS.filter(o=>o.e==='andamento').map(o=>'<div class="oc"><div><div class="t"><span class="mono">'+o.os+'</span> · '+esc(o.l)+'</div><div class="s">DPSP · início planejado '+o.ini+'</div></div><div class="row">'+pill('andamento')+selo(o)+'</div></div>').join('');
+}
+</script>
+</body>
+</html>
