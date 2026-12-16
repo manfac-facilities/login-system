@@ -1,5 +1,6 @@
 import { diasDesde, ultimoDiaDoPrazo, type Etapa } from '../../_lib/tipos'
 import { responsavelDe, type MapaResp } from '../../_lib/responsavel'
+import { seloDaNota } from '../../_lib/nota-selo'
 import { equipeCanonica, ehPrestadorSemNome, ehSemEquipe } from './equipes'
 import { normalizarBusca } from './formato'
 
@@ -26,6 +27,7 @@ export type LinhaObraSpot = {
   duracao: number | null
   desde_etapa: string | null
   modalidade: 'spot' | 'obra'
+  fat_nfse: string | null
 }
 
 export type OsSpot = {
@@ -48,6 +50,9 @@ export type OsSpot = {
   coluna: Coluna | null
   vencidaHa: number
   busca: string
+  fatNfse: string | null
+  /** Soma já faturada pela nota, em centavos; `null` = a leitura falhou (nunca vira zero). `montarOsSpot` põe 0, `lerBaseSpot` preenche. */
+  faturadoCentavos: number | null
 }
 
 /**
@@ -98,6 +103,8 @@ export function montarOsSpot(l: LinhaObraSpot, remarcacoes: number, pessoas: Map
     fim,
     diasNaEtapa: diasDesde(l.desde_etapa, hoje),
     remarcacoes,
+    fatNfse: l.fat_nfse,
+    faturadoCentavos: 0,
     coluna,
     vencidaHa: coluna !== null && fim && hoje > fim ? (diasDesde(fim, hoje) ?? 0) : 0,
     busca: [loja, os, equipe, equipeOriginal, pcm, responsavelDe(pcm, pessoas)?.nome]
@@ -124,3 +131,7 @@ export function ordemPorValor(a: OsSpot, b: OsSpot): number {
 export function ordemPorInicio(a: OsSpot, b: OsSpot): number {
   return porInicio(a, b) || (b.valor ?? 0) - (a.valor ?? 0)
 }
+
+/** Selo da nota da OS (a Programação não lê a aprovação, e o selo não a usa). */
+export const seloDaOs = (o: Pick<OsSpot, 'etapa' | 'valor' | 'fatNfse' | 'faturadoCentavos'>) =>
+  seloDaNota({ etapa: o.etapa, valor: o.valor, fatNfse: o.fatNfse, aprovacao: null }, o.faturadoCentavos)

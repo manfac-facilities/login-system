@@ -1,12 +1,13 @@
 import { CICLO, somaDias, type Etapa } from '../../_lib/tipos'
 import { compararEquipes, ehEquipeManfac, equipeCanonica } from './equipes'
-import { ETAPAS_PROGRAMACAO, VALOR_OBRA_GRANDE, semValor, type OsSpot } from './classificacao'
+import { ETAPAS_PROGRAMACAO, VALOR_OBRA_GRANDE, semValor, seloDaOs, type OsSpot } from './classificacao'
 import { normalizarBusca } from './formato'
+import { comPendencia } from '../../_lib/nota-selo'
 import { fimDoMes, segundaDaSemana } from './semana'
 
 export type Periodo = '' | 'hoje' | 'semana' | 'proxima' | 'mes' | 'intervalo'
 export type FiltroValor = '' | '10mil' | 'sem-valor'
-export type Atalho = 'sem-equipe' | 'sem-data' | 'vencidas' | 'remarcadas' | 'paralisadas'
+export type Atalho = 'sem-equipe' | 'sem-data' | 'vencidas' | 'remarcadas' | 'paralisadas' | 'faturadas'
 export const SEM_EQUIPE_DEFINIDA = 'sem-equipe'
 export type Filtros = {
   q: string; periodo: Periodo; de: string; ate: string; cliente: string; resp: string
@@ -27,6 +28,7 @@ export const ATALHOS: { k: Atalho; rotulo: string }[] = [
   { k: 'vencidas', rotulo: 'Vencidas' },
   { k: 'remarcadas', rotulo: 'Remarcadas 2×+' },
   { k: 'paralisadas', rotulo: 'Paralisadas' },
+  { k: 'faturadas', rotulo: 'Faturadas sem execução' },
 ]
 export type OpcoesFiltro = { clientes: string[]; responsaveis: string[]; equipes: string[]; prestadores: string[]; etapas: Etapa[] }
 
@@ -89,6 +91,7 @@ function bateAtalho(o: OsSpot, a: Atalho, hoje: string): boolean {
     case 'vencidas': return (ETAPAS_PROGRAMACAO as readonly string[]).includes(o.etapa) && o.fim !== null && hoje > o.fim
     case 'remarcadas': return o.remarcacoes >= 2
     case 'paralisadas': return o.etapa === 'paralisado'
+    case 'faturadas': return comPendencia(seloDaOs(o))
   }
 }
 

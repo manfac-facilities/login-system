@@ -68,10 +68,11 @@ it('atalhos: cada um escolhe só as OS da sua regra', () => {
 it('atalhos e contagem ignorando o próprio atalho, mas não os outros filtros', () => {
   const oss = [osDeTeste({ equipe: '' }), osDeTeste({ inicio_plan: null }), osDeTeste({ inicio_plan: '2026-11-26', duracao: 5 }),
                osDeTeste({ remarcacoes: 2 }), osDeTeste({ etapa: 'paralisado', cliente: 'D1000' })]
-  expect(contarAtalhos(oss, F({ atalho: 'sem-data' }), HOJE)).toEqual({ 'sem-equipe': 1, 'sem-data': 1, vencidas: 1, remarcadas: 1, paralisadas: 1 })
+  expect(contarAtalhos(oss, F({ atalho: 'sem-data' }), HOJE)).toEqual({ 'sem-equipe': 1, 'sem-data': 1, vencidas: 1, remarcadas: 1, paralisadas: 1, faturadas: 0 })
   expect(contarAtalhos(oss, F({ cliente: 'D1000' }), HOJE).paralisadas).toBe(1)
   expect(contarAtalhos(oss, F({ cliente: 'D1000' }), HOJE)['sem-equipe']).toBe(0)
-  expect(ATALHOS.map((a) => a.k)).toEqual(['sem-equipe', 'sem-data', 'vencidas', 'remarcadas', 'paralisadas'])
+  expect(ATALHOS.map((a) => a.k)).toEqual(['sem-equipe', 'sem-data', 'vencidas', 'remarcadas', 'paralisadas', 'faturadas'])
+  expect(ATALHOS[5].rotulo).toBe('Faturadas sem execução')
 })
 it('link: ida e volta estável, chaves na ordem da spec, vazio sem "?"', () => {
   const f = F({ q: 'dp penha', periodo: 'intervalo', de: '2026-12-01', ate: '2026-12-10', equipe: 'MANFAC - 23', valor: '10mil', atalho: 'sem-equipe' })
@@ -97,4 +98,12 @@ it('opções: etapas na ordem do ciclo, equipes e prestadores separados, respons
   expect(o.etapas).toEqual(['definir', 'andamento', 'paralisado'])
   expect(o.equipes).toEqual(['MANFAC - 2', 'MANFAC - 10']); expect(o.prestadores).toEqual(['ZE PINTOR'])
   expect(o.responsaveis).toEqual(['YURI', 'ANA']); expect(o.clientes).toEqual(['A', 'B', 'DPSP'])
+})
+
+it('atalho Faturadas sem execução', () => {
+  const p = (o: ReturnType<typeof osDeTeste>) => passaNoFiltro(o, F({ atalho: 'faturadas' }), HOJE)
+  expect(p(osDeTeste({ etapa: 'andamento', valor: 1000, fat_nfse: '1831', faturadoCentavos: 100000 }))).toBe(true) // nota cheia
+  expect(p(osDeTeste({ etapa: 'andamento', valor: 1000, fat_nfse: '1831', faturadoCentavos: 40000 }))).toBe(true) // em parte
+  expect(p(osDeTeste({ etapa: 'andamento', fat_nfse: null, faturadoCentavos: 0 }))).toBe(false) // sem nota
+  expect(p(osDeTeste({ etapa: 'andamento', fat_nfse: '1831', faturadoCentavos: null }))).toBe(true) // soma não lida, pela lista
 })

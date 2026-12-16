@@ -10,13 +10,14 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lerTodasAsLinhas } from '../../_lib/ler-paginas'
+import { numerosDaNota } from '../../_lib/nota-selo'
 import { somaDias } from '../../_lib/tipos'
 import type { MapaResp } from '../../_lib/responsavel'
 import { ETAPAS_PROGRAMACAO, montarOsSpot, type LinhaObraSpot, type OsSpot } from './classificacao'
 import { equipesAtivas, equipesInativas } from './equipes'
 import { mapearAtividadesField, type AtividadeField, type LinhaAtividadeField } from './field'
 
-export const COLUNAS_OBRA = 'id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade'
+export const COLUNAS_OBRA = 'id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade, fat_nfse'
 
 export type BaseSpot = { oss: OsSpot[]; pessoas: MapaResp }
 
@@ -54,7 +55,27 @@ export async function lerBaseSpot(
     mapa[p.chave] = { nome: p.nome, iniciais: p.iniciais }
   }
 
-  return { data: { oss: obras.data.map((l) => montarOsSpot(l, porObra.get(l.id) ?? 0, mapa, hoje)), pessoas: mapa } }
+  // A soma da nota só é lida das OS que têm número de nota, numa chamada só. Erro = `null` (nunca zero): o selo cai para
+  // a lista de NFs e a tela segue.
+  const idsComNota = obras.data.filter((l) => numerosDaNota(l.fat_nfse).length > 0).map((l) => l.id)
+  let somas: Record<string, number> | null = {}
+  if (idsComNota.length > 0) {
+    const { data: linhasSoma, error: erroSoma } = await sb.rpc('obras_ciclo_faturado_lote', { p_obras: idsComNota })
+    if (erroSoma) {
+      console.error('[obras/programacao] falha ao ler o faturado das OS com nota:', erroSoma.message)
+      somas = null
+    } else {
+      for (const r of (linhasSoma ?? []) as { obra_id: string; faturado_centavos: number | string }[]) {
+        somas[r.obra_id] = Number(r.faturado_centavos)
+      }
+    }
+  }
+  const comNota = new Set(idsComNota)
+  const oss = obras.data.map((l) => {
+    const os = montarOsSpot(l, porObra.get(l.id) ?? 0, mapa, hoje)
+    return comNota.has(l.id) ? { ...os, faturadoCentavos: somas === null ? null : (somas[l.id] ?? 0) } : os
+  })
+  return { data: { oss, pessoas: mapa } }
 }
 
 /** Cadastro de equipes em nome canônico: `ativo = true` e `ativo = false`. Service role (a RLS de `equipes` é a da Gestão de Frotas). */

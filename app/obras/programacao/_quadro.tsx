@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Responsavel } from '../_ui/responsavel'
 import { moeda } from '../_lib/tipos'
 import type { MapaResp } from '../_lib/responsavel'
-import { obraGrande, type OsSpot } from './_lib/classificacao'
+import { SeloNotaPill } from '../_ui/selo-nota'
+import { obraGrande, seloDaOs, type OsSpot } from './_lib/classificacao'
 import type { Filtros } from './_lib/filtros'
 import { ddmm, intervaloTxt } from './_lib/formato'
 import { montarQuadro, obrasGrandesParadas, textoPrazo, type ObraGrandeParada } from './_lib/quadro'
@@ -40,6 +41,7 @@ function Cartao({ o, pessoas, onAbrir }: { o: OsSpot; pessoas: MapaResp; onAbrir
         {o.pcm ? <Responsavel chave={o.pcm} mapa={pessoas} /> : null}
       </span>
       <span className="text-xs text-[#94a3b8]">{intervaloTxt(o.inicio, o.fim)}</span>
+      <SeloNotaPill selo={seloDaOs(o)} />
       {reprog && (prazo || o.remarcacoes > 0) ? (
         <span className="flex flex-wrap gap-1.5">
           {prazo ? <span className={SELO}>{prazo}</span> : null}
