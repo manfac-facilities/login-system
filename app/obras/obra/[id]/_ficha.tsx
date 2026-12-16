@@ -74,6 +74,8 @@ import BlocoIdentificacao from './_bloco-identificacao'
 import BlocoCronograma from './_bloco-cronograma'
 import BlocoFinanceiroSpot from './_financeiro/bloco'
 import type { FinanceiroSpot } from './_financeiro/dados'
+import { SeloNotaPill } from '../../_ui/selo-nota'
+import { NotaEmitida, notaDaFicha, textoDoAjuste, type AjusteValorFicha } from './_nota-emitida'
 import Historico from './_historico'
 import LinkProva from './_prova'
 import { fonteDoMarco, type CampoMarco } from '../../ciclo/_lib/marcos'
@@ -290,8 +292,11 @@ function Esteira({
   historico,
   provas,
   pessoas,
+  notaJa,
 }: {
   obra: Obra
+  /** "NF 1831 já emitida", quando a OS tem nota antes da etapa. */
+  notaJa?: string | null
   hoje: string
   corrigir: CorrigirDataFechamento
   historico: LinhaHistorico[]
@@ -426,6 +431,8 @@ function Esteira({
                   .join(' · ')}
               </p>
             ) : null}
+
+            {k === 'faturado' && estado !== 'feito' && notaJa ? <p className="text-[#94a3b8]">{notaJa}</p> : null}
 
             {/* Fechar OS concluído: a data e o "corrigir data" (ajuste 2 de 23/09). */}
             {k === 'fecharOS' && estado === 'feito' && data ? (
@@ -617,6 +624,7 @@ export default function Ficha({
   provas = [],
   admin = false,
   financeiro,
+  ajusteValor,
 }: {
   obra: Obra
   diario: DiarioRow[]
@@ -642,11 +650,15 @@ export default function Ficha({
   admin?: boolean
   /** Financeiro da OS SPOT, lido no servidor; ausente = obra não é SPOT. */
   financeiro?: FinanceiroSpot
+  /** Última linha de `obras_valor_pela_nota` (SPOT); `'erro'` = a leitura falhou. */
+  ajusteValor?: AjusteValorFicha | null | 'erro'
 }) {
   const ultimos = diario.slice(-8)
   const comFoto = ultimos.filter((d) => !!d.foto_path).length
   const dSemOS = diasSemOS(obra)
   const entrada = entradaDaObra(obra)
+  const nota = notaDaFicha(obra, financeiro)
+  const textoAjuste = textoDoAjuste(obra, ajusteValor)
 
   return (
     <div className="flex flex-col gap-4">
@@ -656,6 +668,7 @@ export default function Ficha({
           <h1 className="text-xl font-semibold text-[#e8eef7]">{obra.loja ?? '—'}</h1>
           <p className="mt-0.5 font-mono text-xs text-[#94a3b8]">
             OS {obra.os ?? '—'} · {obra.tipo ?? '—'} · {moeda(obra.valor)}
+            {textoAjuste ? ` ${textoAjuste}` : ''}
           </p>
           <div className="mt-1">
             <Classificacao obraId={obra.id} modalidade={obra.modalidade ?? 'spot'} admin={admin} alterar={alterarModalidadeAction} />
@@ -663,6 +676,7 @@ export default function Ficha({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <EtiquetaEtapa obra={obra} />
+          <SeloNotaPill selo={nota.selo} />
           <EtiquetaMauUso obra={obra} />
           <EtiquetaPrioridade obra={obra} />
           <EtiquetaOS obra={obra} />
@@ -792,7 +806,7 @@ export default function Ficha({
           </Campos>
 
           <div className="mt-3 border-t border-[#1e3a5f] pt-1">
-            <Esteira obra={obra} pessoas={pessoas} hoje={hoje} corrigir={corrigirDataFechamentoAction} historico={historico} provas={provas} />
+            <Esteira notaJa={nota.selo ? `NF ${nota.selo.nfs.join(', ')} já emitida` : null} obra={obra} pessoas={pessoas} hoje={hoje} corrigir={corrigirDataFechamentoAction} historico={historico} provas={provas} />
           </div>
 
           <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
@@ -862,6 +876,8 @@ export default function Ficha({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* -------------------- coluna esquerda -------------------- */}
         <div className="flex flex-col gap-4">
+          <NotaEmitida obra={obra} financeiro={financeiro} />
+
           {/* ---------- autorização (editável) ---------- */}
           {/* A ORIGEM MORA AQUI, não na Identificação: feedback 14 A do cliente
               — "por onde chegou o OK" é parte da autorização (E2 da spec). */}
@@ -884,6 +900,7 @@ export default function Ficha({
             rodape={<Rodape edicao={edicoes['Autorização']} entrada={entrada} />}
             salvar={salvarAutorizacaoAction}
             somenteLeitura={cancelada(obra)}
+            aprovadaPelaNota={nota.aConfirmar}
           />
 
           {/* ---------- identificação (editável) ---------- */}

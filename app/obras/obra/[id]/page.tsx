@@ -26,6 +26,7 @@ import {
   type PessoaRow,
   type TarefaRow,
 } from '../../_lib/tipos'
+import type { AjusteValorFicha } from './_nota-emitida'
 import Ficha, { type EdicoesPorBloco, type RemarcacaoNaFicha } from './_ficha'
 import Triagem from './_triagem'
 import { lerFinanceiroSpot } from './_financeiro/dados'
@@ -256,6 +257,25 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
       ? await lerFinanceiroSpot(supabase, { id: obra.id, valor: obra.valor, etapa: obra.etapa, fat_nfse: obra.fat_nfse ?? null }, hojeISO())
       : undefined
 
+  // Ajuste de valor pela nota (só SPOT): a última linha. Erro nunca vira "sem ajuste".
+  let ajusteValor: AjusteValorFicha | null | 'erro' | undefined
+  if ((obra.modalidade ?? 'spot') === 'spot') {
+    const { data: ajustes, error: erroAjuste } = await supabase
+      .from('obras_valor_pela_nota')
+      .select('valor_antes, valor_depois, ajustado_em, conferido_por, conferido_em')
+      .eq('obra_id', id)
+      .order('ajustado_em', { ascending: false })
+      .limit(1)
+    const a = (ajustes ?? [])[0] as
+      | { valor_antes: number | string; valor_depois: number | string; ajustado_em: string; conferido_por: string | null; conferido_em: string | null }
+      | undefined
+    ajusteValor = erroAjuste
+      ? 'erro'
+      : a
+        ? { valorAntes: Number(a.valor_antes), valorDepois: Number(a.valor_depois), ajustadoEm: a.ajustado_em, conferidoPor: a.conferido_por, conferidoEm: a.conferido_em }
+        : null
+  }
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
       {voltar}
@@ -276,6 +296,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
         provas={erroProvas ? null : ((provas ?? []) as { id: string; marco: string; nome: string; criado_em: string }[])}
         admin={await isAdmin(supabase, user.email)}
         financeiro={financeiro}
+        ajusteValor={ajusteValor}
       />
     </div>
   )

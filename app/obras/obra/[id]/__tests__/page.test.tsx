@@ -99,6 +99,7 @@ function mockRespostas(respostas: {
   motivos?: { data: unknown; error: unknown }
   historico?: { data: unknown; error: unknown }
   provas?: { data: unknown; error: unknown }
+  ajuste?: { data: unknown; error: unknown }
 }) {
   const porTabela: Record<string, { data: unknown; error: unknown }> = {
     obras_obra: respostas.outras ?? OK,
@@ -109,6 +110,7 @@ function mockRespostas(respostas: {
     obras_motivo_remarcacao: respostas.motivos ?? OK,
     obras_historico: respostas.historico ?? OK,
     obras_ciclo_prova: respostas.provas ?? OK,
+    obras_valor_pela_nota: respostas.ajuste ?? OK,
   }
   const respostaObraPrincipal = respostas.obra ?? { data: linhaObra(), error: null }
 
@@ -117,6 +119,7 @@ function mockRespostas(respostas: {
     chain.select = jest.fn(() => chain)
     chain.eq = jest.fn(() => chain)
     chain.order = jest.fn(() => chain)
+    chain.limit = jest.fn(() => chain)
     chain.range = jest.fn(() => chain)
     chain.maybeSingle = jest.fn(async () => respostaObraPrincipal)
     chain.then = (resolve: (v: unknown) => unknown) =>
@@ -260,5 +263,34 @@ describe('FichaDaObraPage — financeiro da OS SPOT', () => {
     const ficha = await fichaDe()
     expect(lerFinanceiroSpot).not.toHaveBeenCalled()
     expect(ficha.props.financeiro).toBeUndefined()
+  })
+})
+
+describe('FichaDaObraPage — ajuste de valor pela nota', () => {
+  const fichaDe = async () => {
+    const el = (await FichaDaObraPage({ params })) as React.ReactElement<{ children: React.ReactElement[] }>
+    return el.props.children.find((c) => c?.type === Ficha) as React.ReactElement<{ ajusteValor?: unknown }>
+  }
+
+  it('SPOT: a última linha vira o ajuste, com numeric como número', async () => {
+    mockRespostas({
+      ajuste: {
+        data: [{ valor_antes: '100.50', valor_depois: '90', ajustado_em: '2026-12-15T15:00:00Z', conferido_por: null, conferido_em: null }],
+        error: null,
+      },
+    })
+    expect((await fichaDe()).props.ajusteValor).toEqual({ valorAntes: 100.5, valorDepois: 90, ajustadoEm: '2026-12-15T15:00:00Z', conferidoPor: null, conferidoEm: null })
+  })
+
+  it('SPOT sem linha: null; com erro de leitura: "erro", nunca null', async () => {
+    mockRespostas({})
+    expect((await fichaDe()).props.ajusteValor).toBeNull()
+    mockRespostas({ ajuste: { data: null, error: { message: 'RLS' } } })
+    expect((await fichaDe()).props.ajusteValor).toBe('erro')
+  })
+
+  it('obra de modalidade obra não lê o ajuste', async () => {
+    mockRespostas({ obra: { data: linhaObra({ modalidade: 'obra' }), error: null } })
+    expect((await fichaDe()).props.ajusteValor).toBeUndefined()
   })
 })
