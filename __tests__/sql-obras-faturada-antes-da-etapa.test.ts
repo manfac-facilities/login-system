@@ -108,3 +108,90 @@ describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seções 0 a 4)', () => {
     expect(r).not.toMatch(/update public\.obras_obra/i)
   })
 })
+
+// Corpo com comentários, só o que fica entre "as $$" e o "$$;" (o prosrc que a seção 0 lê).
+function prosrc(nome: string): string {
+  const i = sql.search(new RegExp(`create or replace function public\\.${nome}\\(`, 'i'))
+  expect(i).toBeGreaterThanOrEqual(0)
+  const resto = sql.slice(i)
+  const ini = resto.indexOf('$$') + 2
+  return resto.slice(ini, resto.indexOf('$$;', ini))
+}
+
+// Separa por vírgula de nível zero (fora de parênteses e de aspas).
+function separarNoTopo(s: string): string[] {
+  const partes: string[] = []
+  let nivel = 0
+  let aspas = false
+  let atual = ''
+  for (const ch of s) {
+    if (ch === "'") aspas = !aspas
+    if (!aspas && ch === '(') nivel++
+    if (!aspas && ch === ')') nivel--
+    if (!aspas && nivel === 0 && ch === ',') {
+      partes.push(atual)
+      atual = ''
+    } else {
+      atual += ch
+    }
+  }
+  partes.push(atual)
+  return partes
+}
+
+const ETAPAS_ANTES = ['definir', 'levantamento', 'andamento', 'paralisado', 'relatorio', 'aprovarOS', 'fecharOS']
+
+describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seções 5 e 6)', () => {
+  it('marcar devolve com_selo e mantém a assinatura', () => {
+    const f = corpo('obras_marcar_faturada')
+    expect(f).toMatch(/obras_marcar_faturada\(\s*p_obras uuid\[\], p_nfse text, p_pedido text, p_folhas text, p_data date, p_quem text\s*\)/)
+    expect(f).toContain("'com_selo'")
+    expect(f).toContain("'nota antes da etapa'")
+    expect(f).toContain('etapa mantida')
+    expect(f).toMatch(/security invoker/i)
+    expect(f).toMatch(/set search_path = pg_catalog, public/i)
+    for (const e of ETAPAS_ANTES) expect(f).toContain(`'${e}'`)
+    expect(prosrc('obras_marcar_faturada')).toContain('faturada-antes-da-etapa')
+    const assin = 'public.obras_marcar_faturada(uuid[], text, text, text, date, text)'
+    expect(semComentarios).toContain(`revoke execute on function ${assin} from public, anon, authenticated;`)
+    const grants = semComentarios.split(`grant execute on function ${assin} to `).slice(1).map((g) => g.slice(0, g.indexOf(';')))
+    expect(grants).toEqual(['service_role'])
+  })
+
+  it('marcar ajusta o valor no caminho cheio', () => {
+    const f = corpo('obras_marcar_faturada')
+    expect(f).toContain('v_faturado > v_alvo')
+    expect(f).toContain('obras_registrar_valor_pela_nota')
+  })
+
+  it('marcar não muda etapa fora de pendFat: o update do selo só grava a lista, pedido, folhas e atualização', () => {
+    const f = corpo('obras_marcar_faturada')
+    const linha = f.indexOf("'nota antes da etapa'")
+    expect(linha).toBeGreaterThan(0)
+    const ini = f.toLowerCase().lastIndexOf('update public.obras_obra', linha)
+    expect(ini).toBeGreaterThan(0)
+    const upd = f.slice(ini, f.indexOf(';', ini))
+    const set = upd.match(/\bset\b([\s\S]*?)\bwhere\b/i)
+    expect(set).not.toBeNull()
+    const colunas = separarNoTopo(set![1]).map((a) => a.match(/^\s*(\w+)\s*=/)?.[1] ?? `?${a.trim()}`)
+    expect(colunas.sort()).toEqual(['atualizacao', 'fat_folhas', 'fat_nfse', 'fat_pedido'])
+    // Um update só no ramo do selo, até o continue.
+    const ramo = f.slice(ini, f.indexOf('continue;', linha))
+    expect((ramo.match(/update public\.obras_obra/gi) ?? []).length).toBe(1)
+  })
+
+  it('desmarcar aceita as etapas antes de pendFat e a cancelada, sem mexer no valor', () => {
+    const f = corpo('obras_desmarcar_faturada')
+    expect(f).toMatch(/obras_desmarcar_faturada\(p_obras uuid\[\], p_nfse text, p_quem text\)/)
+    expect(f).toMatch(/security invoker/i)
+    expect(f).toContain("'cancelado'")
+    for (const e of ETAPAS_ANTES) expect(f).toContain(`'${e}'`)
+    expect(f).toContain("'nota antes da etapa'")
+    expect(f).not.toContain('valor =')
+    expect(prosrc('obras_desmarcar_faturada')).toContain('faturada-antes-da-etapa')
+    const assin = 'public.obras_desmarcar_faturada(uuid[], text, text)'
+    expect(semComentarios).toContain(`revoke execute on function ${assin} from public, anon, authenticated;`)
+    const grants = semComentarios.split(`grant execute on function ${assin} to `).slice(1).map((g) => g.slice(0, g.indexOf(';')))
+    expect(grants).toEqual(['service_role'])
+  })
+})

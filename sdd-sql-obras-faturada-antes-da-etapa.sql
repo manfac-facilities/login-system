@@ -1,17 +1,17 @@
 -- ============================================================
 -- OBRAS — OS faturada antes da etapa (16/12/2026)
 -- Spec: docs/superpowers/specs/2026-12-16-faturada-antes-da-etapa-design.md §5.2.
--- Plano: docs/superpowers/plans/ (faturada antes da etapa), Task 1 (seções 0 a 4).
+-- Plano: docs/superpowers/plans/ (faturada antes da etapa), Tasks 1 (seções 0 a 4) e 2 (seções 5 e 6).
 --
 -- ESTADO: NÃO APLICADO. Rodar à mão no SQL Editor, projeto iyytcavcgukfjnjjrerx, só com o
 -- ok explícito do Jose. Ordem de deploy: spec §5.6 (este SQL antes do app do hub e do Financeiro).
--- O arquivo é montado em etapas: esta parte traz as seções 0 a 4; as seções 5 a 7
--- (marcar/desmarcar), a verificação pós-commit e o rollback completo entram nas Tasks 2 a 4.
+-- O arquivo é montado em etapas: esta parte traz as seções 0 a 6; o que falta da spec §5.2,
+-- a verificação pós-commit e o rollback completo entram nas Tasks 3 e 4.
 --
 -- TERRITÓRIO DE DINHEIRO + AUTORIZAÇÃO (AGENTS.md): toda dúvida falha FECHADA.
 -- Nenhuma escrita, coluna, FK, trigger ou policy em cmp_*, fin_*, frn_*.
 --
--- O QUE FAZ (seções 0 a 4)
+-- O QUE FAZ (seções 0 a 6)
 --   0. Pré-requisitos (aborta, nada é alterado): funções, tabelas, check do histórico nos 23
 --      valores de hoje (ou nos 25 da lista nova, se reaplicado) e o corpo de marcar/desmarcar
 --      igual ao de 16/12 (md5) ou já com o marcador faturada-antes-da-etapa.
@@ -23,11 +23,18 @@
 --      grava histórico + linha de ajuste; NÃO faz o update do valor (quem chama faz, no mesmo
 --      update da etapa). Execute só service_role.
 --   4. obras_conferir_valor_pela_nota(id): quem tem acesso ao Obras confere o ajuste, uma vez só.
+--   5. obras_marcar_faturada (mesma assinatura, invoker, só service_role): SPOT antes de pendFat
+--      guarda a nota e volta em com_selo (etapa e marcos intactos); SPOT cancelado guarda a nota
+--      e fica em puladas; no caminho cheio, nota maior que a OS faz o valor passar a ser o faturado.
+--   6. obras_desmarcar_faturada (mesma assinatura): no SPOT, tira a nota da lista também antes
+--      de pendFat e na cancelada, sem mudar etapa nem valor.
 --
 -- IDEMPOTENTE: create table if not exists, create or replace, drop ... if exists.
 -- ARMADILHAS DO .claude/rules/sql.md: guardas usam `is not true`.
 --
 -- ROLLBACK (só depois de reverter o app; completo na Task 4):
+--   obras_marcar_faturada e obras_desmarcar_faturada: recriar com o corpo de
+--     sdd-sql-obras-spot-financeiro.sql (seções 6 e 7), antes dos drops abaixo;
 --   drop function public.obras_conferir_valor_pela_nota(uuid),
 --     public.obras_registrar_valor_pela_nota(uuid, numeric, numeric, text, text, timestamptz),
 --     public.obras_spot_notas(uuid);
@@ -254,5 +261,333 @@ end;
 $$;
 revoke execute on function public.obras_conferir_valor_pela_nota(uuid) from public, anon;
 grant execute on function public.obras_conferir_valor_pela_nota(uuid) to authenticated, service_role;
+
+-- ============================================================
+-- 5. Marca como faturada (spec §5.2 a, f). Corpo de partida: sdd-sql-obras-spot-financeiro.sql §6.
+--    pendFat: igual a hoje; no caminho cheio do SPOT com valor, nota maior que a OS faz o
+--    valor passar a ser o faturado (no mesmo update) e grava o ajuste.
+--    SPOT antes de pendFat (com ou sem valor): guarda a nota e volta em com_selo; etapa,
+--    desde_etapa e marcos NÃO mudam. SPOT cancelado: guarda a nota e continua em puladas.
+--    OBRA fora de pendFat e OS inexistente: puladas, igual a hoje.
+-- ============================================================
+create or replace function public.obras_marcar_faturada(
+  p_obras uuid[], p_nfse text, p_pedido text, p_folhas text, p_data date, p_quem text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+-- faturada-antes-da-etapa (sdd-sql-obras-faturada-antes-da-etapa.sql, seção 5)
+declare
+  v_id uuid;
+  v_antes public.obras_obra;
+  v_depois public.obras_obra;
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_quando timestamptz := now();
+  v_nfse text := btrim(p_nfse);
+  v_motivo text;
+  v_spot boolean;
+  v_ja boolean;
+  v_lista text;
+  v_alvo bigint;
+  v_faturado bigint;
+  v_marcadas jsonb := '[]'::jsonb;
+  v_puladas jsonb := '[]'::jsonb;
+  v_parciais jsonb := '[]'::jsonb;
+  v_com_selo jsonb := '[]'::jsonb;
+begin
+  if nullif(v_nfse, '') is null then
+    raise exception 'obras_marcar_faturada: NFS-e vazia' using errcode = '22023';
+  end if;
+  if nullif(btrim(p_quem), '') is null or p_data is null then
+    raise exception 'obras_marcar_faturada: quem e data são obrigatórios' using errcode = '22023';
+  end if;
+  v_motivo := concat_ws(' · ', 'NFS-e ' || v_nfse,
+                        'Pedido ' || nullif(btrim(p_pedido), ''),
+                        'Folha(s) ' || nullif(btrim(p_folhas), ''));
+
+  foreach v_id in array coalesce(p_obras, '{}'::uuid[]) loop
+    select * into v_antes from public.obras_obra o where o.id = v_id for update;
+    if not found then
+      v_puladas := v_puladas || jsonb_build_object('id', v_id, 'etapa', null::text);
+      continue;
+    end if;
+
+    -- Faturada antes da etapa: SPOT (com ou sem valor) antes de pendFat, ou cancelado.
+    -- Guarda a nota na lista (sem repetir) e o último pedido/folhas não vazios, como a parcial.
+    -- A nota nunca muda a etapa: etapa, desde_etapa e marcos ficam como estão.
+    if v_antes.modalidade = 'spot'
+       and v_antes.etapa in ('definir', 'levantamento', 'andamento', 'paralisado',
+                             'relatorio', 'aprovarOS', 'fecharOS', 'cancelado') then
+      v_ja := v_nfse = any (select btrim(x) from unnest(string_to_array(v_antes.fat_nfse, ',')) x);
+      v_lista := case when nullif(btrim(v_antes.fat_nfse), '') is null then v_nfse
+                      when v_ja then v_antes.fat_nfse
+                      else v_antes.fat_nfse || ', ' || v_nfse end;
+
+      update public.obras_obra o set
+        atualizacao = v_hoje,
+        fat_nfse = v_lista,
+        fat_pedido = coalesce(nullif(btrim(p_pedido), ''), o.fat_pedido),
+        fat_folhas = coalesce(nullif(btrim(p_folhas), ''), o.fat_folhas)
+      where o.id = v_id;
+
+      -- A mesma NFS-e chamada de novo (nova tentativa) não repete o histórico.
+      -- Nome da etapa igual a app/obras/_lib/tipos.ts.
+      if v_ja is not true then
+        insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+        values (v_id, 'Esteira', 'nota antes da etapa', null,
+                'NFS-e ' || v_nfse || ' · etapa mantida ('
+                  || case v_antes.etapa
+                       when 'definir' then 'Aguardando definição'
+                       when 'levantamento' then 'Levantamento'
+                       when 'andamento' then 'Em andamento'
+                       when 'paralisado' then 'Paralisado'
+                       when 'relatorio' then 'Relatório de entrega'
+                       when 'aprovarOS' then 'Executado - pendente aprovação OS'
+                       when 'fecharOS' then 'Fechar OS'
+                       when 'cancelado' then 'Cancelada'
+                     end
+                  || ')',
+                v_motivo, btrim(p_quem), v_quando);
+      end if;
+
+      -- Cancelada com nota: quem decide é a pessoa; continua em puladas.
+      if v_antes.etapa = 'cancelado' then
+        v_puladas := v_puladas || jsonb_build_object('id', v_id, 'etapa', v_antes.etapa);
+      else
+        v_com_selo := v_com_selo || jsonb_build_object('id', v_id, 'etapa', v_antes.etapa);
+      end if;
+      continue;
+    end if;
+
+    if v_antes.etapa is distinct from 'pendFat' then
+      v_puladas := v_puladas || jsonb_build_object('id', v_id, 'etapa', v_antes.etapa);
+      continue;
+    end if;
+
+    -- SPOT com valor: fat_nfse é a LISTA das notas ("735, 812"), sem repetir.
+    v_spot := v_antes.modalidade = 'spot' and v_antes.valor is not null;
+    if v_spot then
+      v_ja := v_nfse = any (select btrim(x) from unnest(string_to_array(v_antes.fat_nfse, ',')) x);
+      v_lista := case when nullif(btrim(v_antes.fat_nfse), '') is null then v_nfse
+                      when v_ja then v_antes.fat_nfse
+                      else v_antes.fat_nfse || ', ' || v_nfse end;
+      v_alvo := round(v_antes.valor * 100)::bigint;
+      v_faturado := public.obras_spot_faturado_centavos(v_id);
+
+      if v_faturado < v_alvo then
+        -- Parcial: fica em pendFat; guarda a nota e o último pedido/folhas não vazios.
+        update public.obras_obra o set
+          atualizacao = v_hoje,
+          fat_nfse = v_lista,
+          fat_pedido = coalesce(nullif(btrim(p_pedido), ''), o.fat_pedido),
+          fat_folhas = coalesce(nullif(btrim(p_folhas), ''), o.fat_folhas)
+        where o.id = v_id;
+
+        -- A mesma NFS-e chamada de novo (nova tentativa) não repete o histórico.
+        if v_ja is not true then
+          insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+          values (v_id, 'Esteira', 'faturamento parcial', null,
+                  public.obras_reais_txt(v_faturado) || ' de ' || public.obras_reais_txt(v_alvo),
+                  v_motivo, btrim(p_quem), v_quando);
+        end if;
+
+        v_parciais := v_parciais || jsonb_build_object('id', v_id, 'faturado_centavos', v_faturado,
+                                                       'falta_centavos', v_alvo - v_faturado);
+        continue;
+      end if;
+    end if;
+
+    -- Mesma conta de calcularMarcosDaEsteira para a nova etapa `faturado`:
+    -- marcos de passos anteriores recebem data só se vazios; marco_faturou recebe a
+    -- data da autorização (no SPOT, a da nota que fechou a soma); marco_exec_fim
+    -- recebe hoje se vazio (pós-campo).
+    -- Nota maior que a OS (SPOT com valor): o valor passa a ser o faturado, no mesmo update.
+    -- v_faturado/v_alvo só valem com v_spot (senão sobram da OS anterior do laço).
+    update public.obras_obra o set
+      etapa = 'faturado',
+      desde_etapa = p_data,
+      atualizacao = v_hoje,
+      etapa_por = btrim(p_quem),
+      etapa_em = v_quando,
+      marco_relatorio = coalesce(o.marco_relatorio, v_hoje),
+      marco_fechou_os = coalesce(o.marco_fechou_os, v_hoje),
+      marco_liberou_fat = coalesce(o.marco_liberou_fat, v_hoje),
+      marco_faturou = coalesce(o.marco_faturou, p_data),
+      marco_exec_fim = coalesce(o.marco_exec_fim, v_hoje),
+      valor = case when v_spot and v_faturado > v_alvo then v_faturado / 100.0 else o.valor end,
+      fat_nfse = case when v_spot then v_lista else v_nfse end,
+      fat_pedido = case when v_spot then coalesce(nullif(btrim(p_pedido), ''), o.fat_pedido)
+                        else nullif(btrim(p_pedido), '') end,
+      fat_folhas = case when v_spot then coalesce(nullif(btrim(p_folhas), ''), o.fat_folhas)
+                        else nullif(btrim(p_folhas), '') end
+    where o.id = v_id
+    returning * into v_depois;
+
+    -- Histórico no formato de app/obras/_lib/historico.ts (formatarValor): etapa pelo
+    -- nome de tela, datas dd/mm/aaaa, uma linha por campo que mudou.
+    insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+    select v_id, 'Esteira', x.campo, x.de, x.para, v_motivo, btrim(p_quem), v_quando
+      from (values
+        ('etapa', 'Pendente faturamento', 'Faturado'),
+        ('marco_relatorio', to_char(v_antes.marco_relatorio, 'DD/MM/YYYY'), to_char(v_depois.marco_relatorio, 'DD/MM/YYYY')),
+        ('marco_fechou_os', to_char(v_antes.marco_fechou_os, 'DD/MM/YYYY'), to_char(v_depois.marco_fechou_os, 'DD/MM/YYYY')),
+        ('marco_liberou_fat', to_char(v_antes.marco_liberou_fat, 'DD/MM/YYYY'), to_char(v_depois.marco_liberou_fat, 'DD/MM/YYYY')),
+        ('marco_faturou', to_char(v_antes.marco_faturou, 'DD/MM/YYYY'), to_char(v_depois.marco_faturou, 'DD/MM/YYYY')),
+        ('marco_exec_fim', to_char(v_antes.marco_exec_fim, 'DD/MM/YYYY'), to_char(v_depois.marco_exec_fim, 'DD/MM/YYYY'))
+      ) as x(campo, de, para)
+     where x.de is distinct from x.para;
+
+    -- Valor subiu: linha de histórico (campo valor) e registro para conferência.
+    if v_spot and v_faturado > v_alvo then
+      perform public.obras_registrar_valor_pela_nota(v_id, v_antes.valor, v_faturado / 100.0,
+                                                     v_lista, btrim(p_quem), v_quando);
+    end if;
+
+    v_marcadas := v_marcadas || to_jsonb(v_id);
+  end loop;
+
+  return jsonb_build_object('marcadas', v_marcadas, 'puladas', v_puladas, 'parciais', v_parciais,
+                            'com_selo', v_com_selo);
+end;
+$$;
+
+revoke execute on function public.obras_marcar_faturada(uuid[], text, text, text, date, text) from public, anon, authenticated;
+grant execute on function public.obras_marcar_faturada(uuid[], text, text, text, date, text) to service_role;
+
+-- ============================================================
+-- 6. Desmarca (NFS-e cancelada no Omie; spec §5.2 c). Corpo de partida:
+--    sdd-sql-obras-spot-financeiro.sql §7.
+--    OBRA: só obra em `faturado` com ESTA NFS-e (igual a hoje).
+--    SPOT: obra em `faturado`, `pendFat`, etapa antes de pendFat ou cancelada, com a NFS-e EM
+--    QUALQUER POSIÇÃO da lista. Antes de pendFat e cancelada: só a lista muda (etapa e marcos
+--    intactos). Nada aqui mexe no valor (o valor ajustado pela nota não volta sozinho).
+-- ============================================================
+create or replace function public.obras_desmarcar_faturada(p_obras uuid[], p_nfse text, p_quem text)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+-- faturada-antes-da-etapa (sdd-sql-obras-faturada-antes-da-etapa.sql, seção 6)
+declare
+  v_id uuid;
+  v_antes public.obras_obra;
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_quando timestamptz := now();
+  v_nfse text := btrim(p_nfse);
+  v_motivo text;
+  v_spot boolean;
+  v_lista text;
+  v_alvo bigint;
+  v_faturado bigint;
+  v_marcadas jsonb := '[]'::jsonb;
+  v_puladas jsonb := '[]'::jsonb;
+begin
+  if nullif(v_nfse, '') is null or nullif(btrim(p_quem), '') is null then
+    raise exception 'obras_desmarcar_faturada: NFS-e e quem são obrigatórios' using errcode = '22023';
+  end if;
+
+  foreach v_id in array coalesce(p_obras, '{}'::uuid[]) loop
+    select * into v_antes from public.obras_obra o where o.id = v_id for update;
+    v_spot := found and v_antes.modalidade = 'spot';
+    if not found
+       or (v_spot is not true
+           and (v_antes.etapa is distinct from 'faturado' or v_antes.fat_nfse is distinct from v_nfse))
+       or (v_spot
+           and ((v_antes.etapa in ('faturado', 'pendFat',
+                                   'definir', 'levantamento', 'andamento', 'paralisado',
+                                   'relatorio', 'aprovarOS', 'fecharOS', 'cancelado')) is not true
+                or (v_nfse = any (select btrim(x) from unnest(string_to_array(v_antes.fat_nfse, ',')) x)) is not true)) then
+      v_puladas := v_puladas || jsonb_build_object('id', v_id, 'etapa', v_antes.etapa);
+      continue;
+    end if;
+    v_motivo := concat_ws(' · ', 'NFS-e ' || v_nfse || ' cancelada no Omie',
+                          'Pedido ' || v_antes.fat_pedido, 'Folha(s) ' || v_antes.fat_folhas);
+
+    if v_spot then
+      -- A lista sem esta NFS-e (ordem mantida; vazia vira NULL).
+      v_lista := nullif(array_to_string(array(
+                   select btrim(x.v)
+                     from unnest(string_to_array(v_antes.fat_nfse, ',')) with ordinality as x(v, i)
+                    where btrim(x.v) <> v_nfse and btrim(x.v) <> ''
+                    order by x.i), ', '), '');
+
+      -- Faturada antes da etapa (ou cancelada com nota): só a lista muda, como a parcial.
+      -- Etapa, desde_etapa, marcos e valor ficam como estão.
+      if v_antes.etapa in ('definir', 'levantamento', 'andamento', 'paralisado',
+                           'relatorio', 'aprovarOS', 'fecharOS', 'cancelado') then
+        update public.obras_obra o set
+          atualizacao = v_hoje,
+          fat_nfse = v_lista,
+          fat_pedido = case when v_lista is null then null else o.fat_pedido end,
+          fat_folhas = case when v_lista is null then null else o.fat_folhas end
+        where o.id = v_id;
+
+        insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+        values (v_id, 'Esteira', 'nota antes da etapa', 'NFS-e ' || v_nfse, null,
+                v_motivo, btrim(p_quem), v_quando);
+
+        v_marcadas := v_marcadas || to_jsonb(v_id);
+        continue;
+      end if;
+
+      v_faturado := public.obras_spot_faturado_centavos(v_id);
+      v_alvo := round(v_antes.valor * 100)::bigint;
+
+      -- pendFat parcial, ou faturado que continua coberto: só a lista muda.
+      if v_antes.etapa = 'pendFat' or (v_alvo is not null and v_faturado >= v_alvo) then
+        update public.obras_obra o set
+          atualizacao = v_hoje,
+          fat_nfse = v_lista,
+          fat_pedido = case when v_lista is null then null else o.fat_pedido end,
+          fat_folhas = case when v_lista is null then null else o.fat_folhas end
+        where o.id = v_id;
+
+        insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+        values (v_id, 'Esteira', 'faturamento parcial', null,
+                case when v_alvo is null then public.obras_reais_txt(v_faturado)
+                     else public.obras_reais_txt(v_faturado) || ' de ' || public.obras_reais_txt(v_alvo) end,
+                v_motivo, btrim(p_quem), v_quando);
+
+        v_marcadas := v_marcadas || to_jsonb(v_id);
+        continue;
+      end if;
+    end if;
+
+    -- Nova etapa pendFat: marco do passo pendFat (marco_liberou_fat) e marco_faturou
+    -- viram nulos (índice >= N); os anteriores ficam. SPOT guarda as notas que sobraram.
+    update public.obras_obra o set
+      etapa = 'pendFat',
+      desde_etapa = v_hoje,
+      atualizacao = v_hoje,
+      etapa_por = btrim(p_quem),
+      etapa_em = v_quando,
+      marco_liberou_fat = null,
+      marco_faturou = null,
+      fat_nfse = case when v_spot then v_lista end,
+      fat_pedido = case when v_spot and v_lista is not null then o.fat_pedido end,
+      fat_folhas = case when v_spot and v_lista is not null then o.fat_folhas end
+    where o.id = v_id;
+
+    insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+    select v_id, 'Esteira', x.campo, x.de, x.para, v_motivo, btrim(p_quem), v_quando
+      from (values
+        ('etapa', 'Faturado', 'Pendente faturamento'),
+        ('marco_liberou_fat', to_char(v_antes.marco_liberou_fat, 'DD/MM/YYYY'), null),
+        ('marco_faturou', to_char(v_antes.marco_faturou, 'DD/MM/YYYY'), null)
+      ) as x(campo, de, para)
+     where x.de is distinct from x.para;
+
+    v_marcadas := v_marcadas || to_jsonb(v_id);
+  end loop;
+
+  return jsonb_build_object('marcadas', v_marcadas, 'puladas', v_puladas);
+end;
+$$;
+
+revoke execute on function public.obras_desmarcar_faturada(uuid[], text, text) from public, anon, authenticated;
+grant execute on function public.obras_desmarcar_faturada(uuid[], text, text) to service_role;
 
 commit;
