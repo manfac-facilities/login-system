@@ -28,3 +28,10 @@ desk (DPSP) ou o e-mail da analista (D1000) trazer a real; alternativas B (data 
 definitiva) descartadas.)_
 
 **5.** pode seguir
+
+_(Claude: o revisor da spec perguntou o que fazer quando a nota é MAIOR que o valor da OS. Hoje ela vira Faturado e
+ninguém decide a diferença: 1226-007971 (nota R$ 715,96 × OS R$ 607,12), 1226-007970, 1226-007967 esta semana; vai
+acontecer com a 1226-005600 (R$ 624,15 × R$ 397,12). Opções: a) vira Faturado e a diferença vai para uma lista; b) segura
+em Pend. faturamento até alguém corrigir ou aceitar.)_
+
+**6.** vira faturado e altera o valor da OS para o valor faturado, seria bom ter um comentario só pra alguem dar "check" e confirmar no caso essa pessoa seria o gabriel ou qualquer outro, mas o alerta fica para o gabriel naquela tela dele

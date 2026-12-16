@@ -192,7 +192,7 @@ section{padding-bottom:56px}
 <div class="rule"><h3>Em Pend. aprovação, a nota vale como aprovação</h3><p>O cliente não é cobrado pela aprovação e a vez passa para o COP fechar a OS. A data da aprovação fica a confirmar até a conferência do desk (DPSP) ou o e-mail da analista (D1000) trazer a real.</p></div>
 <div class="rule"><h3>Cancelada com nota é alerta</h3><p>O hub não reabre nem fatura OS cancelada sozinho. Ela aparece em vermelho até alguém decidir.</p></div>
 <div class="rule"><h3>Com selo, o cliente não é cobrado</h3><p>O Ciclo do cliente tira do extrato e do "parado" o dinheiro que já tem nota.</p></div>
-<div class="rule"><h3>Diferença de valor é sua</h3><p>Nota maior ou menor que a OS ganha um aviso, e o hub não decide qual está certo. Se alguém corrige o valor da OS para bater, ela vira Faturado na hora. Hoje 5 OS estão presas assim.</p></div>
+<div class="rule"><h3>Nota maior muda o valor; nota menor espera você</h3><p>Nota maior: a OS vira Faturado com o valor da nota, o valor antigo fica no histórico e o ajuste vai para a Fila do Gabriel para alguém dar o check. Nota menor fica "em parte" até você decidir; se alguém corrige o valor para bater, vira Faturado na hora.</p></div>
 </div>
 </section>
 
@@ -251,6 +251,8 @@ section{padding-bottom:56px}
 <div class="box"><h3>Já faturadas, esperando a etapa <span>17 OS · R$ 86.410,86</span></h3><div id="esperando"></div></div>
 <div class="box"><h3>Faturadas em parte <span>você decide a diferença</span></h3><div id="parte"></div></div>
 <div class="box red"><h3>Canceladas com nota <span>alguém precisa decidir</span></h3><div id="canc"></div></div>
+<div class="box" style="border-color:var(--or)"><h3>Fila do Gabriel · Valor ajustado pela nota, conferir <span id="ajN"></span></h3><div id="ajustes"></div></div>
+<p class="note">Na Fila do Gabriel. Qualquer pessoa com acesso ao Gestão de Obras pode dar o check. Estas 12 são as OS que viraram Faturado em dezembro com nota maior que o valor: entram com a carga inicial, se você aprovar.</p>
 <p class="note">O quadro "Para olhar" de hoje já mostra parte disso, mas só a partir de Relatório de entrega, e o dinheiro dessas OS continua somado como "parado". As 5 em Em andamento não aparecem lá hoje.</p>
 </section>
 
@@ -342,6 +344,7 @@ const EXS=[
  {id:'a',t:'0926-016196 · Em andamento',os:'0926-016196',l:'DP BARRA PENINSULA',e:'andamento',v:30148.15,nv:30148.15,nf:'1831',d:'11/12'},
  {id:'b',t:'1226-006604 · Pend. aprovação',os:'1226-006604',l:'DP SAO GONCALO 3',e:'aprovarOS',v:397.12,nv:397.12,nf:'1897',d:'14/12'},
  {id:'c',t:'0726-018280 · nota menor que a OS',os:'0726-018280',l:'DP SANTA ROSA',e:'fecharOS',v:574.96,nv:461.96,nf:'1798',d:'11/12'},
+ {id:'e',t:'1226-005600 · nota maior que a OS',os:'1226-005600',l:'DP BOTAFOGO 3',e:'aprovarOS',v:397.12,nv:624.15,nf:'1925',d:'14/12'},
  {id:'d',t:'0826-005453 · cancelada',os:'0826-005453',l:'DP LUCIO COSTA',e:'cancelado',v:619,nv:619,nf:'1710',d:'10/12'}
 ];
 let ex=EXS[0],et=ex.e,val=ex.v;
@@ -359,6 +362,7 @@ const desenhar=()=>{
  const m=document.getElementById('msg');const andar=document.getElementById('andar');const cor=document.getElementById('corrigir');
  cor.hidden=true;andar.disabled=false;
  if(et==='cancelado'){m.innerHTML='<b>'+ex.os+' foi cancelada em 30/11 e a nota '+ex.nf+' saiu em 10/12.</b> O hub não reabre nem fatura sozinho. Fica em vermelho no Ciclo até alguém decidir entre reabrir a OS ou cancelar a nota.';andar.disabled=true;return}
+ if(et==='faturado'&&ex.nv>val+0.001){m.innerHTML='<b>Faturado, e o valor da OS passou de '+brl(val)+' para '+brl(ex.nv)+', o valor da nota.</b> O valor antigo fica no histórico e o ajuste aparece na Fila do Gabriel para alguém dar o check.';andar.disabled=true;return}
  if(et==='faturado'){m.innerHTML='<b>Faturado.</b> Passou sozinha, na hora em que chegou em Pendente faturamento, com a data da nota ('+ex.d+'). O selo sai porque não falta mais nada.';andar.disabled=true;return}
  if(et==='pendFat'){m.innerHTML='<b>Chegou em Pendente faturamento, mas a nota cobre '+brl(ex.nv)+' de '+brl(val)+'.</b> Fica aqui com o selo "Faturada em parte". Você decide: emitir nota do resto ou corrigir o valor da OS.';cor.hidden=false;andar.disabled=true;return}
  if(et==='aprovarOS'){m.innerHTML='<b>Continua em Pend. aprovação, com o selo, e a nota vale como aprovação.</b> A vez passa para o COP fechar a OS, e o cliente não é cobrado pela aprovação. A data fica "a confirmar": a conferência do desk traz a real e anda a OS para Fechar OS, como já faz hoje.';return}
@@ -418,6 +422,16 @@ const grupo=(k,who,cls,txt)=>{const l=OS.filter(o=>o.e===k);return '<div class="
 document.getElementById('esperando').innerHTML=grupo('andamento','COP','cop','executar')+grupo('aprovarOS','COP','cop','fechar a OS · aprovadas pela nota, data da aprovação a confirmar')+grupo('fecharOS','COP','cop','fechar a OS no sistema do cliente');
 document.getElementById('parte').innerHTML=OS.filter(o=>o.e==='pendFat').map(o=>'<div class="li"><span class="mono">'+o.os+'</span> '+esc(o.l)+' '+selo(o)+'<span class="what">OS '+brl(o.v)+' · nota '+brl(o.nv)+'</span></div>').join('');
 document.getElementById('canc').innerHTML=OS.filter(o=>o.e==='cancelado').map(o=>'<div class="li"><span class="mono">'+o.os+'</span> '+esc(o.l)+' '+selo(o)+'<span class="what">cancelada em '+o.quando+' · nota de '+o.d+'</span></div>').join('');
+
+const AJ=[['1226-005400','DP COPACABANA 9',352.12,615.04,'1956','15/12'],['1226-007966','DP ARARUAMA',727.12,835.96,'1957','15/12'],['1226-007967','DP ARARUAMA 2',682.12,790.96,'1949','15/12'],['1226-007968','DP ARARUAMA 3',772.12,880.96,'1943','15/12'],['1226-007969','DP BACAXA 2',682.12,790.96,'1936','15/12'],['1226-007970','DP CABO FRIO 2',717.12,825.96,'1953','15/12'],['1226-007971','DP SAQUAREMA ITAUNA',607.12,715.96,'1940','15/12'],['0726-018452','DP ICARAI 11',692.12,800.96,'1891','14/12'],['0826-004044','DP BOTAFOGO 1',1293.54,1362.52,'1815','11/12'],['2735992','TMO-111 (D1000)',1001.56,1101.56,'1863','11/12'],['3246329','DML-7 (D1000)',913.60,913.90,'1868','11/12'],['3344434','TMO-188 (D1000)',1600.00,1602.27,'1848','11/12']];
+const feitos=new Set();
+const ajustes=()=>{
+ const pend=AJ.filter(a=>!feitos.has(a[0]));
+ document.getElementById('ajN').textContent=pend.length+' a conferir';
+ document.getElementById('ajustes').innerHTML=AJ.map(a=>'<div class="li"><span class="mono">'+a[0]+'</span> '+esc(a[1])+' <span class="num">'+brl(a[2])+' → <b>'+brl(a[3])+'</b></span> <span class="mut sm">pela NF '+a[4]+' · '+a[5]+'</span><span class="what">'+(feitos.has(a[0])?'conferido por você agora':'<button class="btn" type="button" data-aj="'+a[0]+'" style="min-height:36px;padding:4px 12px">Conferido</button>')+'</span></div>').join('');
+};
+document.getElementById('ajustes').addEventListener('click',ev=>{const b=ev.target.closest('[data-aj]');if(!b)return;feitos.add(b.dataset.aj);ajustes()});
+ajustes();
 
 // PROGRAMAÇÃO
 document.getElementById('prog').innerHTML=OS.filter(o=>o.e==='andamento').map(o=>'<div class="oc"><div><div class="t"><span class="mono">'+o.os+'</span> · '+esc(o.l)+'</div><div class="s">DPSP · início planejado '+o.ini+'</div></div><div class="row">'+pill('andamento')+selo(o)+'</div></div>').join('');

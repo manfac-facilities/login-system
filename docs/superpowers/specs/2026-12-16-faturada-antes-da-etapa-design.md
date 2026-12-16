@@ -1,7 +1,7 @@
 # OS faturada antes da etapa: o selo ao lado da etapa — design
 
 **Data:** 16/12/2026 · **Pedido:** Jose Guilherme · **Mockup aprovado:** `docs/obras/mockups/2026-12-16-mockup-faturada-antes-da-etapa.html`
-(publicado em https://claude.ai/artifact/LaofgiYbySiK6eshMwhG6Y, versão 3) · **Material do cliente (literal):**
+(publicado em https://claude.ai/artifact/LaofgiYbySiK6eshMwhG6Y, versão 4) · **Material do cliente (literal):**
 `docs/cliente/2026-12-16-faturada-antes-da-etapa.md`
 
 Território: **dinheiro** (faturamento, Financeiro) e **escrita em dado de cliente** (`obras_obra`). Toda dúvida falha
@@ -35,7 +35,8 @@ etapa; quando a OS chega em `pendFat` e a nota cobre o valor, ela vira Faturado 
     nada reavalia (`1226-007495`, `1126-018576`, `1126-018559`, `1126-018563`, `1126-018684`), e 2 com diferença real
     (`0726-018280` nota R$ 461,96 × OS R$ 574,96; `0826-008756` R$ 918,51 × R$ 918,52);
   - 2 canceladas com nota (`3199171` D1000, `0826-005453` DPSP).
-- Uma OS com nota maior que o valor do hub: `1226-005600` (nota R$ 624,15 × OS R$ 397,12).
+- Uma OS com nota maior que o valor do hub: `1226-005600` (nota R$ 624,15 × OS R$ 397,12). E 12 OS SPOT viraram Faturado
+  em dezembro com nota maior que o valor, sem ninguém decidir a diferença (total R$ 1.196,35).
 - A repescagem do Financeiro (`lib/faturamento/repositorio-entrega.ts`, 120 dias) tenta de novo a cada ~5 min as OS que
   chegaram em `pendFat`, mas pula as que já têm a NFS-e em `fat_nfse`, que é exatamente o caso das parciais.
 - O Ciclo do cliente já tira da cobrança as OS com nota fora de `pendFat` (`estaPulada` em `app/obras/ciclo/_lib/vez.ts`)
@@ -53,13 +54,15 @@ etapa; quando a OS chega em `pendFat` e a nota cobre o valor, ela vira Faturado 
 3. OS em `pendFat` com nota que cobre o valor vira Faturado na hora, por qualquer caminho que a leve a `pendFat` ou que
    corrija o valor.
 4. O Ciclo não cobra nem soma como "parado" o dinheiro que já tem nota.
-5. Cancelada com nota e diferença de valor viram aviso para uma pessoa decidir.
+5. Cancelada com nota e nota menor que a OS viram aviso para uma pessoa decidir.
+6. Nota maior que a OS: a OS vira Faturado com o valor da nota, e alguém confere com um "check" na Fila do Gabriel
+   (mensagem 6).
 
 **Não objetivos**
 - Modalidade OBRA (`modalidade = 'obra'`): continua exatamente como hoje (sem selo, sem regra automática).
 - Corrigir as 3 OS marcadas Faturado sem execução (Petrópolis 5, Petrópolis 2, `3337153`): é uma correção de dados
   separada, OS por OS, com o ok do Jose depois de conferir a execução no Field (§7).
-- Decidir diferenças de valor entre nota e OS: quem decide é o Jose (regra dele).
+- Decidir sozinho a nota menor que a OS (faturada em parte): quem decide é o Jose.
 - Painel gerencial e e-mail das 08:01: ficam como estão nesta entrega.
 - Desligar a repescagem do Financeiro: fica como está (§5.5).
 
@@ -69,6 +72,7 @@ etapa; quando a OS chega em `pendFat` e a nota cobre o valor, ela vira Faturado 
 - Gravar a data da nota como data de aprovação.
 - Uma leitura que falha virar zero, "sem nota" ou "coberta".
 - A equipe de campo deixar de ver uma OS faturada que ainda não foi executada (Programação, Agenda, Quadro).
+- O valor de uma OS mudar sem o valor anterior no histórico e sem aparecer para conferência.
 
 ## 4. Caminhos considerados
 
@@ -93,7 +97,8 @@ mente para sempre).
   - `Faturada · NF 1831`: a soma cobre o valor (ou a OS não tem valor), etapa ≠ Faturado e ≠ cancelada.
   - `Faturada em parte · falta R$ 113,00`: soma < `round(valor × 100)`.
   - `Cancelada com nota · NF 1710`: etapa `cancelado`. Vermelho.
-  - aviso `nota maior: R$ 624,15`: soma > `round(valor × 100)`. Ao lado do selo, não no lugar dele.
+  - aviso `nota maior: R$ 624,15`: soma > `round(valor × 100)`. Ao lado do selo, não no lugar dele. Some quando a OS
+    vira Faturado, porque aí o valor passa a ser o da nota (§5.2 f).
 - **"Faturadas com pendência"** = selo cheio ou em parte, fora de Faturado e de cancelada. Hoje seriam 19 (17 cheias +
   2 em parte), depois que as 5 cobertas em `pendFat` virarem Faturado.
 
@@ -123,7 +128,11 @@ Tudo num SQL novo `sdd-sql-obras-faturada-antes-da-etapa.sql`, idempotente, com 
 - Faz a mesma escrita do caminho cheio de `obras_marcar_faturada`: etapa `faturado`; `marco_relatorio`,
   `marco_fechou_os`, `marco_liberou_fat` e `marco_exec_fim` = `coalesce(…, hoje)`; `marco_faturou` e `desde_etapa` =
   data da nota mais recente que entra na soma (dia de `autorizada_em` em São Paulo; para nota externa, `emitida_em`);
-  `etapa_por` = `financeiro@hub` (o mesmo nome que o Financeiro usa). Histórico no mesmo formato de
+  `etapa_por` = `financeiro@hub` (o mesmo nome que o Financeiro usa). A data da nota em `marco_faturou` é o que a
+  repescagem do Financeiro já faz hoje com OS que chegam em `pendFat` depois da nota (`lib/faturamento/entregar.ts:145`
+  passa `autorizadaEm`). Os efeitos nos relatórios, que já existem hoje para as repescadas, continuam: o SLA "Pendente
+  faturamento → NF" do painel pode dar dias negativos e o e-mail da diretoria de sexta não conta na semana uma OS cuja
+  nota é de semana anterior. Registrar em `docs/DIVIDAS.md`; não muda nesta entrega. Histórico no mesmo formato de
   `obras_marcar_faturada` (linha `etapa` "Pendente faturamento → Faturado" e uma por marco que mudou), com motivo
   "NFS-e 1831 já emitida (faturada antes da etapa)".
 - Disparada por:
@@ -133,8 +142,12 @@ Tudo num SQL novo `sdd-sql-obras-faturada-antes-da-etapa.sql`, idempotente, com 
     olhar o estado final da OS;
   - gatilho em `obras_nota_externa` depois de `insert` (a nota de fora passa a reavaliar; hoje não reavalia).
 - Pega todos os caminhos que levam a `pendFat`: ficha, quadro, conferência do ciclo (desk "Resolvido"),
-  `obras_enviar_para_faturamento`, correção de valor. Erro inesperado dentro da regra derruba a transação (a troca de
-  etapa não acontece e a pessoa vê o erro); "não cobre" não é erro, a regra simplesmente não age.
+  `obras_enviar_para_faturamento`, correção de valor. "Não cobre" não é erro: a regra simplesmente não age.
+- **A regra nunca derruba a transação de quem chamou.** Como roda no fim da transação, fora dos blocos por OS de
+  `obras_ciclo_aplicar_conferencia`, um erro ali desfaria a conferência inteira (contra a regra "uma OS que falha não
+  desfaz as outras"). Então: erro inesperado dentro da regra é capturado, a OS fica como estava (em `pendFat`, falha
+  fechada), e o erro fica visível: linha de histórico "Faturado automático não aplicado: <erro>" e aviso no Ciclo (§5.4,
+  "nota cobre o valor, mas a OS não virou Faturado").
 
 **c. `obras_desmarcar_faturada`** (nota cancelada ou devolvida): no SPOT, tira a NFS-e de `fat_nfse` também nas etapas
 antes de `pendFat` e na cancelada (hoje só em Faturado/`pendFat`), grava a linha de histórico e não muda etapa. Faturado
@@ -146,7 +159,25 @@ que deixa de ser coberto volta para `pendFat`, como hoje.
 depois do SQL e da verificação): para cada OS SPOT com nota viva fora de Faturado, preenche `fat_nfse` com os números das
 notas que faltam e grava a linha de histórico; depois chama `obras_faturar_se_coberta` nas que estão em `pendFat`.
 Esperado em 16/12: 21 OS ganham o selo (17 cheias, 2 em parte, 2 canceladas) e 5 viram Faturado. O script lista antes e
-depois e para se os números não baterem.
+depois e para se os números não baterem. Com o mesmo ok, as 12 OS SPOT que viraram Faturado em dezembro com nota maior
+que o valor recebem o ajuste de §5.2 f e entram na lista de conferência (a maior diferença é a `1226-005400`, R$ 352,12 →
+R$ 615,04; duas D1000 são de centavos: `3246329` R$ 913,60 → R$ 913,90 e `3344434` R$ 1.600,00 → R$ 1.602,27). A lista
+completa fica no script.
+
+**f. Nota maior que a OS** (mensagem 6: "vira faturado e altera o valor da OS para o valor faturado"). Nos dois caminhos
+que levam uma OS SPOT com valor a Faturado (o caminho cheio de `obras_marcar_faturada` em `pendFat` e a regra de §5.2 b),
+quando a soma das notas passa de `round(valor × 100)`:
+- no mesmo update, `valor` passa a ser a soma (em reais), com linha de histórico (campo `valor`, de → para, motivo
+  "NFS-e 1925 maior que o valor da OS: valor passa a ser o faturado");
+- uma linha na tabela nova `obras_valor_pela_nota`: OS, NFS-e(s), valor antes, valor depois, quando, conferido por,
+  conferido em. Leitura: quem tem acesso ao Obras. Sem policy de escrita para `authenticated`: só as funções gravam;
+- o "check": RPC `obras_conferir_valor_pela_nota(id)`. Qualquer pessoa com acesso ao Obras (`obras_has_access() is not
+  true` recusa; sem e-mail no JWT recusa), grava quem e quando, uma vez só (conferir de novo é recusado com mensagem).
+  Ninguém apaga nem edita a linha;
+- nota cancelada depois do ajuste (`obras_desmarcar_faturada`) **não** volta o valor sozinha: a linha continua na lista
+  e mostra a situação atual da OS; quem confere decide se corrige o valor na ficha;
+- nota menor continua "Faturada em parte" (§5.1), mesmo por 1 centavo; não há tolerância. OBRA e SPOT sem valor: nada
+  muda.
 
 ### 5.3 Aprovação pela nota (mensagem 4)
 
@@ -160,6 +191,16 @@ Vale para a OS em `aprovarOS`, com nota e sem `aprovacao`:
   quando a OS não tem e a anda para Fechar OS (`regras-dpsp.ts`, `ACEITA_APROVACAO`); D1000 pela fila, que já pede
   `aprovarOS` sem aprovação (`obras_ciclo_registrar_aprovacao`).
 - O SLA "liberação → OS aprovada" do painel só conta quando a data real chega, como hoje.
+- **"Data a confirmar" acompanha a OS** depois de Pend. aprovação, inclusive em Faturado: OS com nota, sem `aprovacao`,
+  em `aprovarOS` ou etapa posterior. Motivo: a fila da D1000 só aceita `aprovarOS`, e a conferência DPSP não grava em OS
+  Faturado (`obras_ciclo_aplicar_conferencia` recusa; `ACEITA_APROVACAO` não tem `faturado`). Caminhos da data:
+  - DPSP: a conferência do desk preenche enquanto a OS não é Faturado (já é assim, também em Fechar OS e `pendFat`). Na
+    conferência, o desk "Resolvido" com aprovação anda a OS e grava a data juntos; sem aprovação no desk, a divergência
+    segura a OS (já é assim);
+  - em qualquer etapa menos cancelada, o bloco Autorização da ficha já aceita a data (fora de `aprovarOS` ele não move a
+    OS, regra R17). A ficha mostra "aprovação: data a confirmar" ao lado do campo;
+  - a Base ganha a opção "Aprovação a confirmar" no filtro "Nota", para achar as que ninguém preencheu.
+  Sem SQL novo para isso: as funções do ciclo e a fila da D1000 não mudam.
 
 ### 5.4 Telas do hub
 
@@ -182,19 +223,31 @@ Obras). Sem a soma (leitura falhou), o selo mostra só "Faturada · NF …" quan
   - `naoFaturadoCentavos` desconta a soma do faturado em qualquer etapa (mínimo zero), não só em `pendFat`;
   - "Para olhar" vira três quadros: **"Já faturadas, esperando a etapa"** (agrupado por quem age: COP executar; COP
     fechar a OS, aprovadas pela nota; COP fechar a OS), **"Faturadas em parte"** ("você decide a diferença") e
-    **"Canceladas com nota"** (vermelho, "alguém precisa decidir");
+    **"Canceladas com nota"** (vermelho, "alguém precisa decidir"), mais a linha "nota cobre o valor, mas a OS não virou
+    Faturado" quando houver (OS em `pendFat` com a soma ≥ valor: só acontece se a regra falhou);
   - para isso o Ciclo lê também as OS SPOT com nota em `definir`, `levantamento`, `andamento`, `paralisado` e
     `cancelado` (hoje só lê de Relatório a `pendFat`);
   - o extrato de cobrança continua sem OS com nota (já é assim).
+- **Fila do Gabriel** (`/obras/ciclo/fila`; mensagem 6: "o alerta fica para o Gabriel naquela tela dele"): seção
+  "Valor ajustado pela nota — conferir", com cada ajuste ainda sem check (OS, loja, "R$ 397,12 → R$ 624,15 pela NF 1925",
+  data) e o botão "Conferido". Depois do check a linha sai da seção. Qualquer pessoa com acesso ao Obras pode dar o
+  check. Leitura que falha mostra "não foi possível ler os ajustes", nunca a seção vazia. Na ficha, a OS ajustada mostra
+  "valor ajustado pela nota em dd/mm · a conferir" ou "· conferido por X em dd/mm".
 
 ### 5.5 Financeiro (repo `manfac-facilities/financeiro`)
 
 - `lib/faturamento/conferir.ts` (antes de emitir): o aviso "fora de pendente faturamento" passa a dizer o que vai
   acontecer ("A nota sai normalmente. A OS fica na etapa em que está com o selo Faturada e vira Faturado quando chegar em
-  Pendente faturamento."). OS **cancelada** ganha aviso próprio, vermelho, com confirmação explícita ("Conferi com o Obras
-  e quero emitir assim mesmo"). Continua sendo confirmação, não bloqueio (decisão de 13/10/2026).
+  Pendente faturamento."). OS **cancelada** ganha texto próprio, em vermelho ("A nota não reabre a OS…"), **dentro da
+  confirmação que já existe** ("Conferi as OS", `obras_divergentes`), sem marca nova no banco. Continua sendo
+  confirmação, não bloqueio (decisão de 13/10/2026). O texto do mockup "Conferi com o Obras e quero emitir assim mesmo"
+  fica como o rótulo dessa mesma confirmação quando há cancelada.
 - `lib/faturamento/repositorio-entrega.ts`: o schema do retorno aceita `com_selo` (opcional, padrão `[]`, como foi feito
-  com `parciais`), e o evento da nota registra "com selo (faturada antes da etapa): 0926-016196 em Em andamento".
+  com `parciais`).
+- **SQL pequeno no Financeiro** (migration numerada em `supabase/hub-install/`): recria só `fin_fat_texto_obras` (de
+  `026_fin_faturamento_entrega.sql`) para o evento da nota registrar "com selo (faturada antes da etapa): 0926-016196 em
+  Em andamento". Sem tabela nem coluna nova. Sem ela, essas OS somem do texto do evento (o histórico do hub continua
+  registrando).
 - `lib/faturamento/tela-envio.ts`: OS com selo não conta como "puladas"/problema; ganha o rótulo "faturada antes da
   etapa — o Gestão de Obras segue".
 - Repescagem: fica como está. Com a regra do hub, as OS cobertas viram Faturado antes de a repescagem passar; ela vira
@@ -202,8 +255,8 @@ Obras). Sem a soma (leitura falhou), o selo mostra só "Faturada · NF …" quan
 
 ### 5.6 Ordem de deploy e convivência
 
-1. SQL do hub (§5.2 a–d) → teste de comportamento com rollback (`docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql`).
-2. App do Financeiro.
+1. SQL do hub (§5.2 a–d e f) → teste de comportamento com rollback (`docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql`).
+2. SQL pequeno do Financeiro (§5.5) e app do Financeiro.
 3. Carga inicial (§5.2 e), com o ok do Jose.
 4. App do hub; merge no master só com o SQL aplicado e verificado.
 
@@ -218,7 +271,9 @@ só no export e na busca da Base).
   mudar etapa, em `puladas`); ir para `pendFat` coberta → Faturado com a data da nota e histórico na ordem certa; ir
   para `pendFat` em parte → fica; corrigir o valor para bater → Faturado; nota externa inserida → reavalia; OBRA →
   igual a hoje; desmarcar em etapa ativa → tira da lista sem mexer na etapa; Faturado que deixa de ser coberto → volta
-  para `pendFat`.
+  para `pendFat`; nota maior em `pendFat` (pelos dois caminhos) → Faturado, valor = soma, histórico com o valor antigo,
+  linha em `obras_valor_pela_nota`; check por quem tem acesso (grava quem/quando), recusado sem acesso, sem e-mail e na
+  segunda vez; nota maior cancelada depois → valor não volta.
 - Testes do app nas funções puras do selo, `vezDaOS`, `naoFaturadoCentavos`, filtros e atalhos.
 - Depois da carga: consulta de §2 repetida, esperando 0 OS com nota cobrindo o valor parada em `pendFat` e as 21 com selo.
 
@@ -238,9 +293,18 @@ só no export e na busca da Base).
 4. `etapa_por` do Faturado automático = `financeiro@hub`, e a data é a da nota mais recente.
 5. A repescagem do Financeiro não é desligada.
 6. Painel gerencial e e-mail das 08:01 ficam como estão.
+7. `marco_faturou` = data da nota, como a repescagem já faz; os efeitos em SLA e e-mail de sexta vão para DIVIDAS.
+8. A regra automática nunca derruba a transação de quem chamou; falha fica visível no histórico e no Ciclo.
+9. "Data a confirmar" acompanha a OS em qualquer etapa depois de Pend. aprovação; preenche-se na ficha ou pela
+   conferência DPSP, sem SQL novo.
+10. Cancelada com nota no Financeiro usa a confirmação "Conferi as OS" que já existe, sem marca nova no banco.
+11. O check do valor ajustado é de qualquer pessoa com acesso ao Obras, uma vez só, sem texto livre.
+12. Nota cancelada depois do ajuste não volta o valor sozinha.
+13. Sem tolerância de centavos: 1 centavo a menos fica "em parte"; 1 centavo a mais ajusta o valor.
+14. SPOT sem valor que vira Faturado continua sem valor (o ajuste é só para nota maior).
 
 ## 9. O que fica para quem constrói
 
 Nomes de funções e componentes, onde ficam as funções puras do selo em cada módulo, o texto exato das linhas de
-histórico (dentro do formato de `app/obras/_lib/historico.ts`), estilo fino (seguir o mockup v3) e a forma de ler a soma
+histórico (dentro do formato de `app/obras/_lib/historico.ts`), estilo fino (seguir o mockup, versão 4) e a forma de ler a soma
 na Base, na ficha e na Programação (sempre por `obras_ciclo_faturado_lote` ou equivalente com a mesma porta de acesso).
