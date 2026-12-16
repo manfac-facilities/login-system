@@ -1,12 +1,13 @@
 -- ============================================================
 -- OBRAS — OS faturada antes da etapa (16/12/2026)
 -- Spec: docs/superpowers/specs/2026-12-16-faturada-antes-da-etapa-design.md §5.2.
--- Plano: docs/superpowers/plans/ (faturada antes da etapa), Tasks 1 (seções 0 a 4) e 2 (seções 5 e 6).
+-- Plano: docs/superpowers/plans/ (faturada antes da etapa), Tasks 1 (seções 0 a 4), 2 (seções 5 e 6)
+-- e 3 (seção 7).
 --
 -- ESTADO: NÃO APLICADO. Rodar à mão no SQL Editor, projeto iyytcavcgukfjnjjrerx, só com o
 -- ok explícito do Jose. Ordem de deploy: spec §5.6 (este SQL antes do app do hub e do Financeiro).
--- O arquivo é montado em etapas: esta parte traz as seções 0 a 6; o que falta da spec §5.2,
--- a verificação pós-commit e o rollback completo entram nas Tasks 3 e 4.
+-- O arquivo é montado em etapas: esta parte traz as seções 0 a 7; a verificação pós-commit e o
+-- rollback completo entram na Task 4.
 --
 -- TERRITÓRIO DE DINHEIRO + AUTORIZAÇÃO (AGENTS.md): toda dúvida falha FECHADA.
 -- Nenhuma escrita, coluna, FK, trigger ou policy em cmp_*, fin_*, frn_*.
@@ -28,11 +29,18 @@
 --      e fica em puladas; no caminho cheio, nota maior que a OS faz o valor passar a ser o faturado.
 --   6. obras_desmarcar_faturada (mesma assinatura): no SPOT, tira a nota da lista também antes
 --      de pendFat e na cancelada, sem mudar etapa nem valor.
+--   7. obras_faturar_se_coberta(obra): SPOT em pendFat cuja soma cobre o valor vira Faturado
+--      sozinha (quem 'financeiro@hub'); nunca derruba quem chamou. Disparada pelo gatilho de
+--      restrição adiado obras_obra_faturar_se_coberta e pelo gatilho obras_nota_externa_reavaliar.
 --
 -- IDEMPOTENTE: create table if not exists, create or replace, drop ... if exists.
 -- ARMADILHAS DO .claude/rules/sql.md: guardas usam `is not true`.
 --
 -- ROLLBACK (só depois de reverter o app; completo na Task 4):
+--   drop trigger obras_obra_faturar_se_coberta on public.obras_obra;
+--   drop trigger obras_nota_externa_reavaliar on public.obras_nota_externa;
+--   drop function public.obras_obra_faturar_se_coberta_gatilho(), public.obras_nota_externa_reavaliar(),
+--     public.obras_faturar_se_coberta(uuid);
 --   obras_marcar_faturada e obras_desmarcar_faturada: recriar com o corpo de
 --     sdd-sql-obras-spot-financeiro.sql (seções 6 e 7), antes dos drops abaixo;
 --   drop function public.obras_conferir_valor_pela_nota(uuid),
@@ -416,7 +424,7 @@ begin
       marco_liberou_fat = coalesce(o.marco_liberou_fat, v_hoje),
       marco_faturou = coalesce(o.marco_faturou, p_data),
       marco_exec_fim = coalesce(o.marco_exec_fim, v_hoje),
-      valor = case when v_spot and v_faturado > v_alvo then v_faturado / 100.0 else o.valor end,
+      valor = case when v_spot and v_faturado > v_alvo then round(v_faturado / 100.0, 2) else o.valor end,
       fat_nfse = case when v_spot then v_lista else v_nfse end,
       fat_pedido = case when v_spot then coalesce(nullif(btrim(p_pedido), ''), o.fat_pedido)
                         else nullif(btrim(p_pedido), '') end,
@@ -441,7 +449,7 @@ begin
 
     -- Valor subiu: linha de histórico (campo valor) e registro para conferência.
     if v_spot and v_faturado > v_alvo then
-      perform public.obras_registrar_valor_pela_nota(v_id, v_antes.valor, v_faturado / 100.0,
+      perform public.obras_registrar_valor_pela_nota(v_id, v_antes.valor, round(v_faturado / 100.0, 2),
                                                      v_lista, btrim(p_quem), v_quando);
     end if;
 
@@ -589,5 +597,154 @@ $$;
 
 revoke execute on function public.obras_desmarcar_faturada(uuid[], text, text) from public, anon, authenticated;
 grant execute on function public.obras_desmarcar_faturada(uuid[], text, text) to service_role;
+
+-- ============================================================
+-- 7. Regra "chegou em Pendente faturamento, vira Faturado" (spec §5.2 b e f)
+--    obras_faturar_se_coberta(obra): SPOT em pendFat com soma das notas > 0 que cobre o valor
+--    (ou valor nulo) vira Faturado, com a mesma escrita do caminho cheio de obras_marcar_faturada:
+--    desde_etapa e marco_faturou = data da nota mais recente da soma; quem = 'financeiro@hub';
+--    nota maior que a OS faz o valor passar a ser o faturado (e grava o ajuste).
+--    NUNCA derruba quem chamou: erro inesperado é capturado, a OS fica em pendFat (falha
+--    fechada) e o histórico ganha a linha 'faturado automático' com o erro.
+--    Disparada por: gatilho de restrição ADIADO em obras_obra (roda no fim da transação, sobre o
+--    estado final da OS, depois da linha da ida para pendFat) e gatilho em obras_nota_externa
+--    depois de insert (a nota de fora passa a reavaliar).
+-- ============================================================
+create or replace function public.obras_faturar_se_coberta(p_obra uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  -- clock_timestamp(), não now(): a regra roda no fim da transação e a linha automática tem de
+  -- ficar DEPOIS da linha da ida para pendFat (o histórico ordena por created_at).
+  v_quando timestamptz := clock_timestamp();
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_quem constant text := 'financeiro@hub';
+  v_antes public.obras_obra;
+  v_depois public.obras_obra;
+  v_soma bigint;
+  v_alvo bigint;
+  v_data date;
+  v_nfs text;
+  v_motivo text;
+begin
+  -- Tudo sai da linha lida aqui, travada: nada de estado de chamada anterior.
+  select * into v_antes from public.obras_obra o where o.id = p_obra for update;
+  if not found
+     or v_antes.modalidade is distinct from 'spot'
+     or v_antes.etapa is distinct from 'pendFat' then
+    return false;
+  end if;
+
+  -- A mesma soma do selo e de obras_marcar_faturada. "Não cobre" não é erro: só não age.
+  v_soma := public.obras_spot_faturado_centavos(p_obra);
+  if (v_soma > 0) is not true then
+    return false;
+  end if;
+  v_alvo := round(v_antes.valor * 100)::bigint;
+  if v_alvo is not null and v_soma < v_alvo then
+    return false;
+  end if;
+
+  -- Data da nota mais recente que entra na soma (dia de autorizada_em em São Paulo; nota
+  -- externa: emitida_em) e os números para o motivo (a lista da OS, se houver).
+  select max(n.data), string_agg(n.nfse, ', ' order by n.data, n.nfse)
+    into v_data, v_nfs
+    from public.obras_spot_notas(p_obra) n;
+  v_nfs := coalesce(nullif(btrim(v_antes.fat_nfse), ''), v_nfs);
+  v_motivo := 'NFS-e ' || v_nfs || ' já emitida (faturada antes da etapa)';
+
+  -- Mesma conta do caminho cheio de obras_marcar_faturada (calcularMarcosDaEsteira).
+  update public.obras_obra o set
+    etapa = 'faturado',
+    desde_etapa = v_data,
+    atualizacao = v_hoje,
+    etapa_por = v_quem,
+    etapa_em = v_quando,
+    marco_relatorio = coalesce(o.marco_relatorio, v_hoje),
+    marco_fechou_os = coalesce(o.marco_fechou_os, v_hoje),
+    marco_liberou_fat = coalesce(o.marco_liberou_fat, v_hoje),
+    marco_faturou = coalesce(o.marco_faturou, v_data),
+    marco_exec_fim = coalesce(o.marco_exec_fim, v_hoje),
+    valor = case when v_alvo is not null and v_soma > v_alvo then round(v_soma / 100.0, 2) else o.valor end
+  where o.id = p_obra
+  returning * into v_depois;
+
+  -- Histórico no formato de obras_marcar_faturada: etapa pelo nome de tela e um marco por linha.
+  insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+  select p_obra, 'Esteira', x.campo, x.de, x.para, v_motivo, v_quem, v_quando
+    from (values
+      ('etapa', 'Pendente faturamento', 'Faturado'),
+      ('marco_relatorio', to_char(v_antes.marco_relatorio, 'DD/MM/YYYY'), to_char(v_depois.marco_relatorio, 'DD/MM/YYYY')),
+      ('marco_fechou_os', to_char(v_antes.marco_fechou_os, 'DD/MM/YYYY'), to_char(v_depois.marco_fechou_os, 'DD/MM/YYYY')),
+      ('marco_liberou_fat', to_char(v_antes.marco_liberou_fat, 'DD/MM/YYYY'), to_char(v_depois.marco_liberou_fat, 'DD/MM/YYYY')),
+      ('marco_faturou', to_char(v_antes.marco_faturou, 'DD/MM/YYYY'), to_char(v_depois.marco_faturou, 'DD/MM/YYYY')),
+      ('marco_exec_fim', to_char(v_antes.marco_exec_fim, 'DD/MM/YYYY'), to_char(v_depois.marco_exec_fim, 'DD/MM/YYYY'))
+    ) as x(campo, de, para)
+   where x.de is distinct from x.para;
+
+  -- Valor subiu: linha de histórico (campo valor) e registro para conferência.
+  if v_alvo is not null and v_soma > v_alvo then
+    perform public.obras_registrar_valor_pela_nota(p_obra, v_antes.valor, round(v_soma / 100.0, 2),
+                                                   v_nfs, v_quem, v_quando);
+  end if;
+
+  return true;
+exception when others then
+  -- O bloco desfez tudo o que fez (a OS continua em pendFat). O erro fica visível no histórico;
+  -- quem chamou segue normalmente.
+  insert into public.obras_historico (obra_id, bloco, campo, de, para, motivo, quem, created_at)
+  values (p_obra, 'Esteira', 'faturado automático', null, 'não aplicado: ' || left(sqlerrm, 200),
+          'chegou em Pendente faturamento com nota que cobre o valor', v_quem, v_quando);
+  return false;
+end;
+$$;
+revoke execute on function public.obras_faturar_se_coberta(uuid) from public, anon, authenticated;
+grant execute on function public.obras_faturar_se_coberta(uuid) to service_role;
+
+-- Os dois gatilhos são security definer porque disparam na sessão de quem grava (ficha, quadro,
+-- admin da nota externa), que não tem execute em obras_faturar_se_coberta. Não levantam erro.
+create or replace function public.obras_obra_faturar_se_coberta_gatilho()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  perform public.obras_faturar_se_coberta(new.id);
+  return null;
+end;
+$$;
+revoke execute on function public.obras_obra_faturar_se_coberta_gatilho() from public, anon, authenticated;
+
+-- Gatilho de restrição não aceita "or replace": drop antes do create (reaplicável).
+drop trigger if exists obras_obra_faturar_se_coberta on public.obras_obra;
+create constraint trigger obras_obra_faturar_se_coberta
+  after update of etapa, valor on public.obras_obra
+  deferrable initially deferred
+  for each row
+  when (new.modalidade = 'spot' and new.etapa = 'pendFat'
+        and (old.etapa is distinct from new.etapa or old.valor is distinct from new.valor))
+  execute function public.obras_obra_faturar_se_coberta_gatilho();
+
+create or replace function public.obras_nota_externa_reavaliar()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  perform public.obras_faturar_se_coberta(new.obra_id);
+  return null;
+end;
+$$;
+revoke execute on function public.obras_nota_externa_reavaliar() from public, anon, authenticated;
+
+drop trigger if exists obras_nota_externa_reavaliar on public.obras_nota_externa;
+create trigger obras_nota_externa_reavaliar
+  after insert on public.obras_nota_externa
+  for each row execute function public.obras_nota_externa_reavaliar();
 
 commit;

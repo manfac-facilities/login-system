@@ -194,4 +194,71 @@ describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seções 5 e 6)', () => {
     const grants = semComentarios.split(`grant execute on function ${assin} to `).slice(1).map((g) => g.slice(0, g.indexOf(';')))
     expect(grants).toEqual(['service_role'])
   })
+
+  it('marcar grava o valor com 2 casas e só ajusta no SPOT com valor', () => {
+    const f = corpo('obras_marcar_faturada')
+    const comparacoes = f.match(/v_faturado > v_alvo/g) ?? []
+    expect(comparacoes.length).toBe(2)
+    expect((f.match(/v_spot and v_faturado > v_alvo/g) ?? []).length).toBe(2)
+    expect(f).toContain('round(v_faturado / 100.0, 2)')
+    // Nenhuma divisão por 100 sem o round de 2 casas.
+    expect((f.match(/v_faturado \/ 100\.0/g) ?? []).length).toBe((f.match(/round\(v_faturado \/ 100\.0, 2\)/g) ?? []).length)
+  })
+})
+
+describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seção 7)', () => {
+  it('a regra é um gatilho de restrição adiado', () => {
+    expect(semComentarios).toContain('create constraint trigger obras_obra_faturar_se_coberta')
+    expect(semComentarios).toContain('deferrable initially deferred')
+    expect(semComentarios).toContain('after update of etapa, valor')
+    expect(semComentarios).toContain("new.etapa = 'pendFat'")
+    expect(semComentarios).toContain("new.modalidade = 'spot'")
+    // Reaplicável: o gatilho de restrição não aceita "or replace".
+    const drop = semComentarios.indexOf('drop trigger if exists obras_obra_faturar_se_coberta on public.obras_obra;')
+    expect(drop).toBeGreaterThan(0)
+    expect(drop).toBeLessThan(semComentarios.indexOf('create constraint trigger obras_obra_faturar_se_coberta'))
+    const g = corpo('obras_obra_faturar_se_coberta_gatilho')
+    expect(g).toContain('obras_faturar_se_coberta(new.id)')
+    expect(g).toContain('return null')
+  })
+
+  it('a regra nunca derruba quem chamou', () => {
+    const f = corpo('obras_faturar_se_coberta')
+    expect(f).toContain('exception when others')
+    expect(f).toContain("'faturado automático'")
+    expect(f).toContain('clock_timestamp()')
+    for (const nome of ['obras_obra_faturar_se_coberta_gatilho', 'obras_nota_externa_reavaliar']) {
+      expect(corpo(nome)).not.toMatch(/raise/i)
+    }
+  })
+
+  it('a regra só age em SPOT coberta', () => {
+    const f = corpo('obras_faturar_se_coberta')
+    expect(f).toContain("'spot'")
+    expect(f).toContain("'pendFat'")
+    expect(f).toContain('v_soma < v_alvo')
+    expect(f).toContain("'financeiro@hub'")
+    expect(f).toMatch(/for update/i)
+    expect(f).toContain('obras_spot_faturado_centavos(p_obra)')
+    expect(f).toContain('obras_registrar_valor_pela_nota')
+    // Valor da nota em reais com 2 casas, nunca a divisão crua.
+    expect(f).toContain('round(v_soma / 100.0, 2)')
+    expect((f.match(/v_soma \/ 100\.0/g) ?? []).length).toBe((f.match(/round\(v_soma \/ 100\.0, 2\)/g) ?? []).length)
+  })
+
+  it('nota externa reavalia', () => {
+    expect(semComentarios).toContain('after insert on public.obras_nota_externa')
+    expect(corpo('obras_nota_externa_reavaliar')).toContain('obras_faturar_se_coberta(new.obra_id)')
+  })
+
+  it('a regra é interna', () => {
+    const f = corpo('obras_faturar_se_coberta')
+    expect(f).toMatch(/returns boolean/i)
+    expect(f).toMatch(/security definer/i)
+    expect(f).toMatch(/set search_path = pg_catalog, public/i)
+    const assin = 'public.obras_faturar_se_coberta(uuid)'
+    expect(semComentarios).toContain(`revoke execute on function ${assin} from public, anon, authenticated;`)
+    const grants = semComentarios.split(`grant execute on function ${assin} to `).slice(1).map((g) => g.slice(0, g.indexOf(';')))
+    expect(grants).toEqual(['service_role'])
+  })
 })
