@@ -126,6 +126,52 @@ export async function lerOsComNotaForaDoCiclo(sb: SupabaseClient): Promise<Resul
   }
 }
 
+export type AjusteValor = {
+  id: string
+  obraId: string
+  os: string | null
+  loja: string | null
+  valorAntes: number
+  valorDepois: number
+  nfse: string
+  ajustadoEm: string
+}
+
+type LinhaAjuste = {
+  id: string
+  obra_id: string
+  nfse: string
+  valor_antes: number | string
+  valor_depois: number | string
+  ajustado_em: string
+  obras_obra: { os: string | null; loja: string | null } | { os: string | null; loja: string | null }[] | null
+}
+
+/** Ajustes de valor pela nota ainda não conferidos, do mais antigo para o mais novo. */
+export async function lerAjustesValorAConferir(sb: SupabaseClient): Promise<Resultado<AjusteValor[]>> {
+  const { data, error } = await sb
+    .from('obras_valor_pela_nota')
+    .select('id, obra_id, nfse, valor_antes, valor_depois, ajustado_em, obras_obra(os, loja)')
+    .is('conferido_em', null)
+    .order('ajustado_em', { ascending: true })
+  if (error) return { error: `Falha ao ler os ajustes de valor: ${error.message}` }
+  return {
+    data: ((data ?? []) as unknown as LinhaAjuste[]).map((l) => {
+      const ob = Array.isArray(l.obras_obra) ? l.obras_obra[0] : l.obras_obra
+      return {
+        id: l.id,
+        obraId: l.obra_id,
+        os: ob?.os ?? null,
+        loja: ob?.loja ?? null,
+        valorAntes: Number(l.valor_antes),
+        valorDepois: Number(l.valor_depois),
+        nfse: l.nfse,
+        ajustadoEm: l.ajustado_em,
+      }
+    }),
+  }
+}
+
 export async function lerUltimasConferencias(sb: SupabaseClient): Promise<Resultado<UltimaConferencia[]>> {
   const [conf, cli] = await Promise.all([
     sb.from('obras_ciclo_conferencia').select('cliente, criado_em').order('criado_em', { ascending: false }),

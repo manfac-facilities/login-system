@@ -5,7 +5,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { EstadoVazio } from '../../_ui/primitivos'
-import { contatoDaOS, lerContatos, lerOsDoCiclo, lerUltimaCobrancaPorObra } from '../_lib/leitura'
+import { contatoDaOS, lerAjustesValorAConferir, lerContatos, lerOsDoCiclo, lerUltimaCobrancaPorObra } from '../_lib/leitura'
 import type { FiltrosFila } from '../_lib/painel'
 import { hojeSaoPaulo } from '../_lib/hoje'
 import Fila, { type LinhaFila } from './_fila'
@@ -38,10 +38,11 @@ export default async function FilaPage({
     return <EstadoVazio>Esta tela é de quem é responsável pelas obras</EstadoVazio>
   }
 
-  const [oss, contatos, cobrancas] = await Promise.all([
+  const [oss, contatos, cobrancas, ajustes] = await Promise.all([
     lerOsDoCiclo(supabase),
     lerContatos(supabase),
     lerUltimaCobrancaPorObra(supabase),
+    lerAjustesValorAConferir(supabase),
   ])
   const erro = 'error' in oss ? oss.error : 'error' in contatos ? contatos.error : 'error' in cobrancas ? cobrancas.error : null
   if (erro || !('data' in oss) || !('data' in contatos) || !('data' in cobrancas)) {
@@ -57,5 +58,12 @@ export default async function FilaPage({
     }
   })
 
-  return <Fila linhas={linhas} inicial={inicial} hoje={hojeSaoPaulo()} />
+  return (
+    <Fila
+      linhas={linhas}
+      inicial={inicial}
+      hoje={hojeSaoPaulo()}
+      ajustes={'data' in ajustes ? ajustes.data : { erro: ajustes.error }}
+    />
+  )
 }

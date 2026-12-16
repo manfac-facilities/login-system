@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import Fila, { type LinhaFila } from '../fila/_fila'
 import type { OsCiclo } from '../_lib/tipos'
 
+jest.mock('../fila/_actions', () => ({ conferirValorPelaNotaAction: jest.fn() }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }))
 
 const HOJE = '2026-12-02'
@@ -63,5 +64,30 @@ describe('Fila do Gabriel', () => {
     )
     expect(within(linhaDaOS('OS-PULADA')).getByText('nota emitida, OS fora de pendente faturamento')).toBeInTheDocument()
     expect(within(linhaDaOS('OS-NORMAL')).queryByText(/nota emitida/)).not.toBeInTheDocument()
+  })
+})
+
+describe('seção de ajustes', () => {
+  const ajuste = {
+    id: 'v1', obraId: 'o1', os: 'OS-AJ', loja: 'Loja AJ',
+    valorAntes: 397.12, valorDepois: 624.15, nfse: '0000001925', ajustadoEm: '2026-12-16T12:00:00Z',
+  }
+
+  it('mostra título, a linha com a NF sem zeros e o botão Conferido', () => {
+    render(<Fila linhas={[]} inicial={TODOS} hoje={HOJE} ajustes={[ajuste]} />)
+    expect(screen.getByText('Valor ajustado pela nota — conferir')).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s397,12 → R\$\s624,15 pela NF 1925/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Conferido' })).toBeInTheDocument()
+  })
+
+  it('leitura com erro mostra o aviso, sem derrubar a fila', () => {
+    render(<Fila linhas={[]} inicial={TODOS} hoje={HOJE} ajustes={{ erro: 'x' }} />)
+    expect(screen.getByText('Não foi possível ler os ajustes de valor.')).toBeInTheDocument()
+    expect(screen.getByText('Fila do Gabriel')).toBeInTheDocument()
+  })
+
+  it('lista vazia: a seção não aparece', () => {
+    render(<Fila linhas={[]} inicial={TODOS} hoje={HOJE} ajustes={[]} />)
+    expect(screen.queryByText('Valor ajustado pela nota — conferir')).not.toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { lerOsDoCiclo, lerOsComNotaForaDoCiclo, lerUltimaCobrancaPorObra, contatoDaOS, type Contato } from '../_lib/leitura'
+import { lerAjustesValorAConferir, lerOsDoCiclo, lerOsComNotaForaDoCiclo, lerUltimaCobrancaPorObra, contatoDaOS, type Contato } from '../_lib/leitura'
 import type { OsCiclo } from '../_lib/tipos'
 
 type R = { data: unknown; error: { message: string } | null }
@@ -9,7 +9,7 @@ function fake(tabelas: Record<string, R>, rpc: R = { data: [], error: null }) {
   const sb = {
     from(t: string) {
       const q: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'not', 'order', 'range', 'limit']) {
+      for (const m of ['select', 'eq', 'in', 'not', 'is', 'order', 'range', 'limit']) {
         q[m] = (...a: unknown[]) => {
           ;(filtros[t] ??= []).push([m, ...a])
           return q
@@ -133,5 +133,36 @@ describe('lerUltimaCobrancaPorObra', () => {
     const r = await lerUltimaCobrancaPorObra(sb)
     expect('data' in r && r.data.get('a')).toBe('2026-11-25T10:00:00Z')
     expect('data' in r && r.data.get('b')).toBe('2026-11-20T10:00:00Z')
+  })
+})
+
+describe('lerAjustesValorAConferir', () => {
+  const ajuste = {
+    id: 'v1',
+    obra_id: 'a',
+    nfse: '0000001925',
+    valor_antes: '397.12',
+    valor_depois: '624.15',
+    ajustado_em: '2026-12-16T12:00:00Z',
+    obras_obra: { os: 'OS-9', loja: 'Loja 9' },
+  }
+
+  it('lê os ajustes a conferir', async () => {
+    const f = fake({ obras_valor_pela_nota: { data: [ajuste], error: null } })
+    const r = await lerAjustesValorAConferir(f.sb)
+    expect(r).toEqual({
+      data: [
+        { id: 'v1', obraId: 'a', os: 'OS-9', loja: 'Loja 9', valorAntes: 397.12, valorDepois: 624.15, nfse: '0000001925', ajustadoEm: '2026-12-16T12:00:00Z' },
+      ],
+    })
+    expect(f.filtros.obras_valor_pela_nota).toEqual(
+      expect.arrayContaining([['is', 'conferido_em', null], ['order', 'ajustado_em', { ascending: true }]]),
+    )
+  })
+
+  it('erro de leitura devolve { error }', async () => {
+    const f = fake({ obras_valor_pela_nota: { data: null, error: { message: 'boom' } } })
+    const r = await lerAjustesValorAConferir(f.sb)
+    expect(r).toEqual({ error: expect.stringContaining('boom') })
   })
 })

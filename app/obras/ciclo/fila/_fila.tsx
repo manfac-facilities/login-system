@@ -12,6 +12,8 @@ import { diasNaEtapa, faixaDeEspera, filtrarFila, type FiltrosFila } from '../_l
 import { vezDaOS, naoFaturadoCentavos, atualizaPor, estaPulada } from '../_lib/vez'
 import { COR_FAIXA, NOME_ETAPA, brl, dataBR } from '../_lib/formato'
 import { hojeSaoPaulo } from '../_lib/hoje'
+import type { AjusteValor } from '../_lib/leitura'
+import AjustesValor from './_ajustes'
 
 export type LinhaFila = {
   os: OsCiclo
@@ -36,7 +38,17 @@ const GRUPOS: { chave: keyof FiltrosFila; rotulo: string; opcoes: [string, strin
   { chave: 'espera', rotulo: 'Espera', opcoes: [['todas', 'Todas'], ['ate7', 'até 7 d'], ['de8a30', '8 a 30 d'], ['mais30', 'mais de 30 d']] },
 ]
 
-export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; inicial: FiltrosFila; hoje: string }) {
+export default function Fila({
+  linhas,
+  inicial,
+  hoje,
+  ajustes = [],
+}: {
+  linhas: LinhaFila[]
+  inicial: FiltrosFila
+  hoje: string
+  ajustes?: AjusteValor[] | { erro: string }
+}) {
   const [f, setF] = useState<FiltrosFila>(inicial)
 
   const lista = useMemo(() => {
@@ -58,6 +70,8 @@ export default function Fila({ linhas, inicial, hoje }: { linhas: LinhaFila[]; i
           Financeiro.
         </p>
       </div>
+
+      <AjustesValor ajustes={ajustes} />
 
       <div className="flex flex-col gap-2 rounded-lg border border-[#1e3a5f] bg-[#0d2050] p-3">
         {GRUPOS.map((g) => (
