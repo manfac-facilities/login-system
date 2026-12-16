@@ -163,7 +163,7 @@ export const OPCOES_FIELD: { v: FiltroField; t: string }[] = [
 ]
 
 export const OPCOES_NOTA: { v: Exclude<FiltroNota, 'todas'>; t: string }[] = [
-  { v: 'pendencia', t: 'Já faturadas, esperando a etapa' },
+  { v: 'pendencia', t: 'Faturadas com pendência' },
   { v: 'canceladas', t: 'Canceladas com nota' },
   { v: 'aprovacao', t: 'Aprovação a confirmar' },
 ]
@@ -293,6 +293,8 @@ export function filtrar(obras: Obra[], f: Filtros, somas: Somas = null): Obra[] 
  * ativos, para o número do aviso ser o que o "ver canceladas" vai mostrar.
  */
 export function canceladasFora(obras: Obra[], f: Filtros, somas: Somas = null): number {
+  // Com Nota = canceladas, elas já estão na lista: nada ficou de fora.
+  if (f.nota === 'canceladas') return 0
   return filtrar(obras, { ...f, etapa: 'cancelado' }, somas).length
 }
 

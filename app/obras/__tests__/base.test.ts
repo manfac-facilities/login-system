@@ -26,6 +26,7 @@ import {
   kpisDaBase,
   opcoesEtapa,
   ordenar,
+  OPCOES_NOTA,
   responsaveisDaBase,
   sufixoDias,
 } from '../base/_regras'
@@ -615,6 +616,14 @@ describe('nota antes da etapa na Base', () => {
     test('aprovacao devolve a aprovarOS sem aprovação', () => {
       const r = filtrar(base, { ...FILTROS_PADRAO, nota: 'aprovacao' }, somas)
       expect(r.map((o) => o.id)).toEqual([aprov.id])
+    })
+    test('canceladasFora é 0 com Nota "canceladas": elas já estão na lista', () => {
+      const f = { ...FILTROS_PADRAO, nota: 'canceladas' as const }
+      expect(filtrar(base, f, somas)).toHaveLength(1)
+      expect(canceladasFora(base, f, somas)).toBe(0)
+    })
+    test('rótulo da opção pendencia', () => {
+      expect(OPCOES_NOTA.find((o) => o.v === 'pendencia')!.t).toBe('Faturadas com pendência')
     })
     test('contarNotas', () => {
       expect(contarNotas(base, somas)).toEqual({ pendencia: 3, canceladas: 1, aprovacao: 1 })
