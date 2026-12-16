@@ -7,7 +7,12 @@
 -- Produção: iyytcavcgukfjnjjrerx. Confirme o ref antes de rodar.
 -- Spec: docs/superpowers/specs/2026-12-16-faturada-antes-da-etapa-design.md §5.2 e (carga) e f (nota maior).
 --
--- Parte A em 16/12/2026: (preenchido depois da revisão)
+-- Parte A em 16/12/2026 (só leitura, pelo MCP, ~15h): A2 = 12 linhas, todas "bate". A1 = 23 OS:
+--   14 "Faturada" (5 Em andamento; 4 Executado - pendente aprovação OS, entre elas a 1226-005600 como
+--   "Faturada (nota maior)": valor R$ 397,12, notas R$ 624,15; 5 Fechar OS), 5 "vira Faturado" (1126-018559,
+--   1126-018563, 1126-018576, 1126-018684, 1226-007495), 2 "Faturada em parte" (0726-018280: R$ 461,96 de
+--   R$ 574,96; 0826-008756: R$ 918,51 de R$ 918,52) e 2 "Cancelada com nota" (0826-005453, 3199171).
+--   Nenhuma nota sem número, nenhuma linha "aborta". A spec mediu 26 de manhã (8 em Fechar OS; hoje 5).
 --
 -- COMO RODAR
 --   PARTE A  só leitura (dois SELECT), roda antes ou depois do SQL. Mostrar ao Jose antes da parte B.
@@ -35,8 +40,8 @@
 --   5. Invariantes antes do commit (aborta se falhar): nenhuma SPOT em Pendente faturamento com nota que
 --      cobre; todo número de nota das SPOT com nota fora de Faturado está na lista; 12 ajustes novos;
 --      nenhuma SPOT Faturado de dezembro com nota maior que o valor sobrou.
---   Depois do commit: contagens (esperado em 16/12: 21 com selo — 17 cheias, 2 em parte, 2 canceladas —,
---   5 viraram Faturado, 12 ajustes). Se a data de aplicação for outra, a parte A daquele dia é a referência.
+--   Depois do commit: contagens (esperado em 16/12, pela parte A das ~15h: 18 com selo — 14 cheias, 2 em parte,
+--   2 canceladas —, 5 viraram Faturado, 16 linhas "nota antes da etapa", 12 ajustes). Se a data de aplicação for outra, a parte A daquele dia é a referência.
 --
 -- RODAR DE NOVO: a guarda do passo 1 aborta ("carga já aplicada"), e a do passo 4 também (as 12 já têm
 -- ajuste e valor = depois). Nada se repete.
@@ -57,10 +62,9 @@
 -- ============================================================
 
 -- A1. OS SPOT com nota viva fora de Faturado, e o que a carga fará com cada uma.
---     Esperado em 16/12/2026: 26 OS — 17 "Faturada" (5 Em andamento, 4 Pend. aprovação, 8 Fechar OS; uma
---     delas, a 1226-005600, aparece como "Faturada (nota maior)"), 5 "vira Faturado" (1226-007495,
---     1126-018576, 1126-018559, 1126-018563, 1126-018684), 2 "Faturada em parte" (0726-018280, 0826-008756)
---     e 2 "Cancelada com nota" (3199171, 0826-005453).
+--     Esperado em 16/12/2026 (parte A das ~15h): 23 OS — 14 "Faturada" (5 Em andamento, 4 Pend. aprovação,
+--     5 Fechar OS; a 1226-005600 aparece como "Faturada (nota maior)"), 5 "vira Faturado", 2 "Faturada em
+--     parte" (0726-018280, 0826-008756) e 2 "Cancelada com nota" (0826-005453, 3199171).
 with notas as (
   -- Mesma regra de obras_spot_notas / obras_spot_faturado_centavos, escrita aqui para a parte A rodar
   -- também antes do SQL: notas vivas de produção do Financeiro (parte nula = total da nota) + externas.
@@ -436,17 +440,17 @@ selo as (
 ),
 r(n, item, quantidade, esperado, invariante) as (values
   (1, 'OS SPOT com selo (nota viva, fora de Faturado)',
-      (select count(*) from selo), 21, false),
+      (select count(*) from selo), 18, false),
   (2, '  cheias (Faturada)',
-      (select count(*) from selo where etapa <> 'cancelado' and (alvo is null or soma >= alvo)), 17, false),
+      (select count(*) from selo where etapa <> 'cancelado' and (alvo is null or soma >= alvo)), 14, false),
   (3, '  em parte (Faturada em parte)',
       (select count(*) from selo where etapa <> 'cancelado' and soma < alvo), 2, false),
   (4, '  canceladas com nota',
       (select count(*) from selo where etapa = 'cancelado'), 2, false),
   (5, 'viraram Faturado na carga (passo 3)',
       (select count(*) from pg_temp.carga_faturada_resultado where passo = 3), 5, false),
-  (6, 'linhas "nota antes da etapa" gravadas (passo 2; sem valor medido em 16/12)',
-      (select count(*) from pg_temp.carga_faturada_resultado where passo = 2 and detalhe like '%com linha "nota antes da etapa"'), null, false),
+  (6, 'linhas "nota antes da etapa" gravadas (passo 2; as pendFat não ganham linha)',
+      (select count(*) from pg_temp.carga_faturada_resultado where passo = 2 and detalhe like '%com linha "nota antes da etapa"'), 16, false),
   (7, 'ajustes de valor pela nota gravados (passo 4), esperando conferência',
       (select count(*) from public.obras_valor_pela_nota v
         where v.conferido_em is null
