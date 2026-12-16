@@ -54,10 +54,11 @@ export function textoDoAjuste(obra: ObraNota, ajuste: AjusteValorFicha | null | 
   if (ajuste === 'erro') {
     return numerosDaNota(obra.fat_nfse ?? null).length > 0 ? '· não foi possível ler o ajuste de valor' : null
   }
+  const base = `· valor ajustado pela nota em ${ddmmSP(ajuste.ajustadoEm)}`
   if (ajuste.conferidoPor) {
-    return `· conferido por ${ajuste.conferidoPor}${ajuste.conferidoEm ? ` em ${ddmmSP(ajuste.conferidoEm)}` : ''}`
+    return `${base} · conferido por ${ajuste.conferidoPor}${ajuste.conferidoEm ? ` em ${ddmmSP(ajuste.conferidoEm)}` : ''}`
   }
-  return `· valor ajustado pela nota em ${ddmmSP(ajuste.ajustadoEm)} · a conferir`
+  return `${base} · a conferir`
 }
 
 const sem0 = (n: string) => n.replace(/^0+(?=\d)/, '')

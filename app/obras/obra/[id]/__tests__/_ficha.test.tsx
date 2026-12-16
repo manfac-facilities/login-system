@@ -493,7 +493,7 @@ describe('Cancelamento na ficha (spec-cancelamento §6.2, §6.3)', () => {
 
 describe('Nota já emitida antes da etapa (SPOT)', () => {
   const comNota = { etapa: 'andamento', fat_nfse: '0000000001831', aprovacao: null } as Partial<ObraRow>
-  const finOk = (faturado: number, falta: number | null = 0) =>
+  const finOk = (faturado: number, falta: number | null = 0, externas: { nfse: string; emitidaEm: string; valorCentavos: number }[] = [], pct = 100) =>
     ({
       ok: true,
       lidoEm: '2026-09-21T12:00:00Z',
@@ -508,9 +508,9 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
           ],
         },
       },
-      resumo: { faturadoCentavos: faturado, foraDoSistema: false, faturadoPct: 100, faltaCentavos: falta, valorCentavos: 2852046, custo: { comprometido: 0, realizado: 0, pago: 0 }, notas: 1, acimaDoValorCentavos: null, margemPrevistaCentavos: null, margemPrevistaPct: null, margemRealizadaCentavos: 0, margemRealizadaPct: null },
+      resumo: { faturadoCentavos: faturado, foraDoSistema: false, faturadoPct: pct, faltaCentavos: falta, valorCentavos: 2852046, custo: { comprometido: 0, realizado: 0, pago: 0 }, notas: 1, acimaDoValorCentavos: null, margemPrevistaCentavos: null, margemPrevistaPct: null, margemRealizadaCentavos: 0, margemRealizadaPct: null },
       locacoes: [],
-      externas: [],
+      externas: externas,
     }) as unknown as NonNullable<React.ComponentProps<typeof Ficha>['financeiro']>
 
   it('OS em andamento com nota mostra o selo e o bloco', () => {
@@ -518,6 +518,23 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
     expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
     expect(screen.getByText('Nota já emitida')).toBeInTheDocument()
     expect(screen.getByText('NF 1831 já emitida')).toBeInTheDocument()
+    const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
+    // 22:30 de 15/12 em São Paulo: a linha mostra 15/12, não 16/12.
+    expect(bloco).toHaveTextContent(/NFS-e 1831 · 15\/12 · R\$\s28\.520,46/)
+    expect(bloco).toHaveTextContent(/Total R\$\s28\.520,46 · 100% do valor · falta R\$\s0,00/)
+  })
+
+  it('nota externa ganha a própria linha e a falta aparece no caso em parte', () => {
+    render(
+      <Ficha
+        {...fichaProps(comNota)}
+        financeiro={finOk(2000000, 852046, [{ nfse: '0000000000735', emitidaEm: '2026-10-05', valorCentavos: 500000 }], 70.1)}
+      />,
+    )
+    const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
+    expect(bloco).toHaveTextContent(/NFS-e 1831 · 15\/12 · R\$\s20\.000,00/)
+    expect(bloco).toHaveTextContent(/NFS-e 735 · 05\/10 · R\$\s5\.000,00/)
+    expect(bloco).toHaveTextContent(/Total R\$\s20\.000,00 · 70,1% do valor · falta R\$\s8\.520,46/)
   })
 
   it('aprovarOS sem aprovação com nota: aprovada pela nota, sem "OS ainda não aprovada"', () => {
@@ -531,7 +548,7 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
     const { rerender } = render(<Ficha {...fichaProps(comNota)} financeiro={finOk(100)} ajusteValor={{ ...base, conferidoPor: null, conferidoEm: null }} />)
     expect(screen.getByText(/valor ajustado pela nota em 15\/12 · a conferir/)).toBeInTheDocument()
     rerender(<Ficha {...fichaProps(comNota)} financeiro={finOk(100)} ajusteValor={{ ...base, conferidoPor: 'gabriel@manfac.com.br', conferidoEm: '2026-12-16T15:00:00Z' }} />)
-    expect(screen.getByText(/conferido por gabriel@manfac\.com\.br em 16\/12/)).toBeInTheDocument()
+    expect(screen.getByText(/· valor ajustado pela nota em 15\/12 · conferido por gabriel@manfac\.com\.br em 16\/12/)).toBeInTheDocument()
     rerender(<Ficha {...fichaProps(comNota)} financeiro={finOk(100)} ajusteValor="erro" />)
     expect(screen.getByText(/não foi possível ler o ajuste de valor/)).toBeInTheDocument()
   })
