@@ -34,9 +34,10 @@ import {
   EtiquetaMauUso,
   EtiquetaOS,
   EtiquetaPrioridade,
+  NotaNaLinha,
   PrazoBarra,
 } from './_etiquetas'
-import { COLS, temAlertaDeAusenciaField, type Ordem } from './_regras'
+import { COLS, temAlertaDeAusenciaField, type Ordem, type Somas } from './_regras'
 
 function seta(ordem: Ordem, col: string) {
   if (ordem.col !== col) return ''
@@ -74,11 +75,13 @@ export default function TabelaBase({
   ordem,
   onOrdenar,
   pessoas,
+  somas,
 }: {
   obras: Obra[]
   ordem: Ordem
   onOrdenar: (col: string) => void
   pessoas?: MapaResp
+  somas: Somas
 }) {
   return (
     <>
@@ -108,6 +111,7 @@ export default function TabelaBase({
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <EtiquetaEtapa obra={o} />
+<NotaNaLinha obra={o} somas={somas} />
               <EtiquetaMauUso obra={o} />
               <EtiquetaPrioridade obra={o} />
               <EtiquetaOS obra={o} />
@@ -182,6 +186,7 @@ export default function TabelaBase({
                 <td className="px-2 py-2">
                   <div className="flex flex-wrap items-center gap-1">
                     <EtiquetaEtapa obra={o} />
+<NotaNaLinha obra={o} somas={somas} />
                     <EtiquetaMauUso obra={o} />
                     <EtiquetaAusenciaField obra={o} />
                   </div>

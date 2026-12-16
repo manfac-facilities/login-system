@@ -25,6 +25,14 @@ import {
   type Fase,
   type Obra,
 } from '../_lib/tipos'
+import {
+  aprovacaoAConfirmar,
+  comPendencia,
+  precisaDaSoma,
+  seloDaNota,
+  type EntradaNota,
+  type SeloNota,
+} from '../_lib/nota-selo'
 
 /* -------------------------------------------------------------------------- */
 /* Cores por etapa                                                            */
@@ -76,6 +84,30 @@ export type FiltroEtapa = string
 export type FiltroOs = 'todas' | 'sim' | 'nao' | 'liberada' | 'semcob'
 export type FiltroMau = 'todas' | 'sim' | 'nao'
 export type FiltroField = 'todas' | 'ausentes'
+export type FiltroNota = 'todas' | 'pendencia' | 'canceladas' | 'aprovacao'
+
+/** Soma do faturado (centavos) por OS; `null` = a leitura da soma falhou. */
+export type Somas = Record<string, number> | null
+
+export type NotaBase = { selo: SeloNota | null; aConfirmar: boolean }
+
+function entradaDaNota(o: Obra): EntradaNota {
+  return { etapa: o.etapa, valor: o.valor, fatNfse: o.fat_nfse ?? null, aprovacao: o.aprovacao }
+}
+
+/** Só as OS que têm nota e precisam da soma entram na chamada em lote. */
+export function idsQuePrecisamDaSoma(obras: Pick<Obra, 'id' | 'etapa' | 'valor' | 'fat_nfse' | 'aprovacao'>[]): string[] {
+  return obras
+    .filter((o) => precisaDaSoma({ etapa: o.etapa, valor: o.valor, fatNfse: o.fat_nfse ?? null, aprovacao: o.aprovacao }))
+    .map((o) => o.id)
+}
+
+/** Leitura que falha (`somas === null`) nunca vira zero: o selo sai só pela lista. */
+export function notaDaBase(o: Obra, somas: Somas): NotaBase {
+  const e = entradaDaNota(o)
+  const soma = !precisaDaSoma(e) ? 0 : somas === null ? null : (somas[o.id] ?? 0)
+  return { selo: seloDaNota(e, soma), aConfirmar: aprovacaoAConfirmar(e, soma) }
+}
 
 export type Filtros = {
   pcm: FiltroPcm
@@ -83,6 +115,7 @@ export type Filtros = {
   os: FiltroOs
   mau: FiltroMau
   field: FiltroField
+  nota: FiltroNota
   /** "Buscar loja ou OS" (spec-busca-base-2026-09-24). Texto livre, cru — normalizado só em `filtrar`. */
   q: string
 }
@@ -93,6 +126,7 @@ export const FILTROS_PADRAO: Filtros = {
   os: 'todas',
   mau: 'todas',
   field: 'todas',
+  nota: 'todas',
   q: '',
 }
 
@@ -126,6 +160,12 @@ export const OPCOES_MAU: { v: FiltroMau; t: string }[] = [
 export const OPCOES_FIELD: { v: FiltroField; t: string }[] = [
   { v: 'todas', t: 'Todas' },
   { v: 'ausentes', t: 'Não estão mais no Field' },
+]
+
+export const OPCOES_NOTA: { v: Exclude<FiltroNota, 'todas'>; t: string }[] = [
+  { v: 'pendencia', t: 'Já faturadas, esperando a etapa' },
+  { v: 'canceladas', t: 'Canceladas com nota' },
+  { v: 'aprovacao', t: 'Aprovação a confirmar' },
 ]
 
 /**
@@ -196,7 +236,7 @@ export function responsaveisDaBase(obras: Pick<Obra, 'pcm'>[]): string[] {
 }
 
 /** `filtradas(mockup:3157)`. Cada filtro é independente dos outros. */
-export function filtrar(obras: Obra[], f: Filtros): Obra[] {
+export function filtrar(obras: Obra[], f: Filtros, somas: Somas = null): Obra[] {
   return obras.filter((o) => {
     if (ocultarObrasAusentesDoField() && temAlertaDeAusenciaField(o)) return false
 
@@ -207,8 +247,8 @@ export function filtrar(obras: Obra[], f: Filtros): Obra[] {
     }
 
     if (f.etapa === 'todas') {
-      // "Todas" esconde as canceladas (spec do cancelamento §7.1).
-      if (cancelada(o)) return false
+      // "Todas" esconde as canceladas (spec do cancelamento §7.1), salvo no filtro Nota "canceladas".
+      if (cancelada(o) && f.nota !== 'canceladas') return false
     } else if (f.etapa === '__fechamento') {
       if (faseDe(o) !== 'fechamento' || encerrada(o)) return false
     } else if (f.etapa === '__pendfat') {
@@ -231,6 +271,13 @@ export function filtrar(obras: Obra[], f: Filtros): Obra[] {
 
     if (f.field === 'ausentes' && !temAlertaDeAusenciaField(o)) return false
 
+    if (f.nota !== 'todas') {
+      const n = notaDaBase(o, somas)
+      if (f.nota === 'pendencia' && !comPendencia(n.selo)) return false
+      if (f.nota === 'canceladas' && n.selo?.tipo !== 'cancelada') return false
+      if (f.nota === 'aprovacao' && !n.aConfirmar) return false
+    }
+
     const q = normalizarBusca(f.q)
     if (q) {
       const achou = [o.loja, o.os, o.descricao, o.fat_nfse, o.fat_pedido, o.fat_folhas].some((campo) => normalizarBusca(campo).includes(q))
@@ -245,8 +292,20 @@ export function filtrar(obras: Obra[], f: Filtros): Obra[] {
  * Quantas canceladas a lista "Todas" deixou de fora — com os OUTROS filtros
  * ativos, para o número do aviso ser o que o "ver canceladas" vai mostrar.
  */
-export function canceladasFora(obras: Obra[], f: Filtros): number {
-  return filtrar(obras, { ...f, etapa: 'cancelado' }).length
+export function canceladasFora(obras: Obra[], f: Filtros, somas: Somas = null): number {
+  return filtrar(obras, { ...f, etapa: 'cancelado' }, somas).length
+}
+
+/** Quantas OS cada opção do filtro Nota mostraria (sobre a lista recebida). */
+export function contarNotas(obras: Obra[], somas: Somas): Record<Exclude<FiltroNota, 'todas'>, number> {
+  const c = { pendencia: 0, canceladas: 0, aprovacao: 0 }
+  for (const o of obras) {
+    const n = notaDaBase(o, somas)
+    if (comPendencia(n.selo)) c.pendencia++
+    if (n.selo?.tipo === 'cancelada') c.canceladas++
+    if (n.aConfirmar) c.aprovacao++
+  }
+  return c
 }
 
 /* -------------------------------------------------------------------------- */
@@ -368,13 +427,20 @@ export type Kpi = { valor: number; rotulo: string; cor: string }
  * impressão de que a operação parou. Por isso esta função recebe `todas`, e a
  * tela nunca lhe passa o resultado de `filtrar()`.
  */
-export function kpisDaBase(todas: Obra[]): Kpi[] {
+export function kpisDaBase(todas: Obra[], somas: Somas = null): Kpi[] {
   const ACCENT = '#f05a28'
   const OK = '#35c98a'
   const CRIT = '#ff4d6d'
   const WARN = '#f4b73f'
 
-  const andamento = todas.filter((o) => o.etapa === 'andamento').length
+  const notas = new Map(todas.map((o) => [o.id, notaDaBase(o, somas)]))
+  const jaFaturadas = (lista: Obra[]) => lista.filter((o) => comPendencia(notas.get(o.id)!.selo)).length
+  const sufixoFaturadas = (n: number) => (n > 0 ? ` · ${n} já faturadas` : '')
+  const comNota = todas.filter((o) => comPendencia(notas.get(o.id)!.selo)).length
+  const canceladasComNota = todas.filter((o) => notas.get(o.id)!.selo?.tipo === 'cancelada').length
+
+  const emAndamento = todas.filter((o) => o.etapa === 'andamento')
+  const andamento = emAndamento.length
   const paralisadas = todas.filter((o) => o.etapa === 'paralisado').length
   const velhas = todas.filter((o) => !posCampo(o) && !encerrada(o) && o.dias !== null && o.dias >= 60).length
   const estouradas = todas.filter((o) => !posCampo(o) && o.atraso !== null && o.atraso > 0).length
@@ -405,13 +471,14 @@ export function kpisDaBase(todas: Obra[]): Kpi[] {
         : 'aguardando definição',
       cor: ACCENT,
     },
-    { valor: andamento, rotulo: 'em andamento', cor: OK },
+    { valor: andamento, rotulo: `em andamento${sufixoFaturadas(jaFaturadas(emAndamento))}`, cor: OK },
     { valor: paralisadas, rotulo: 'paralisadas', cor: CRIT },
     {
       valor: fechamento.length,
-      rotulo: fechamento.length
-        ? `executadas, ainda no fechamento · a mais parada há ${fechamentoVelha} dias`
-        : 'executadas, ainda no fechamento',
+      rotulo:
+        (fechamento.length
+          ? `executadas, ainda no fechamento · a mais parada há ${fechamentoVelha} dias`
+          : 'executadas, ainda no fechamento') + sufixoFaturadas(jaFaturadas(fechamento)),
       cor: WARN,
     },
     {
@@ -420,6 +487,14 @@ export function kpisDaBase(todas: Obra[]): Kpi[] {
         ? `pendente faturamento · a mais parada há ${pendFatVelha} dias`
         : 'pendente faturamento',
       cor: ACCENT,
+    },
+    {
+      valor: comNota,
+      rotulo:
+        'faturadas com pendência' +
+        (canceladasComNota > 0 ? ` · ${canceladasComNota} canceladas com nota` : '') +
+        (somas === null ? ' · soma indisponível' : ''),
+      cor: WARN,
     },
     { valor: semOS, rotulo: 'sem OS aprovada no cliente', cor: CRIT },
     { valor: semCob, rotulo: 'sem cobertura — nem OS nem liberação', cor: CRIT },

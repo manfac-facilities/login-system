@@ -8,7 +8,7 @@ jest.mock('@/lib/auth/systemAccess', () => ({ hasSystemAccess: jest.fn() }))
 jest.mock('@/lib/auth/roles', () => ({ isAdmin: jest.fn() }))
 jest.mock('../_visao', () => ({
   __esModule: true,
-  default: (props: { obras: { id: string }[] }) => {
+  default: (props: { obras: { id: string }[]; somas: Record<string, number> | null }) => {
     visaoProps = props
     return null
   },
@@ -20,16 +20,18 @@ import { hasSystemAccess } from '@/lib/auth/systemAccess'
 import { isAdmin } from '@/lib/auth/roles'
 import BaseDeObrasPage from '../page'
 
-let visaoProps: { obras: { id: string }[] } | null = null
+let visaoProps: { obras: { id: string }[]; somas: Record<string, number> | null } | null = null
 const order = jest.fn()
 const eq = jest.fn()
 const range = jest.fn()
+const rpc = jest.fn()
 let banco: unknown[] = []
 let erroNaPagina: number | null = null
 
 function mockBanco() {
   ;(createClient as jest.Mock).mockResolvedValue({
     auth: { getUser: jest.fn(async () => ({ data: { user: { email: 'a@manfac.com.br' } } })) },
+    rpc,
     from: jest.fn(() => {
       const q: Record<string, unknown> = {}
       q.select = jest.fn(() => q)
@@ -59,6 +61,7 @@ beforeEach(() => {
   visaoProps = null
   order.mockClear()
   range.mockClear()
+  rpc.mockReset()
   erroNaPagina = null
   ;(hasSystemAccess as jest.Mock).mockResolvedValue(true)
   ;(isAdmin as jest.Mock).mockResolvedValue(false)
@@ -101,4 +104,36 @@ test('quem não é admin não vê o botão de sincronizar', async () => {
   banco = [linha(1)]
   const { queryByRole } = render(await BaseDeObrasPage())
   expect(queryByRole('link', { name: 'Sincronizar com o Field' })).toBeNull()
+})
+
+test('lê a soma só das OS com nota', async () => {
+  banco = [
+    { ...linha(1), fat_nfse: '1831', valor: 1000 },
+    linha(2),
+    { ...linha(3), fat_nfse: ' , ' },
+  ]
+  rpc.mockResolvedValue({ data: [{ obra_id: 'o1', faturado_centavos: '50000' }], error: null })
+  render(await BaseDeObrasPage())
+  expect(rpc).toHaveBeenCalledTimes(1)
+  expect(rpc).toHaveBeenCalledWith('obras_ciclo_faturado_lote', { p_obras: ['o1'] })
+  expect(visaoProps!.somas).toEqual({ o1: 50000 })
+})
+
+test('sem OS com nota, não chama o rpc', async () => {
+  banco = [linha(1)]
+  render(await BaseDeObrasPage())
+  expect(rpc).not.toHaveBeenCalled()
+  expect(visaoProps!.somas).toEqual({})
+})
+
+test('rpc em erro: a tabela segue e o indicador avisa soma indisponível', async () => {
+  banco = [{ ...linha(1), fat_nfse: '1831', valor: 1000 }]
+  rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {})
+  const { container } = render(await BaseDeObrasPage())
+  expect(visaoProps).not.toBeNull()
+  expect(visaoProps!.somas).toBeNull()
+  expect(container.textContent).toContain('soma indisponível')
+  expect(spy).toHaveBeenCalled()
+  spy.mockRestore()
 })

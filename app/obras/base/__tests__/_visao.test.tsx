@@ -85,6 +85,7 @@ test('em "Todas", avisa quantas canceladas ficaram fora, e "ver canceladas" troc
   const u = userEvent.setup()
   render(
     <VisaoBase
+      somas={{}}
       obras={[ativa('LOJA A1'), ativa('LOJA A2'), ativa('LOJA A3'), canc('LOJA C1', 'cliente'), canc('LOJA C2', 'manfac')]}
     />
   )
@@ -106,22 +107,22 @@ test('em "Todas", avisa quantas canceladas ficaram fora, e "ver canceladas" troc
 })
 
 test('singular com 1 cancelada; nada quando não há cancelada', () => {
-  const { unmount } = render(<VisaoBase obras={[ativa('LOJA A1'), canc('LOJA C1', 'cliente')]} />)
+  const { unmount } = render(<VisaoBase somas={{}} obras={[ativa('LOJA A1'), canc('LOJA C1', 'cliente')]} />)
   expect(screen.getByText(/1 obra cancelada/)).toBeInTheDocument()
   unmount()
-  render(<VisaoBase obras={[ativa('LOJA A1')]} />)
+  render(<VisaoBase somas={{}} obras={[ativa('LOJA A1')]} />)
   expect(screen.queryByText(/fora desta lista/)).not.toBeInTheDocument()
 })
 
 describe('busca — vazio com texto buscado (spec-busca-base-2026-09-24 §5)', () => {
   test('sem busca, o vazio de sempre continua igual', async () => {
-    render(<VisaoBase obras={[]} />)
+    render(<VisaoBase somas={{}} obras={[]} />)
     expect(screen.getByText('Nenhuma obra nesta visão. Troque os filtros acima.')).toBeInTheDocument()
   })
 
   test('com busca sem resultado, mostra o texto da spec e o botão "Limpar busca"', async () => {
     const u = userEvent.setup()
-    render(<VisaoBase obras={[ativa('LOJA A1')]} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA A1')]} />)
 
     const campo = screen.getByLabelText('Buscar loja ou OS')
     await u.type(campo, 'nao existe nenhuma loja assim')
@@ -137,7 +138,7 @@ describe('busca — vazio com texto buscado (spec-busca-base-2026-09-24 §5)', (
 
   test('"Limpar busca" (do vazio) zera q e a obra volta a aparecer', async () => {
     const u = userEvent.setup()
-    render(<VisaoBase obras={[ativa('LOJA A1')]} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA A1')]} />)
 
     const campo = screen.getByLabelText('Buscar loja ou OS')
     await u.type(campo, 'nao existe nenhuma loja assim')
@@ -151,7 +152,7 @@ describe('busca — vazio com texto buscado (spec-busca-base-2026-09-24 §5)', (
 describe('exportar para Excel', () => {
   test('exporta só as obras da visão, na ordem da tela', async () => {
     const u = userEvent.setup()
-    render(<VisaoBase obras={[ativa('LOJA A1'), ativa('LOJA B2'), canc('LOJA C1', 'cliente')]} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA A1'), ativa('LOJA B2'), canc('LOJA C1', 'cliente')]} />)
 
     await u.type(screen.getByLabelText('Buscar loja ou OS'), 'b2')
     await u.click(screen.getByRole('button', { name: 'Exportar Excel' }))
@@ -162,7 +163,7 @@ describe('exportar para Excel', () => {
   })
 
   test('desabilitado quando a visão está vazia', () => {
-    render(<VisaoBase obras={[]} />)
+    render(<VisaoBase somas={{}} obras={[]} />)
     expect(screen.getByRole('button', { name: 'Exportar Excel' })).toBeDisabled()
   })
 })
@@ -171,20 +172,26 @@ describe('nomes dos responsáveis (02/12/2026)', () => {
   const pessoas = { YURI: { nome: 'Yuri Moreira', iniciais: 'YM' } }
 
   test('a linha da tabela mostra nome e iniciais quando o mapa vem', () => {
-    render(<VisaoBase obras={[ativa('LOJA N1')]} pessoas={pessoas} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA N1')]} pessoas={pessoas} />)
     expect(screen.getAllByText('Yuri Moreira').length).toBeGreaterThan(0)
     expect(screen.getAllByText('YM').length).toBeGreaterThan(0)
   })
 
   test('sem o mapa, a chave aparece como antes e sem círculo', () => {
-    render(<VisaoBase obras={[ativa('LOJA N2')]} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA N2')]} />)
     expect(screen.getAllByText('YURI').length).toBeGreaterThan(0)
     expect(screen.queryByText('YM')).not.toBeInTheDocument()
   })
 
   test('o filtro mostra o nome e guarda a chave no value', () => {
-    render(<VisaoBase obras={[ativa('LOJA N3')]} pessoas={pessoas} />)
+    render(<VisaoBase somas={{}} obras={[ativa('LOJA N3')]} pessoas={pessoas} />)
     const opcao = screen.getByRole('option', { name: 'Yuri Moreira' }) as HTMLOptionElement
     expect(opcao.value).toBe('YURI')
   })
+})
+
+test('selo na linha: a OS em andamento com nota mostra Faturada · NF 1831', () => {
+  const o = derivar(linha({ loja: 'LOJA NOTA', valor: 1000, fat_nfse: '0000000001831' }), HOJE)
+  render(<VisaoBase obras={[o]} somas={{ [o.id]: 100000 }} />)
+  expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
 })

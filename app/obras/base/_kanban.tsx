@@ -33,10 +33,11 @@ import {
   EtiquetaMauUso,
   EtiquetaOS,
   EtiquetaPrioridade,
+  NotaNaLinha,
 } from './_etiquetas'
-import { COR_ETAPA, COR_FASE, temAlertaDeAusenciaField } from './_regras'
+import { COR_ETAPA, COR_FASE, temAlertaDeAusenciaField, type Somas } from './_regras'
 
-function Cartao({ obra, pessoas }: { obra: Obra; pessoas?: MapaResp }) {
+function Cartao({ obra, pessoas, somas }: { obra: Obra; pessoas?: MapaResp; somas: Somas }) {
   const corCom = critico(obra) ? '#ff4d6d' : encalhada(obra) ? '#f4b73f' : '#94a3b8'
   return (
     <Link
@@ -80,12 +81,21 @@ function Cartao({ obra, pessoas }: { obra: Obra; pessoas?: MapaResp }) {
         <EtiquetaMauUso obra={obra} />
         <EtiquetaPrioridade obra={obra} />
         <EtiquetaAusenciaField obra={obra} />
+        <NotaNaLinha obra={obra} somas={somas} />
       </div>
     </Link>
   )
 }
 
-export default function KanbanBase({ obras, pessoas }: { obras: Obra[]; pessoas?: MapaResp }) {
+export default function KanbanBase({
+  obras,
+  pessoas,
+  somas,
+}: {
+  obras: Obra[]
+  pessoas?: MapaResp
+  somas: Somas
+}) {
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
       {FASES.map((f) => {
@@ -121,7 +131,7 @@ export default function KanbanBase({ obras, pessoas }: { obras: Obra[]; pessoas?
                         <b className="text-[#94a3b8]">{dela.length}</b>
                       </div>
                       {dela.map((o) => (
-                        <Cartao key={o.id} obra={o} pessoas={pessoas} />
+                        <Cartao key={o.id} obra={o} pessoas={pessoas} somas={somas} />
                       ))}
                     </div>
                   )

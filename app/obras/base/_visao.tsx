@@ -24,23 +24,34 @@ import {
   ORDEM_PADRAO,
   alternarOrdem,
   canceladasFora,
+  contarNotas,
   filtrar,
   ordenar,
   responsaveisDaBase,
   type Filtros,
+  type Somas,
   type Ordem,
 } from './_regras'
 
-export default function VisaoBase({ obras, pessoas }: { obras: Obra[]; pessoas?: MapaResp }) {
+export default function VisaoBase({
+  obras,
+  pessoas,
+  somas,
+}: {
+  obras: Obra[]
+  pessoas?: MapaResp
+  somas: Somas
+}) {
   const [vis, setVis] = useState<'tabela' | 'kanban'>('tabela')
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO)
   const [ordem, setOrdem] = useState<Ordem>(ORDEM_PADRAO)
   const [exportando, setExportando] = useState(false)
 
   const responsaveis = useMemo(() => responsaveisDaBase(obras), [obras])
-  const lista = useMemo(() => filtrar(obras, filtros), [obras, filtros])
+  const lista = useMemo(() => filtrar(obras, filtros, somas), [obras, filtros, somas])
   const listaOrdenada = useMemo(() => ordenar(lista, ordem), [lista, ordem])
-  const fora = useMemo(() => canceladasFora(obras, filtros), [obras, filtros])
+  const fora = useMemo(() => canceladasFora(obras, filtros, somas), [obras, filtros, somas])
+  const contagemNotas = useMemo(() => contarNotas(obras, somas), [obras, somas])
 
   const botao = (v: 'tabela' | 'kanban', rotulo: string) => (
     <button
@@ -93,7 +104,13 @@ export default function VisaoBase({ obras, pessoas }: { obras: Obra[]; pessoas?:
             </button>
           </div>
         </div>
-        <FiltrosBase filtros={filtros} responsaveis={responsaveis} pessoas={pessoas} onChange={setFiltros} />
+        <FiltrosBase
+          filtros={filtros}
+          responsaveis={responsaveis}
+          pessoas={pessoas}
+          contagemNotas={contagemNotas}
+          onChange={setFiltros}
+        />
       </div>
 
       {lista.length === 0 && filtros.q.trim() !== '' ? (
@@ -116,9 +133,10 @@ export default function VisaoBase({ obras, pessoas }: { obras: Obra[]; pessoas?:
           ordem={ordem}
           onOrdenar={(col) => setOrdem((a) => alternarOrdem(a, col))}
           pessoas={pessoas}
+          somas={somas}
         />
       ) : (
-        <KanbanBase obras={listaOrdenada} pessoas={pessoas} />
+        <KanbanBase obras={listaOrdenada} pessoas={pessoas} somas={somas} />
       )}
 
       {/* Canceladas (spec do cancelamento §7.3): fora de "Todas", com o caminho para vê-las. */}
