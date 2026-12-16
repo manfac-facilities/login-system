@@ -869,3 +869,22 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   servidor que a tela não alcança e as fotos "Por atividade". A busca de "Incluir outra atividade" é por trecho do código
   ("2.4" também acha "12.4") e o texto de ajuda ainda diz "número".
 - **Ordem do relatório semanal e "Outro" do plano da semana** seguem como antes (fora do pedido de 10/12).
+
+## 16/12/2026 — Obras: OS faturada antes da etapa (`feat/obras-faturada-antes-da-etapa`), deixado de propósito
+
+- **`marco_faturou` com a data da nota distorce dois relatórios.** Quando a OS chega em Pendente faturamento com nota
+  que cobre o valor, a regra do banco (`obras_faturar_se_coberta`) grava em `marco_faturou` e `desde_etapa` o dia da
+  nota mais recente da soma, que pode ser anterior à ida para Pendente faturamento. Com isso o SLA "Pendente faturamento
+  → NF" do painel dá dias negativos, e o e-mail da diretoria de sexta não conta na semana a OS cuja nota é de uma semana
+  anterior. Motivo: a data da nota é a data do faturamento (spec §5.2 b), e a repescagem do Financeiro já faz isso hoje
+  com as OS que chegam em Pendente faturamento depois da nota (`lib/faturamento/entregar.ts:145` passa `autorizadaEm`);
+  mudar os relatórios fica fora desta entrega. Consequência: SLA negativo e OS fora do e-mail de sexta, como já
+  acontecia com as repescadas.
+- **Não foi identificado o caminho que levou as Petrópolis 5 e 2 (`0826-004428`, `0826-013179`) de "Aguardando
+  definição" a Faturado em 11/11.** A `obras_marcar_faturada` de hoje não faz isso (fora de Pendente faturamento a OS
+  ia para `puladas`). Motivo: a investigação não coube nesta entrega; a correção das duas OS é separada e depende do ok
+  do Jose (spec §7). Consequência: se o caminho existir fora desta função, ele continua aberto e pode repetir o caso.
+- **Nota externa inserida (`obras_nota_externa`) não entra em `fat_nfse`.** O gatilho da nota externa só reavalia a
+  regra de Pendente faturamento (e aí a regra acrescenta o número à lista); fora de Pendente faturamento a lista não
+  muda. Motivo: a nota externa é lançada à mão por administrador e a spec não pede o selo por ela. Consequência: SPOT em
+  etapa antes de Pendente faturamento com nota só externa não mostra o selo até alguém pôr o número na lista.

@@ -6,13 +6,14 @@
 --
 -- ESTADO: NÃO APLICADO. Rodar à mão no SQL Editor, projeto iyytcavcgukfjnjjrerx, só com o
 -- ok explícito do Jose. Ordem de deploy: spec §5.6 (este SQL antes do app do hub e do Financeiro).
--- O arquivo é montado em etapas: esta parte traz as seções 0 a 7; a verificação pós-commit e o
--- rollback completo entram na Task 4.
+-- Depois do commit, a verificação (última linha "RESUMO: 13/13 OK"; qualquer *** FALHOU *** = parar
+-- e não deployar). Teste de comportamento com rollback (31 casos, roda antes ou depois de aplicar):
+-- docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql. Rollback comentado no fim do arquivo.
 --
 -- TERRITÓRIO DE DINHEIRO + AUTORIZAÇÃO (AGENTS.md): toda dúvida falha FECHADA.
 -- Nenhuma escrita, coluna, FK, trigger ou policy em cmp_*, fin_*, frn_*.
 --
--- O QUE FAZ (seções 0 a 6)
+-- O QUE FAZ (seções 0 a 7)
 --   0. Pré-requisitos (aborta, nada é alterado): funções, tabelas, check do histórico nos 23
 --      valores de hoje (ou nos 25 da lista nova, se reaplicado) e o corpo de marcar/desmarcar
 --      igual ao de 16/12 (md5) ou já com o marcador faturada-antes-da-etapa.
@@ -36,19 +37,7 @@
 -- IDEMPOTENTE: create table if not exists, create or replace, drop ... if exists.
 -- ARMADILHAS DO .claude/rules/sql.md: guardas usam `is not true`.
 --
--- ROLLBACK (só depois de reverter o app; completo na Task 4):
---   drop trigger obras_obra_faturar_se_coberta on public.obras_obra;
---   drop trigger obras_nota_externa_reavaliar on public.obras_nota_externa;
---   drop function public.obras_obra_faturar_se_coberta_gatilho(), public.obras_nota_externa_reavaliar(),
---     public.obras_faturar_se_coberta(uuid);
---   obras_marcar_faturada e obras_desmarcar_faturada: recriar com o corpo de
---     sdd-sql-obras-spot-financeiro.sql (seções 6 e 7), antes dos drops abaixo;
---   drop function public.obras_conferir_valor_pela_nota(uuid),
---     public.obras_registrar_valor_pela_nota(uuid, numeric, numeric, text, text, timestamptz),
---     public.obras_spot_notas(uuid);
---   drop table public.obras_valor_pela_nota;   -- apaga dados (exportar antes)
---   os campos 'nota antes da etapa' e 'faturado automático' no check só saem sem linha com eles
---     no histórico.
+-- ROLLBACK: no fim do arquivo, comentado (só depois de reverter os apps do hub e do Financeiro).
 -- ============================================================
 
 begin;
@@ -773,3 +762,146 @@ create trigger obras_nota_externa_reavaliar
   for each row execute function public.obras_nota_externa_reavaliar();
 
 commit;
+
+-- ============================================================
+-- VERIFICAÇÃO — rodar depois do commit. A última linha é "RESUMO: N/N OK".
+-- Qualquer *** FALHOU *** = parar e não deployar. Função ou tabela ausente vira FALHOU (não erro).
+-- ============================================================
+with v(n, verificacao, ok) as (values
+  (1, 'obras_spot_notas, obras_registrar_valor_pela_nota, obras_faturar_se_coberta e as duas funções de gatilho: security definer com search_path = pg_catalog, public',
+      (select count(*) from pg_proc
+        where oid in (to_regprocedure('public.obras_spot_notas(uuid)'),
+                      to_regprocedure('public.obras_registrar_valor_pela_nota(uuid, numeric, numeric, text, text, timestamptz)'),
+                      to_regprocedure('public.obras_faturar_se_coberta(uuid)'),
+                      to_regprocedure('public.obras_obra_faturar_se_coberta_gatilho()'),
+                      to_regprocedure('public.obras_nota_externa_reavaliar()'))
+          and prosecdef and proconfig = array['search_path=pg_catalog, public']) = 5),
+  (2, 'obras_conferir_valor_pela_nota: security definer com search_path = public e a guarda obras_has_access() is not true',
+      (select count(*) from pg_proc
+        where oid = to_regprocedure('public.obras_conferir_valor_pela_nota(uuid)')
+          and prosecdef and proconfig = array['search_path=public']
+          and prosrc like '%obras_has_access() is not true%') = 1),
+  (3, 'funções internas (notas da OS, registro do ajuste, regra): execute só para service_role',
+      (select bool_and(not has_function_privilege('anon', f, 'execute')
+                       and not has_function_privilege('authenticated', f, 'execute')
+                       and has_function_privilege('service_role', f, 'execute'))
+         from unnest(array[to_regprocedure('public.obras_spot_notas(uuid)'),
+                           to_regprocedure('public.obras_registrar_valor_pela_nota(uuid, numeric, numeric, text, text, timestamptz)'),
+                           to_regprocedure('public.obras_faturar_se_coberta(uuid)')]::oid[]) f)),
+  (4, 'funções de gatilho: anon e authenticated não executam',
+      (select bool_and(not has_function_privilege('anon', f, 'execute')
+                       and not has_function_privilege('authenticated', f, 'execute'))
+         from unnest(array[to_regprocedure('public.obras_obra_faturar_se_coberta_gatilho()'),
+                           to_regprocedure('public.obras_nota_externa_reavaliar()')]::oid[]) f)),
+  (5, 'obras_conferir_valor_pela_nota: authenticated executa, anon não',
+      has_function_privilege('authenticated', to_regprocedure('public.obras_conferir_valor_pela_nota(uuid)')::oid, 'execute')
+      and not has_function_privilege('anon', to_regprocedure('public.obras_conferir_valor_pela_nota(uuid)')::oid, 'execute')),
+  (6, 'obras_marcar_faturada e obras_desmarcar_faturada: assinatura de antes, security invoker, search_path fixo, marcador no corpo',
+      (select count(*) from pg_proc
+        where oid in (to_regprocedure('public.obras_marcar_faturada(uuid[], text, text, text, date, text)'),
+                      to_regprocedure('public.obras_desmarcar_faturada(uuid[], text, text)'))
+          and not prosecdef and proconfig = array['search_path=pg_catalog, public']
+          and prorettype = 'jsonb'::regtype
+          and position('faturada-antes-da-etapa' in prosrc) > 0) = 2),
+  (7, 'obras_marcar_faturada e obras_desmarcar_faturada: só service_role executa',
+      (select bool_and(not has_function_privilege('anon', f, 'execute')
+                       and not has_function_privilege('authenticated', f, 'execute')
+                       and has_function_privilege('service_role', f, 'execute'))
+         from unnest(array[to_regprocedure('public.obras_marcar_faturada(uuid[], text, text, text, date, text)'),
+                           to_regprocedure('public.obras_desmarcar_faturada(uuid[], text, text)')]::oid[]) f)),
+  (8, 'obras_valor_pela_nota: RLS ligada e uma policy só, de select, para authenticated, com obras_has_access()',
+      exists (select 1 from pg_class where oid = to_regclass('public.obras_valor_pela_nota') and relrowsecurity)
+      and (select string_agg(cmd || ':' || array_to_string(roles, ','), ' ') from pg_policies
+            where schemaname = 'public' and tablename = 'obras_valor_pela_nota') = 'SELECT:authenticated'
+      and (select bool_and(qual like '%obras_has_access()%') from pg_policies
+            where schemaname = 'public' and tablename = 'obras_valor_pela_nota')),
+  (9, 'obras_valor_pela_nota: anon sem nada; authenticated só lê (sem insert, update, delete, truncate)',
+      (select not has_table_privilege('anon', t, 'select') and not has_table_privilege('anon', t, 'insert')
+              and not has_table_privilege('anon', t, 'update') and not has_table_privilege('anon', t, 'delete')
+              and has_table_privilege('authenticated', t, 'select') and not has_table_privilege('authenticated', t, 'insert')
+              and not has_table_privilege('authenticated', t, 'update') and not has_table_privilege('authenticated', t, 'delete')
+              and not has_table_privilege('authenticated', t, 'truncate')
+         from (select to_regclass('public.obras_valor_pela_nota')::oid as t) x)),
+  (10, 'obras_valor_pela_nota: checks do valor que só sobe e da conferência (quem e quando juntos)',
+      (select count(*) from pg_constraint
+        where conrelid = to_regclass('public.obras_valor_pela_nota') and contype = 'c'
+          and conname in ('obras_valor_pela_nota_sobe', 'obras_valor_pela_nota_conferencia')) = 2),
+  (11, 'histórico: obras_historico_campo_check com os 25 valores (os 23 de antes + nota antes da etapa + faturado automático)',
+      (select array_agg(m[1] order by m[1])
+         from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([^'']+)''', 'g') as m
+        where c.conrelid = 'public.obras_historico'::regclass and c.conname = 'obras_historico_campo_check')
+      = (select array_agg(x order by x) from unnest(array[
+          'pcm','equipe','prioridade','inicio_plan','duracao',
+          'liberado_por','liberado_em','os_aprovada_em',
+          'tipo','valor','origem','analista_cliente','mau_uso',
+          'etapa','marco_exec_fim','marco_relatorio','marco_fechou_os',
+          'marco_liberou_fat','marco_faturou',
+          'diario_agendado_ate',
+          'modalidade','faturamento parcial','fat_pedido',
+          'nota antes da etapa','faturado automático']) x)),
+  (12, 'gatilho de restrição obras_obra_faturar_se_coberta: adiado, depois de update of etapa, valor, por linha, ligado',
+      (select count(*) from pg_trigger
+        where tgname = 'obras_obra_faturar_se_coberta' and tgrelid = 'public.obras_obra'::regclass
+          and tgconstraint <> 0 and tgdeferrable and tginitdeferred and tgenabled = 'O'
+          and tgfoid = to_regprocedure('public.obras_obra_faturar_se_coberta_gatilho()')
+          and pg_get_triggerdef(oid) like '%AFTER UPDATE OF etapa, valor ON %obras_obra %FOR EACH ROW%') = 1),
+  (13, 'gatilho obras_nota_externa_reavaliar: depois de insert, por linha, ligado',
+      (select count(*) from pg_trigger
+        where tgname = 'obras_nota_externa_reavaliar' and tgrelid = 'public.obras_nota_externa'::regclass
+          and not tgisinternal and tgenabled = 'O'
+          and tgfoid = to_regprocedure('public.obras_nota_externa_reavaliar()')
+          and pg_get_triggerdef(oid) like '%AFTER INSERT ON %obras_nota_externa FOR EACH ROW%') = 1)
+)
+select n, verificacao, case when ok then 'OK' else '*** FALHOU ***' end as resultado from v
+union all
+select 99, 'RESUMO: ' || count(*) filter (where ok) || '/' || count(*) || ' OK', null from v
+order by n;
+
+-- ============================================================
+-- ROLLBACK — comentado de propósito. Só depois de reverter os apps (hub e Financeiro): o app novo
+-- lê com_selo, obras_valor_pela_nota e chama obras_conferir_valor_pela_nota.
+--
+-- 0. EXPORTAR obras_valor_pela_nota antes (o drop da tabela APAGA os ajustes e os checks já dados):
+--      select * from public.obras_valor_pela_nota order by ajustado_em;
+--
+-- 1. Recriar obras_marcar_faturada e obras_desmarcar_faturada com o corpo de 16/12: rodar as
+--    seções 6 e 7 de sdd-sql-obras-spot-financeiro.sql (do "create or replace function
+--    public.obras_marcar_faturada(" até o "grant execute ... obras_desmarcar_faturada ... to service_role;"),
+--    ANTES dos drops abaixo (o marcar desta migration chama obras_registrar_valor_pela_nota).
+--    Conferir: md5(regexp_replace(prosrc, '\s+', '', 'g')) volta a 7b5a3997818d6ced3408d7a4f318a2d3 (marcar)
+--    e fedd19ec239062da68f034dd15d9c2d2 (desmarcar), os mesmos da seção 0.
+--
+-- 2. O resto, numa transação:
+-- begin;
+-- drop trigger if exists obras_obra_faturar_se_coberta on public.obras_obra;
+-- drop trigger if exists obras_nota_externa_reavaliar on public.obras_nota_externa;
+-- drop function if exists public.obras_obra_faturar_se_coberta_gatilho(), public.obras_nota_externa_reavaliar(),
+--   public.obras_faturar_se_coberta(uuid), public.obras_conferir_valor_pela_nota(uuid),
+--   public.obras_registrar_valor_pela_nota(uuid, numeric, numeric, text, text, timestamptz),
+--   public.obras_spot_notas(uuid);
+-- drop table if exists public.obras_valor_pela_nota;   -- APAGA os ajustes e os checks (passo 0)
+-- commit;
+--
+-- 3. O check do histórico pode ficar com os 25 valores (o app antigo não grava os campos novos).
+--    Só volta aos 23 se não houver linha com os campos novos (apagar histórico de cliente, não):
+-- begin;
+-- do $$ begin
+--   if exists (select 1 from public.obras_historico where campo in ('nota antes da etapa', 'faturado automático')) then
+--     raise exception 'Há linhas com nota antes da etapa / faturado automático no histórico: o check fica com 25.';
+--   end if;
+-- end $$;
+-- alter table public.obras_historico drop constraint obras_historico_campo_check;
+-- alter table public.obras_historico add constraint obras_historico_campo_check
+--   check (campo in (
+--     'pcm','equipe','prioridade','inicio_plan','duracao',
+--     'liberado_por','liberado_em','os_aprovada_em',
+--     'tipo','valor','origem','analista_cliente','mau_uso',
+--     'etapa','marco_exec_fim','marco_relatorio','marco_fechou_os',
+--     'marco_liberou_fat','marco_faturou',
+--     'diario_agendado_ate',
+--     'modalidade',
+--     'faturamento parcial',
+--     'fat_pedido'
+--   ));
+-- commit;
+-- ============================================================

@@ -283,3 +283,45 @@ describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seção 7)', () => {
     expect(grants).toEqual(['service_role'])
   })
 })
+
+describe('docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql (roteiro com rollback forçado)', () => {
+  const caminho = join(process.cwd(), 'docs', 'obras', '2026-12-16-verificacao-faturada-antes-da-etapa.sql')
+  const roteiro = existsSync(caminho) ? readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n') : ''
+  const migracao = sql.replace(/\r\n/g, '\n')
+
+  it('o roteiro tem a migration idêntica', () => {
+    const ini = roteiro.indexOf('-- >>> MIGRATION')
+    const fim = roteiro.indexOf('-- <<< MIGRATION')
+    expect(ini).toBeGreaterThan(0)
+    expect(fim).toBeGreaterThan(ini)
+    const copia = roteiro.slice(roteiro.indexOf('\n', ini) + 1, fim)
+    const corpoMigracao = migracao.slice(migracao.indexOf('\nbegin;\n') + '\nbegin;\n'.length, migracao.indexOf('\ncommit;\n'))
+    expect(corpoMigracao.length).toBeGreaterThan(1000)
+    expect(copia.trim()).toBe(corpoMigracao.trim())
+
+    // Dentro de uma transação que nunca é confirmada: begin antes da cópia, nenhum commit, rollback no fim.
+    expect(roteiro.indexOf('\nbegin;\n')).toBeGreaterThan(0)
+    expect(roteiro.indexOf('\nbegin;\n')).toBeLessThan(ini)
+    expect(roteiro.replace(/--[^\n]*/g, ' ')).not.toMatch(/\bcommit;/i)
+    expect(roteiro.trimEnd().endsWith('rollback;')).toBe(true)
+  })
+
+  it('o roteiro cobre os 31 casos', () => {
+    for (const util of ['jwt(p_email text)', 'como(p_role text, p_email text)', 'reg(p_n int', 'rec(p_msg text, p_tag text)',
+      'cancelar(p_nfse text)', 'marcar(p_obra uuid']) {
+      expect(roteiro).toContain(`create function pg_temp.${util}`)
+    }
+    expect(roteiro).toMatch(/create function pg_temp\.nota\([^)]*p_autorizada timestamptz default null/)
+    expect(roteiro).toContain("'TESTE-FATURADA-'")
+    expect(roteiro).toContain('@teste.invalid')
+    expect(roteiro).not.toMatch(/@manfac\.com\.br/i)
+
+    // Um registro por caso, de 1 a 31, cada número uma vez só.
+    const numeros = [...roteiro.matchAll(/perform pg_temp\.reg\((\d+),/g)].map((m) => Number(m[1]))
+    expect(numeros).toEqual(Array.from({ length: 31 }, (_, i) => i + 1))
+
+    expect(roteiro).toContain('RESUMO')
+    expect(roteiro).toMatch(/if v_total <> 31 then/)
+    expect(roteiro).toMatch(/raise exception 'RESUMO: %\/31 OK/)
+  })
+})
