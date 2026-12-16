@@ -1,0 +1,110 @@
+// __tests__/sql-obras-faturada-antes-da-etapa.test.ts
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const arquivo = join(process.cwd(), 'sdd-sql-obras-faturada-antes-da-etapa.sql')
+const sql = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : ''
+const semComentarios = sql.replace(/--[^\n]*/g, ' ')
+
+// Corpo de uma função: do "create or replace function public.<nome>(" até o "$$;" que a fecha.
+function corpo(nome: string): string {
+  const i = semComentarios.search(new RegExp(`create or replace function public\\.${nome}\\(`, 'i'))
+  expect(i).toBeGreaterThanOrEqual(0)
+  const resto = semComentarios.slice(i)
+  const fim = resto.indexOf('$$;', resto.indexOf('$$') + 2)
+  return resto.slice(0, fim + 3)
+}
+
+// Bloco de "create table if not exists public.<nome> (" até o ");" que o fecha.
+function tabela(nome: string): string {
+  const m = semComentarios.match(new RegExp(`create table if not exists public\\.${nome} \\([\\s\\S]*?\\n\\);`, 'i'))
+  return m ? m[0] : ''
+}
+
+describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seções 0 a 4)', () => {
+  it('o arquivo existe e é uma transação', () => {
+    expect(existsSync(arquivo)).toBe(true)
+    expect(sql).toMatch(/^begin;$/m)
+    expect(sql).toMatch(/^commit;$/m)
+    const secao0 = sql.slice(sql.indexOf('0. Pré-requisitos'), sql.indexOf('-- 1. obras_historico'))
+    expect(secao0).toContain('Nada foi alterado')
+  })
+
+  it('seção 0 confere marcar e desmarcar antes de recriar', () => {
+    expect(sql).toContain('7b5a3997818d6ced3408d7a4f318a2d3')
+    expect(sql).toContain('fedd19ec239062da68f034dd15d9c2d2')
+    expect(sql).toContain('faturada-antes-da-etapa')
+    expect(sql).toMatch(/md5\(regexp_replace\(v_src, '\\s\+', '', 'g'\)\)/)
+  })
+
+  it('o check do histórico aceita os dois campos novos e mantém os 23', () => {
+    const m = semComentarios.match(/add constraint obras_historico_campo_check[\s\S]*?\)\);/i)
+    expect(m).not.toBeNull()
+    const c = m![0]
+    for (const campo of ['nota antes da etapa', 'faturado automático', 'faturamento parcial', 'fat_pedido', 'pcm',
+      'equipe', 'diario_agendado_ate', 'modalidade', 'marco_faturou']) {
+      expect(c).toContain(`'${campo}'`)
+    }
+    expect((c.match(/'[^']+'/g) ?? []).length).toBe(25)
+  })
+
+  it('obras_valor_pela_nota: colunas, checks e RLS só de leitura', () => {
+    const t = tabela('obras_valor_pela_nota')
+    expect(t).toMatch(/id uuid primary key default gen_random_uuid\(\)/i)
+    expect(t).toMatch(/obra_id uuid not null references public\.obras_obra\(id\) on delete cascade/i)
+    expect(t).toMatch(/nfse text not null/i)
+    expect(t).toMatch(/valor_antes numeric not null/i)
+    expect(t).toMatch(/valor_depois numeric not null/i)
+    expect(t).toMatch(/ajustado_em timestamptz not null default now\(\)/i)
+    expect(t).toMatch(/conferido_por text/i)
+    expect(t).toMatch(/conferido_em timestamptz/i)
+    expect(t).toMatch(/constraint obras_valor_pela_nota_sobe check \(valor_depois > valor_antes\)/i)
+    expect(t).toMatch(/constraint obras_valor_pela_nota_conferencia check \(\(conferido_por is null\) = \(conferido_em is null\)\)/i)
+    expect(semComentarios).toMatch(/create index if not exists \w+\s+on public\.obras_valor_pela_nota \(obra_id\)/i)
+    expect(semComentarios).toMatch(/on public\.obras_valor_pela_nota \(\w+\) where conferido_em is null/i)
+    expect(semComentarios).toMatch(/alter table public\.obras_valor_pela_nota enable row level security/i)
+    expect(semComentarios).toMatch(/revoke all on public\.obras_valor_pela_nota from anon, authenticated/i)
+    expect(semComentarios).toMatch(/grant select on public\.obras_valor_pela_nota to authenticated/i)
+    expect(semComentarios).toMatch(/for select to authenticated\s+using \(\(select public\.obras_has_access\(\)\)\)/i)
+    const policies = semComentarios.match(/create policy [^;]*on public\.obras_valor_pela_nota[^;]*;/gi) ?? []
+    expect(policies.length).toBe(1)
+    expect(policies.join(' ')).not.toMatch(/for (insert|update|delete|all)/i)
+  })
+
+  it('obras_conferir_valor_pela_nota: guarda, e-mail e uma vez só', () => {
+    const f = corpo('obras_conferir_valor_pela_nota')
+    expect(f).toMatch(/security definer/i)
+    expect(f).toMatch(/set search_path = public/i)
+    expect(f).toContain('obras_has_access() is not true')
+    expect(f).toContain("auth.jwt() ->> 'email'")
+    expect(f).toContain('conferido_em is null')
+    expect(f).toContain('OBRAS_VALOR_NOTA: sem acesso ao Gestão de Obras')
+    expect(f).toContain('OBRAS_VALOR_NOTA: sessão sem e-mail')
+    expect(f).toContain('OBRAS_VALOR_NOTA: Este ajuste já foi conferido por')
+    expect(f).toContain('OBRAS_VALOR_NOTA: ajuste não encontrado')
+    expect(semComentarios).toMatch(/revoke execute on function public\.obras_conferir_valor_pela_nota\(uuid\) from public, anon/i)
+    expect(semComentarios).toMatch(/grant execute on function public\.obras_conferir_valor_pela_nota\(uuid\) to authenticated/i)
+  })
+
+  it('funções internas só para service_role', () => {
+    for (const [nome, assin] of [
+      ['obras_spot_notas', 'uuid'],
+      ['obras_registrar_valor_pela_nota', 'uuid, numeric, numeric, text, text, timestamptz'],
+    ]) {
+      const f = corpo(nome)
+      expect(f).toMatch(/security definer/i)
+      expect(f).toMatch(/set search_path = pg_catalog, public/i)
+      expect(semComentarios).toContain(`revoke execute on function public.${nome}(${assin}) from public, anon, authenticated;`)
+      expect(semComentarios).toContain(`grant execute on function public.${nome}(${assin}) to service_role;`)
+    }
+    const n = corpo('obras_spot_notas')
+    expect(n).toContain("n.situacao in ('autorizada', 'enviada')")
+    expect(n).toContain('n.obras_devolvidas_em is null')
+    expect(n).toContain("n.ambiente = 'producao'")
+    expect(n).toContain("'America/Sao_Paulo'")
+    const r = corpo('obras_registrar_valor_pela_nota')
+    expect(r).toContain("'Esteira'")
+    expect(r).toContain('maior que o valor da OS: valor passa a ser o faturado')
+    expect(r).not.toMatch(/update public\.obras_obra/i)
+  })
+})
