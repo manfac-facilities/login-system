@@ -57,7 +57,8 @@ describe('PainelCicloView', () => {
     })
     const doCiclo = [
       os({ id: 'fech', os: 'OS-FECHAR', etapa: 'fecharOS', fatNfse: '0000001831', faturadoCentavos: 100000 }),
-      os({ id: 'apr', os: 'OS-APR', etapa: 'aprovarOS', fatNfse: '1832', faturadoCentavos: 100000 }),
+      // como a 1226-005600: OS de R$ 397,12 com nota de R$ 624,15
+      os({ id: 'apr', os: 'OS-APR', etapa: 'aprovarOS', valor: 397.12, fatNfse: '1925', faturadoCentavos: 62415 }),
       os({ id: 'parte', os: 'OS-PARTE', etapa: 'fecharOS', fatNfse: '1833', faturadoCentavos: 88700 }),
       os({ id: 'nv', os: 'OS-NAOVIROU', etapa: 'pendFat', fatNfse: '1834', faturadoCentavos: 100000 }),
     ]
@@ -68,7 +69,9 @@ describe('PainelCicloView', () => {
     render(<PainelCicloView painel={montarPainelCiclo(doCiclo, CONF, HOJE, foraDoCiclo)} />)
 
     expect(screen.getByText('Já faturadas, esperando a etapa')).toBeInTheDocument()
-    expect(screen.getByText(/3 OS · R\$\s*3\.000,00/)).toBeInTheDocument()
+    expect(screen.getByText(/3 OS · R\$\s*2\.397,12/)).toBeInTheDocument()
+    expect(screen.getByText(/1 OS · R\$\s*397,12/)).toBeInTheDocument()
+    expect(screen.getByText('nota maior: R$ 624,15')).toBeInTheDocument()
     expect(screen.getByText('executar')).toBeInTheDocument()
     expect(screen.getByText('fechar a OS (aprovadas pela nota, data a confirmar)')).toBeInTheDocument()
     expect(screen.getByText('fechar OS')).toBeInTheDocument()

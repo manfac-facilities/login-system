@@ -18,6 +18,9 @@ export type ItemNota = {
   nfs: string[]
   faturadoCentavos: number
   faltaCentavos: number | null
+  maiorCentavos: number | null
+  /** O que saiu de "produzido e não faturado": o valor da OS, limitado à nota (sem valor, a nota). */
+  centavosNoQuadro: number
 }
 
 /** OS que já têm nota, separadas por quem precisa agir. Nenhuma delas é cobrada do cliente. */
@@ -90,7 +93,7 @@ export function montarParaOlhar(doCiclo: OsCiclo[], fora: OsComNota[]): ParaOlha
   }
   const esperando = (lista: ItemNota[], item: ItemNota) => {
     lista.push(item)
-    r.esperando.centavos += item.faturadoCentavos
+    r.esperando.centavos += item.centavosNoQuadro
   }
 
   for (const o of [...doCiclo, ...fora]) {
@@ -104,6 +107,9 @@ export function montarParaOlhar(doCiclo: OsCiclo[], fora: OsComNota[]): ParaOlha
       nfs: selo.nfs,
       faturadoCentavos: o.faturadoCentavos,
       faltaCentavos: selo.faltaCentavos,
+      maiorCentavos: selo.maiorCentavos,
+      centavosNoQuadro:
+        o.valor === null ? o.faturadoCentavos : Math.min(Math.round(o.valor * 100), o.faturadoCentavos),
     }
     if (selo.tipo === 'cancelada') r.canceladas.push(item)
     else if (selo.tipo === 'parte') r.emParte.push(item)

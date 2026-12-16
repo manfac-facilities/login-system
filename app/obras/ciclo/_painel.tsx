@@ -17,11 +17,17 @@ const VEZ_DA_ETAPA: Record<EtapaDoCiclo, string> = {
 const FAIXAS: Faixa[] = ['ate7', 'de8a30', 'mais30', 'semData']
 
 const fila = (q: Record<string, string>) => '/obras/ciclo/fila?' + new URLSearchParams(q).toString()
-const somaNota = (l: ItemNota[]) => l.reduce((a, i) => a + i.faturadoCentavos, 0)
+const somaNota = (l: ItemNota[]) => l.reduce((a, i) => a + i.centavosNoQuadro, 0)
 
 /** Uma OS com nota: número (link para a ficha), loja, selo e a etapa em que está. */
 function LinhaNota({ item, tipo }: { item: ItemNota; tipo: SeloNota['tipo'] }) {
-  const selo: SeloNota = { tipo, nfs: item.nfs, faltaCentavos: item.faltaCentavos, maiorCentavos: null, somaLida: true }
+  const selo: SeloNota = {
+    tipo,
+    nfs: item.nfs,
+    faltaCentavos: item.faltaCentavos,
+    maiorCentavos: item.maiorCentavos,
+    somaLida: true,
+  }
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#1e3a5f]/60 py-1.5 last:border-b-0">
       <Link href={`/obras/obra/${item.id}`} className="font-semibold hover:text-[#f05a28]">

@@ -103,12 +103,27 @@ describe('montarParaOlhar separa os quadros', () => {
   it('o item leva os números da nota, a soma e o que falta', () => {
     expect(p.esperando.executar[0]).toEqual({
       id: 'and', os: 'OS-AND', loja: 'L-AND', etapa: 'andamento', nfs: ['1900'], faturadoCentavos: 20000, faltaCentavos: null,
+      maiorCentavos: null, centavosNoQuadro: 20000,
     })
     expect(p.emParte.map((i) => i.faltaCentavos)).toEqual([6000, 20000])
   })
 
-  it('esperando.centavos soma só os três grupos de esperando', () => {
-    expect(p.esperando.centavos).toBe(20000 + 5000 + 7000 + 10000 + 10000 + 10000 + 12000)
+  it('esperando.centavos soma só os três grupos, pelo valor da OS limitado à nota', () => {
+    // 'fechar' tem nota de R$ 120 numa OS de R$ 100: entra R$ 100 (o que saiu do "não faturado")
+    expect(p.esperando.fechar.find((i) => i.id === 'fechar')).toMatchObject({ centavosNoQuadro: 10000, maiorCentavos: 12000 })
+    expect(p.esperando.centavos).toBe(20000 + 5000 + 7000 + 10000 + 10000 + 10000 + 10000)
+  })
+
+  it('sem valor na OS, o quadro conta a nota', () => {
+    expect(p.esperando.executar.find((i) => i.id === 'lev')).toMatchObject({ centavosNoQuadro: 7000, maiorCentavos: null })
+  })
+
+  it('1226-005600: aprovarOS de R$ 397,12 com nota de R$ 624,15 conta R$ 397,12 e leva a nota maior', () => {
+    const r = montarParaOlhar([mk({ id: '005600', etapa: 'aprovarOS', valor: 397.12, fatNfse: '1925', faturadoCentavos: 62415 })], [])
+    expect(r.esperando.aprovadaPelaNota).toEqual([
+      expect.objectContaining({ id: '005600', faturadoCentavos: 62415, maiorCentavos: 62415, centavosNoQuadro: 39712 }),
+    ])
+    expect(r.esperando.centavos).toBe(39712)
   })
 
   it('montarPainelCiclo sem "fora" continua funcionando e usa as OS do ciclo', () => {
