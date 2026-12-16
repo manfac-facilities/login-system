@@ -238,14 +238,33 @@ describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seção 7)', () => {
     expect(f).toContain("'pendFat'")
     expect(f).toContain('v_soma < v_alvo')
     expect(f).toContain("'financeiro@hub'")
-    // O motivo e o registro do ajuste nunca ficam sem NFS-e.
-    expect(f).toContain("'sem número'")
     expect(f).toMatch(/for update/i)
-    expect(f).toContain('obras_spot_faturado_centavos(p_obra)')
     expect(f).toContain('obras_registrar_valor_pela_nota')
     // Valor da nota em reais com 2 casas, nunca a divisão crua.
     expect(f).toContain('round(v_soma / 100.0, 2)')
     expect((f.match(/v_soma \/ 100\.0/g) ?? []).length).toBe((f.match(/round\(v_soma \/ 100\.0, 2\)/g) ?? []).length)
+  })
+
+  it('a regra lê as notas uma vez só e não fatura nota sem número', () => {
+    const f = corpo('obras_faturar_se_coberta')
+    // Soma, data e números saem da MESMA leitura (sem duas fotos do banco).
+    expect((f.match(/obras_spot_notas\(/g) ?? []).length).toBe(1)
+    expect(f).not.toContain('obras_spot_faturado_centavos')
+    // Nota da soma sem número: a OS fica em pendFat (o caminho cheio de marcar faz quando o número vier).
+    expect(f).toMatch(/if \(v_sem_numero = 0\) is not true then\s+return false;/)
+    expect(f).not.toContain("'sem número'")
+  })
+
+  it('a regra grava a NFS-e na lista da OS sem repetir', () => {
+    const f = corpo('obras_faturar_se_coberta')
+    const ini = f.toLowerCase().indexOf('update public.obras_obra')
+    expect(ini).toBeGreaterThan(0)
+    const upd = f.slice(ini, f.indexOf(';', ini))
+    expect(upd).toMatch(/\bfat_nfse = v_lista\b/)
+    // Mesma normalização de marcar para não repetir: btrim de cada item da lista separada por vírgula.
+    expect(f).toMatch(/<> all \(select btrim\(\w+\) from unnest\(string_to_array\(coalesce\(v_antes\.fat_nfse, ''\), ','\)\) \w+\)/)
+    expect(f).toContain("'NFS-e ' || v_lista || ' já emitida (faturada antes da etapa)'")
+    expect(f).toMatch(/obras_registrar_valor_pela_nota\(p_obra, v_antes\.valor, round\(v_soma \/ 100\.0, 2\),\s+v_lista,/)
   })
 
   it('nota externa reavalia', () => {

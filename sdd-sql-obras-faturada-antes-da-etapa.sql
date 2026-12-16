@@ -627,7 +627,9 @@ declare
   v_soma bigint;
   v_alvo bigint;
   v_data date;
-  v_nfs text;
+  v_sem_numero bigint;
+  v_novos text;
+  v_lista text;
   v_motivo text;
 begin
   -- Tudo sai da linha lida aqui, travada: nada de estado de chamada anterior.
@@ -638,9 +640,32 @@ begin
     return false;
   end if;
 
-  -- A mesma soma do selo e de obras_marcar_faturada. "Não cobre" não é erro: só não age.
-  v_soma := public.obras_spot_faturado_centavos(p_obra);
+  -- Uma leitura só das notas da soma (as mesmas de obras_spot_faturado_centavos): soma, data da
+  -- mais recente (dia de autorizada_em em São Paulo; nota externa: emitida_em), quantas estão sem
+  -- número e os números que ainda não estão na lista da OS (sem repetir, como marcar).
+  with notas as materialized (
+    select nullif(btrim(n.nfse), '') as nfse, n.data, n.centavos
+      from public.obras_spot_notas(p_obra) n
+  )
+  select coalesce(sum(t.centavos), 0)::bigint,
+         max(t.data),
+         count(*) filter (where t.nfse is null),
+         (select string_agg(u.nfse, ', ' order by u.data, u.nfse)
+            from (select x.nfse, min(x.data) as data
+                    from notas x
+                   where x.nfse is not null
+                     and x.nfse <> all (select btrim(y) from unnest(string_to_array(coalesce(v_antes.fat_nfse, ''), ',')) y)
+                   group by x.nfse) u)
+    into v_soma, v_data, v_sem_numero, v_novos
+    from notas t;
+
+  -- "Não cobre" não é erro: só não age.
   if (v_soma > 0) is not true then
+    return false;
+  end if;
+  -- Nota da soma ainda sem número: na dúvida, não vira Faturado (sem o número na lista, o
+  -- cancelamento da nota não acharia a OS). O caminho cheio de marcar faz quando o número vier.
+  if (v_sem_numero = 0) is not true then
     return false;
   end if;
   v_alvo := round(v_antes.valor * 100)::bigint;
@@ -648,14 +673,12 @@ begin
     return false;
   end if;
 
-  -- Data da nota mais recente que entra na soma (dia de autorizada_em em São Paulo; nota
-  -- externa: emitida_em) e os números para o motivo (a lista da OS, se houver). Nunca NULL:
-  -- nota ainda sem número (enviada) não pode jogar um Faturado legítimo no tratamento de erro.
-  select max(n.data), string_agg(nullif(btrim(n.nfse), ''), ', ' order by n.data, n.nfse)
-    into v_data, v_nfs
-    from public.obras_spot_notas(p_obra) n;
-  v_nfs := coalesce(nullif(btrim(v_antes.fat_nfse), ''), v_nfs, 'sem número');
-  v_motivo := 'NFS-e ' || v_nfs || ' já emitida (faturada antes da etapa)';
+  -- A lista da OS mais os números que faltam (igual à lista de marcar). Nunca vazia aqui: há nota
+  -- na soma e todas têm número.
+  v_lista := case when nullif(btrim(v_antes.fat_nfse), '') is null then v_novos
+                  when v_novos is null then v_antes.fat_nfse
+                  else v_antes.fat_nfse || ', ' || v_novos end;
+  v_motivo := 'NFS-e ' || v_lista || ' já emitida (faturada antes da etapa)';
 
   -- Mesma conta do caminho cheio de obras_marcar_faturada (calcularMarcosDaEsteira).
   update public.obras_obra o set
@@ -669,7 +692,8 @@ begin
     marco_liberou_fat = coalesce(o.marco_liberou_fat, v_hoje),
     marco_faturou = coalesce(o.marco_faturou, v_data),
     marco_exec_fim = coalesce(o.marco_exec_fim, v_hoje),
-    valor = case when v_alvo is not null and v_soma > v_alvo then round(v_soma / 100.0, 2) else o.valor end
+    valor = case when v_alvo is not null and v_soma > v_alvo then round(v_soma / 100.0, 2) else o.valor end,
+    fat_nfse = v_lista
   where o.id = p_obra
   returning * into v_depois;
 
@@ -689,7 +713,7 @@ begin
   -- Valor subiu: linha de histórico (campo valor) e registro para conferência.
   if v_alvo is not null and v_soma > v_alvo then
     perform public.obras_registrar_valor_pela_nota(p_obra, v_antes.valor, round(v_soma / 100.0, 2),
-                                                   v_nfs, v_quem, v_quando);
+                                                   v_lista, v_quem, v_quando);
   end if;
 
   return true;
