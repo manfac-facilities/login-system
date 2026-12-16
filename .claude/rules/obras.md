@@ -472,3 +472,19 @@ Spec `docs/superpowers/specs/2026-12-03-spots-frente2-programacao-design.md`; pl
   - Batimento: universo = SPOT aberta (etapa ≠ faturado/cancelado); conferência por semana (segunda de São Paulo), observação
     de até 200 caracteres independente da conferência; autor e hora vêm do banco.
 - **Ordem:** SQL antes do app. Sem o SQL só o Batimento mostra erro de leitura; a Programação não depende dele.
+
+### OS faturada antes da etapa (branch `feat/obras-faturada-antes-da-etapa`, 16/12/2026 — SQL NÃO APLICADO)
+
+Spec `docs/superpowers/specs/2026-12-16-faturada-antes-da-etapa-design.md`. SQL `sdd-sql-obras-faturada-antes-da-etapa.sql` (ver `sql.md`, com a ordem de deploy).
+
+- **Onde fica:** `app/obras/_lib/nota-selo.ts` e `app/obras/_ui/selo-nota.tsx` (o selo); Base, Ficha (`obra/[id]/_nota-emitida.tsx`),
+  Programação, Ciclo (quadros "Já faturadas, esperando a etapa") e Fila (`ciclo/fila/_ajustes.tsx` + `_actions.ts`, a conferência do
+  valor ajustado). No Financeiro: `060_fin_fat_texto_obras_selo.sql`, `lib/faturamento/etapas-obras.ts` (`obraComSelo`),
+  `tela-envio.ts` e `conferir.ts`.
+- **Regras que mordem:**
+  - A nota **nunca move a etapa**. Só **SPOT** ganha o selo; OBRA continua exatamente como antes.
+  - `obras_faturar_se_coberta` é a **única escrita automática de etapa**. Roda por gatilho adiado e **nunca derruba quem
+    chamou**: erro vira linha de histórico "não aplicado".
+  - Nota maior que o valor sobe o valor **só no caminho do pendFat** e grava em `obras_valor_pela_nota`, para um único "Conferido".
+  - No painel do Ciclo, "produzido e não faturado" subtrai a soma das notas em **qualquer etapa**; o quadro soma `min(valor, nota)`.
+  - O primeiro e-mail da Diretoria depois do deploy mostra uma queda única, vinda da regra nova.

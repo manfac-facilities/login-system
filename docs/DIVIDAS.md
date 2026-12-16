@@ -888,3 +888,16 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   regra de Pendente faturamento (e aí a regra acrescenta o número à lista); fora de Pendente faturamento a lista não
   muda. Motivo: a nota externa é lançada à mão por administrador e a spec não pede o selo por ela. Consequência: SPOT em
   etapa antes de Pendente faturamento com nota só externa não mostra o selo até alguém pôr o número na lista.
+- **Soma da Ficha e soma da Base podem divergir.** A Ficha (`resumoSpot`) conta só a parte não nula de cada nota; a Base
+  (`obras_ciclo_faturado_lote`) conta a nota inteira quando a parte é nula. Motivo: já era assim antes desta branch e não
+  foi pedido mexer. Consequência: o valor faturado da mesma OS pode aparecer diferente nas duas telas.
+- **Sinais contraditórios na Ficha.** Ela mostra a pílula "sem OS aprovada" e o aviso vermelho "não pode ser encerrada nem
+  faturada" ao lado de "Faturada · NF" e "aprovada pela nota". Motivo: os avisos vêm da etapa, o selo vem da nota, e a
+  nota não move a etapa. Consequência: leitura confusa; levar ao Jose.
+- **OS no Ciclo com soma > 0 e `fat_nfse` nulo mostraria "Faturada · NF " sem número.** Motivo: o selo lê `fat_nfse` e a
+  soma vem das notas. Consequência: só ocorre antes da carga, que escreve o número.
+- **Janela entre o deploy do Financeiro e a carga.** Notas antigas com SPOT pulada antes de pendFat já mostram "selo/feito"
+  na tela de envio antes de `fat_nfse` ser escrito. Motivo: o Financeiro lê a nota, a carga é que preenche `fat_nfse`.
+  Consequência: some assim que a carga roda, logo depois, na ordem de deploy.
+- **Uma RPC a mais sem uso em Batimento, Agenda e Equipes.** Elas chamam `obras_ciclo_faturado_lote` e não usam o resultado.
+  Motivo: carregam o mesmo leitor da Programação. Consequência: um round-trip a mais por abertura.
