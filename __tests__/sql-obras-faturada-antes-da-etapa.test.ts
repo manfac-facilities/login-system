@@ -238,6 +238,8 @@ describe('sdd-sql-obras-faturada-antes-da-etapa.sql (seção 7)', () => {
     expect(f).toContain("'pendFat'")
     expect(f).toContain('v_soma < v_alvo')
     expect(f).toContain("'financeiro@hub'")
+    // O motivo e o registro do ajuste nunca ficam sem NFS-e.
+    expect(f).toContain("'sem número'")
     expect(f).toMatch(/for update/i)
     expect(f).toContain('obras_spot_faturado_centavos(p_obra)')
     expect(f).toContain('obras_registrar_valor_pela_nota')

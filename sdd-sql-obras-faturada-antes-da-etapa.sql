@@ -649,11 +649,12 @@ begin
   end if;
 
   -- Data da nota mais recente que entra na soma (dia de autorizada_em em São Paulo; nota
-  -- externa: emitida_em) e os números para o motivo (a lista da OS, se houver).
-  select max(n.data), string_agg(n.nfse, ', ' order by n.data, n.nfse)
+  -- externa: emitida_em) e os números para o motivo (a lista da OS, se houver). Nunca NULL:
+  -- nota ainda sem número (enviada) não pode jogar um Faturado legítimo no tratamento de erro.
+  select max(n.data), string_agg(nullif(btrim(n.nfse), ''), ', ' order by n.data, n.nfse)
     into v_data, v_nfs
     from public.obras_spot_notas(p_obra) n;
-  v_nfs := coalesce(nullif(btrim(v_antes.fat_nfse), ''), v_nfs);
+  v_nfs := coalesce(nullif(btrim(v_antes.fat_nfse), ''), v_nfs, 'sem número');
   v_motivo := 'NFS-e ' || v_nfs || ' já emitida (faturada antes da etapa)';
 
   -- Mesma conta do caminho cheio de obras_marcar_faturada (calcularMarcosDaEsteira).
