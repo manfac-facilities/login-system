@@ -1,3 +1,9 @@
+-- ************************************************************
+-- ATENÇÃO: NÃO rode este arquivo inteiro de uma vez. Executar o arquivo todo no SQL Editor roda também
+-- a PARTE B, que GRAVA a carga, sem a Parte A ter passado pelo Jose. Primeiro rode SÓ a Parte A (A1 e A2,
+-- separadas, só leitura) e mostre ao Jose. A Parte B só com o ok dele: selecionar do "begin;" da Parte B
+-- até o fim do arquivo e rodar essa seleção.
+-- ************************************************************
 -- ============================================================
 -- OBRAS — Carga inicial da "OS faturada antes da etapa" (16/12/2026)
 --
@@ -283,7 +289,8 @@ begin
                        when 'cancelado' then 'Cancelada'
                      end
                   || ')',
-                'Carga inicial de 16/12/2026: nota emitida antes da etapa', v_quem, v_quando);
+                'Carga inicial de ' || to_char((v_quando at time zone 'America/Sao_Paulo')::date, 'DD/MM/YYYY')
+                  || ': nota emitida antes da etapa', v_quem, v_quando);
         insert into carga_faturada_resultado values (2, v_o.id, v_o.os, v_o.etapa,
           'fat_nfse: ' || coalesce(v_o.fat_nfse, '(vazia)') || ' -> ' || v_lista || ' · com linha "nota antes da etapa"');
       else

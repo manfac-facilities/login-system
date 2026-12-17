@@ -11,8 +11,8 @@
 -- Rodar o arquivo INTEIRO de uma vez. NÃO GRAVA NADA: tudo roda numa transação e o bloco final
 -- termina em erro de propósito (desfaz tudo, inclusive a migration, as funções e os gatilhos).
 -- A mensagem de erro final é o relatório:
---   "RESUMO: 31/31 OK"               -> tudo certo
---   "RESUMO: x/31 OK — FALHOU: ..."  -> parar e não aplicar
+--   "RESUMO: 32/32 OK"               -> tudo certo
+--   "RESUMO: x/32 OK — FALHOU: ..."  -> parar e não aplicar
 -- Sem a linha "RESUMO" = algo quebrou antes (erro diferente do esperado).
 --
 -- TRAVAS: enquanto o script roda (segundos), a cópia da migration segura ACCESS EXCLUSIVE em
@@ -30,7 +30,8 @@
 --     obras_obra_faturar_se_coberta) roda agora, sobre o estado final da OS. pg_temp.adiar_de_novo()
 --     volta ao normal (a regra espera o "commit"), como numa transação nova;
 --   * pg_temp.ir_pendfat(obra, de): o que a ficha faz ao levar a OS para Pendente faturamento
---     (update da etapa + linha da ida no histórico).
+--     (update da etapa + linha da ida no histórico). O caso 32 faz o mesmo pelo caminho de verdade
+--     da ficha: obras_aplicar_alteracao numa sessão authenticated, e o "commit" dispara ali.
 -- marcar/desmarcar rodam como postgres SEM JWT (a rodada do Financeiro não tem usuário); o GRANT só
 -- para service_role é conferido na verificação pós-commit da migration.
 --
@@ -1465,6 +1466,40 @@ exception when others then
 end $$;
 
 -- ============================================================
+-- Caminho principal: a ficha, numa sessão authenticated (obras_aplicar_alteracao, como mudarEtapaAction)
+-- ============================================================
+do $$
+declare v_os uuid; v text;
+begin
+  v_os := pg_temp.os(32, 'fecharOS', 397.12);
+  perform pg_temp.nota(v_os, '1831', 39712, p_autorizada => '2026-12-10 12:00-03');
+  perform pg_temp.marcar(v_os, '1831');
+  -- Daqui em diante é a sessão de quem usa a ficha: role authenticated, JWT de quem tem acesso ao Obras.
+  perform pg_temp.como('authenticated', 'usuario.obras@teste.invalid');
+  -- O que mudarEtapaAction manda ao levar Fechar OS -> Pendente faturamento: etapa e marcos numa chamada só.
+  perform public.obras_aplicar_alteracao(v_os,
+    jsonb_build_object('etapa', 'pendFat', 'marco_exec_fim', '2026-12-15', 'marco_relatorio', '2026-12-15',
+                       'marco_fechou_os', '2026-12-15', 'desde_etapa', '2026-12-15', 'atualizacao', '2026-12-15',
+                       'etapa_por', 'usuario.obras@teste.invalid', 'etapa_em', now()),
+    jsonb_build_array(
+      jsonb_build_object('bloco', 'Esteira', 'campo', 'etapa', 'de', 'Fechar OS', 'para', 'Pendente faturamento', 'motivo', null),
+      jsonb_build_object('bloco', 'Esteira', 'campo', 'marco_exec_fim', 'de', null, 'para', '15/12/2026', 'motivo', null),
+      jsonb_build_object('bloco', 'Esteira', 'campo', 'marco_relatorio', 'de', null, 'para', '15/12/2026', 'motivo', null),
+      jsonb_build_object('bloco', 'Esteira', 'campo', 'marco_fechou_os', 'de', null, 'para', '15/12/2026', 'motivo', null)));
+  -- O commit da ficha: o gatilho adiado dispara ainda como authenticated (definer -> regra como dona).
+  perform pg_temp.commit_simulado();
+  select string_agg(de || ' > ' || para || ' (' || quem || ')', '; ' order by created_at, seq) into v
+    from public.obras_historico where obra_id = v_os and campo = 'etapa';
+  raise exception 'ok:%|%|%', (select etapa || '|' || etapa_por || '|' || to_char(marco_faturou, 'DD/MM/YYYY')
+                                     || '|' || to_char(marco_fechou_os, 'DD/MM/YYYY') from public.obras_obra where id = v_os),
+    v, (select count(*) from public.obras_historico where obra_id = v_os and campo = 'faturado automático');
+exception when others then
+  perform pg_temp.reg(32, 'ficha como authenticated (obras_aplicar_alteracao) leva OS coberta a pendFat: Faturado no commit, ida e volta em ordem',
+    'ok:faturado|financeiro@hub|10/12/2026|15/12/2026|Fechar OS > Pendente faturamento (usuario.obras@teste.invalid); '
+    || 'Pendente faturamento > Faturado (financeiro@hub)|0', sqlerrm);
+end $$;
+
+-- ============================================================
 -- Relatório (a tabela abaixo; no SQL Editor vale a mensagem do bloco final)
 -- ============================================================
 select n, teste, esperado, obtido,
@@ -1482,10 +1517,10 @@ begin
            filter (where not pg_temp.passou(obtido, esperado))
     into v_total, v_ok, v_falhas
     from _v;
-  if v_total <> 31 then
-    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 31 testes rodaram';
+  if v_total <> 32 then
+    v_falhas := coalesce(v_falhas || '; ', '') || 'só ' || v_total || ' de 32 testes rodaram';
   end if;
-  raise exception 'RESUMO: %/31 OK%  (rollback: nada foi gravado)', v_ok,
+  raise exception 'RESUMO: %/32 OK%  (rollback: nada foi gravado)', v_ok,
     case when v_falhas is null then '' else ' — FALHOU: ' || v_falhas end
     using errcode = 'P0001';
 end $$;

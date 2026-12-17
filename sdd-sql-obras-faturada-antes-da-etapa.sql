@@ -7,7 +7,7 @@
 -- ESTADO: NÃO APLICADO. Rodar à mão no SQL Editor, projeto iyytcavcgukfjnjjrerx, só com o
 -- ok explícito do Jose. Ordem de deploy: spec §5.6 (este SQL antes do app do hub e do Financeiro).
 -- Depois do commit, a verificação (última linha "RESUMO: 13/13 OK"; qualquer *** FALHOU *** = parar
--- e não deployar). Teste de comportamento com rollback (31 casos, roda antes ou depois de aplicar):
+-- e não deployar). Teste de comportamento com rollback (32 casos, roda antes ou depois de aplicar):
 -- docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql. Rollback comentado no fim do arquivo.
 --
 -- TERRITÓRIO DE DINHEIRO + AUTORIZAÇÃO (AGENTS.md): toda dúvida falha FECHADA.
@@ -37,7 +37,8 @@
 -- IDEMPOTENTE: create table if not exists, create or replace, drop ... if exists.
 -- ARMADILHAS DO .claude/rules/sql.md: guardas usam `is not true`.
 --
--- ROLLBACK: no fim do arquivo, comentado (só depois de reverter os apps do hub e do Financeiro).
+-- ROLLBACK: no fim do arquivo, comentado (só depois de reverter o app do hub; o Financeiro fica).
+-- Antes dele, rodar a consulta do passo 0b: o rollback NÃO limpa as NFs que o selo guardou.
 -- ============================================================
 
 begin;
@@ -858,11 +859,27 @@ select 99, 'RESUMO: ' || count(*) filter (where ok) || '/' || count(*) || ' OK',
 order by n;
 
 -- ============================================================
--- ROLLBACK — comentado de propósito. Só depois de reverter os apps (hub e Financeiro): o app novo
--- lê com_selo, obras_valor_pela_nota e chama obras_conferir_valor_pela_nota.
+-- ROLLBACK — comentado de propósito. Só depois de reverter o app do hub: ele lê
+-- obras_valor_pela_nota e chama obras_conferir_valor_pela_nota. O app do Financeiro NÃO precisa
+-- voltar: sem com_selo no retorno do marcar, o zod dele assume lista vazia (default []).
 --
 -- 0. EXPORTAR obras_valor_pela_nota antes (o drop da tabela APAGA os ajustes e os checks já dados):
 --      select * from public.obras_valor_pela_nota order by ajustado_em;
+--
+-- 0b. ANTES do rollback, guardar esta lista (só leitura): as SPOT fora de Faturado que receberam NF
+--     pelo selo. O rollback não mexe no dado: a NF continua em fat_nfse.
+--      select o.os, o.loja, o.etapa, o.fat_nfse,
+--             string_agg(h.para, ' | ' order by h.created_at) as notas_pelo_selo
+--        from public.obras_obra o
+--        join public.obras_historico h on h.obra_id = o.id and h.campo = 'nota antes da etapa'
+--       where o.modalidade = 'spot' and o.etapa <> 'faturado'
+--       group by o.id, o.os, o.loja, o.etapa, o.fat_nfse
+--       order by o.etapa, o.os;
+--     ATENÇÃO: depois do rollback, cada OS dessa lista fica presa. Quando ela chegar em
+--     Pendente faturamento, nem o marcar antigo nem a regra (apagada) a movem, e a repescagem do
+--     Financeiro PULA a OS justamente porque a NF já está em fat_nfse: ela fica em "pendente
+--     faturamento" com a nota emitida, que é o defeito original da spec. Cada uma tem de ser
+--     movida para Faturado ou ter a NF tirada de fat_nfse À MÃO, caso a caso, com o ok do Jose.
 --
 -- 1. Recriar obras_marcar_faturada e obras_desmarcar_faturada com o corpo de 16/12: rodar as
 --    seções 6 e 7 de sdd-sql-obras-spot-financeiro.sql (do "create or replace function

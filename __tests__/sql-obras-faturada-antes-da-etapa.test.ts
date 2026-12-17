@@ -306,7 +306,7 @@ describe('docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql (roteiro
     expect(roteiro.trimEnd().endsWith('rollback;')).toBe(true)
   })
 
-  it('o roteiro cobre os 31 casos', () => {
+  it('o roteiro cobre os 32 casos', () => {
     for (const util of ['jwt(p_email text)', 'como(p_role text, p_email text)', 'reg(p_n int', 'rec(p_msg text, p_tag text)',
       'cancelar(p_nfse text)', 'marcar(p_obra uuid']) {
       expect(roteiro).toContain(`create function pg_temp.${util}`)
@@ -316,12 +316,15 @@ describe('docs/obras/2026-12-16-verificacao-faturada-antes-da-etapa.sql (roteiro
     expect(roteiro).toContain('@teste.invalid')
     expect(roteiro).not.toMatch(/@manfac\.com\.br/i)
 
-    // Um registro por caso, de 1 a 31, cada número uma vez só.
+    // Um registro por caso, de 1 a 32, cada número uma vez só.
     const numeros = [...roteiro.matchAll(/perform pg_temp\.reg\((\d+),/g)].map((m) => Number(m[1]))
-    expect(numeros).toEqual(Array.from({ length: 31 }, (_, i) => i + 1))
+    expect(numeros).toEqual(Array.from({ length: 32 }, (_, i) => i + 1))
 
     expect(roteiro).toContain('RESUMO')
-    expect(roteiro).toMatch(/if v_total <> 31 then/)
-    expect(roteiro).toMatch(/raise exception 'RESUMO: %\/31 OK/)
+    expect(roteiro).toMatch(/if v_total <> 32 then/)
+    expect(roteiro).toMatch(/raise exception 'RESUMO: %\/32 OK/)
+
+    // O caminho principal (a ficha) numa sessão authenticated, pela RPC que a ficha chama.
+    expect(roteiro).toMatch(/pg_temp\.como\('authenticated', 'usuario\.obras@teste\.invalid'\);\s*--[^\n]*\n\s*perform public\.obras_aplicar_alteracao\(/)
   })
 })
