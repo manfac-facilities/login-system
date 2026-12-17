@@ -914,3 +914,9 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   diz "N obra(s) de volta a pendente faturamento", embora a etapa não tenha mudado. Motivo: mudar o retorno do desmarcar
   obrigaria a ensaiar o SQL de novo, e o efeito é só no texto do evento. Consequência: uma linha enganosa na linha do
   tempo da nota.
+- **OS SPOT em Faturado, com nota e sem data de aprovação, mostra na Ficha o vermelho "OS ainda não aprovada · esperando
+  a aprovação da OS há N dias".** Pela decisão do Jose de 17/12/2026 (`docs/cliente/2026-12-17-faturada-antes-da-etapa-decisoes.md`),
+  "aprovada pela nota · data a confirmar" só aparece até Pendente faturamento, então o bloco Autorização volta ao texto de
+  antes desta branch (é o que a produção mostra hoje; em 16/12 eram 68 OS nessa situação). Motivo: o pedido foi só tirar
+  o "data a confirmar" de Faturado, e o vermelho já existia. Consequência: OS já faturada com aviso de aprovação em
+  vermelho e dias contando; levar ao Jose se ele quer esconder esse aviso em Faturado.
