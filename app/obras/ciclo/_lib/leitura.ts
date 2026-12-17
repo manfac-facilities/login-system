@@ -135,7 +135,12 @@ export type AjusteValor = {
   valorDepois: number
   nfse: string
   ajustadoEm: string
+  /** Situação de HOJE da OS (spec §5.2 f): a nota pode ter sido cancelada depois do ajuste. `null` = não lida. */
+  etapa: string | null
+  valorHoje: number | null
 }
+
+type ObraDoAjuste = { os: string | null; loja: string | null; etapa: string | null; valor: number | string | null }
 
 type LinhaAjuste = {
   id: string
@@ -144,14 +149,14 @@ type LinhaAjuste = {
   valor_antes: number | string
   valor_depois: number | string
   ajustado_em: string
-  obras_obra: { os: string | null; loja: string | null } | { os: string | null; loja: string | null }[] | null
+  obras_obra: ObraDoAjuste | ObraDoAjuste[] | null
 }
 
 /** Ajustes de valor pela nota ainda não conferidos, do mais antigo para o mais novo. */
 export async function lerAjustesValorAConferir(sb: SupabaseClient): Promise<Resultado<AjusteValor[]>> {
   const { data, error } = await sb
     .from('obras_valor_pela_nota')
-    .select('id, obra_id, nfse, valor_antes, valor_depois, ajustado_em, obras_obra(os, loja)')
+    .select('id, obra_id, nfse, valor_antes, valor_depois, ajustado_em, obras_obra(os, loja, etapa, valor)')
     .is('conferido_em', null)
     .order('ajustado_em', { ascending: true })
   if (error) return { error: `Falha ao ler os ajustes de valor: ${error.message}` }
@@ -167,6 +172,8 @@ export async function lerAjustesValorAConferir(sb: SupabaseClient): Promise<Resu
         valorDepois: Number(l.valor_depois),
         nfse: l.nfse,
         ajustadoEm: l.ajustado_em,
+        etapa: ob?.etapa ?? null,
+        valorHoje: ob?.valor == null ? null : Number(ob.valor),
       }
     }),
   }

@@ -218,6 +218,13 @@ describe('Esteira — faturamento (NFS-e, pedido e folhas)', () => {
     render(<Ficha {...fichaProps({ etapa: 'pendFat' })} />)
     expect(screen.queryByText(/NFS-e/)).not.toBeInTheDocument()
   })
+
+  it('antes de o passo Faturado chegar, a NF não aparece crua (só "NF 1831 já emitida")', () => {
+    render(<Ficha {...fichaProps({ etapa: 'andamento', fat_nfse: '0000000001831', fat_pedido: '4500742666' })} somaLote={2852046} />)
+    expect(screen.queryByText(/NFS-e 0000000001831/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Pedido 4500742666/)).not.toBeInTheDocument()
+    expect(screen.getByText('NF 1831 já emitida')).toBeInTheDocument()
+  })
 })
 
 describe('Esteira — selo "a obra está aqui" (item 7 da revisão de 20/09)', () => {
@@ -514,7 +521,7 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
     }) as unknown as NonNullable<React.ComponentProps<typeof Ficha>['financeiro']>
 
   it('OS em andamento com nota mostra o selo e o bloco', () => {
-    render(<Ficha {...fichaProps(comNota)} financeiro={finOk(2852046)} />)
+    render(<Ficha {...fichaProps(comNota)} financeiro={finOk(2852046)} somaLote={2852046} />)
     expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
     expect(screen.getByText('Nota já emitida')).toBeInTheDocument()
     expect(screen.getByText('NF 1831 já emitida')).toBeInTheDocument()
@@ -529,16 +536,36 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
       <Ficha
         {...fichaProps(comNota)}
         financeiro={finOk(2000000, 852046, [{ nfse: '0000000000735', emitidaEm: '2026-10-05', valorCentavos: 500000 }], 70.1)}
+        somaLote={2500000}
       />,
     )
     const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
     expect(bloco).toHaveTextContent(/NFS-e 1831 · 15\/12 · R\$\s20\.000,00/)
     expect(bloco).toHaveTextContent(/NFS-e 735 · 05\/10 · R\$\s5\.000,00/)
-    expect(bloco).toHaveTextContent(/Total R\$\s20\.000,00 · 70,1% do valor · falta R\$\s8\.520,46/)
+    // O total e a falta vêm da soma do lote (a mesma da Base), não do resumo do financeiro.
+    expect(bloco).toHaveTextContent(/Total R\$\s25\.000,00 · 87,7% do valor · falta R\$\s3\.520,46/)
+    expect(screen.getByText(/^Faturada em parte · falta R\$\s3\.520,46$/)).toBeInTheDocument()
+  })
+
+  it('sem permissão de valores, com a soma do lote: em parte, total e falta, sem as linhas por nota', () => {
+    render(<Ficha {...fichaProps(comNota)} financeiro={{ ok: false, motivo: 'sem-permissao' }} somaLote={2000000} />)
+    expect(screen.getByText(/^Faturada em parte · falta R\$\s8\.520,46$/)).toBeInTheDocument()
+    const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
+    expect(bloco).toHaveTextContent(/NF 1831 · Total R\$\s20\.000,00 · 70,1% do valor · falta R\$\s8\.520,46/)
+    expect(bloco).not.toHaveTextContent(/NFS-e/)
+  })
+
+  it('com as linhas por nota mas sem a soma do lote: soma indisponível, selo pela lista', () => {
+    render(<Ficha {...fichaProps(comNota)} financeiro={finOk(2000000, 852046)} somaLote={null} />)
+    const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
+    expect(bloco).toHaveTextContent(/NFS-e 1831 · 15\/12/)
+    expect(bloco).toHaveTextContent(/soma indisponível/)
+    expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/em parte/)).not.toBeInTheDocument()
   })
 
   it('aprovarOS sem aprovação com nota: aprovada pela nota, sem "OS ainda não aprovada"', () => {
-    render(<Ficha {...fichaProps({ ...comNota, etapa: 'aprovarOS' })} financeiro={finOk(2852046)} />)
+    render(<Ficha {...fichaProps({ ...comNota, etapa: 'aprovarOS' })} financeiro={finOk(2852046)} somaLote={2852046} />)
     expect(screen.getByText(/aprovada pela nota · data a confirmar/)).toBeInTheDocument()
     expect(screen.queryByText('OS ainda não aprovada')).not.toBeInTheDocument()
   })
@@ -558,8 +585,8 @@ describe('Nota já emitida antes da etapa (SPOT)', () => {
     expect(screen.queryByText(/não foi possível ler o ajuste de valor/)).not.toBeInTheDocument()
   })
 
-  it('financeiro sem leitura: selo pela lista e valores indisponíveis, sem "em parte"', () => {
-    render(<Ficha {...fichaProps(comNota)} financeiro={{ ok: false, motivo: 'leitura' }} />)
+  it('soma do lote sem leitura e financeiro sem leitura: selo pela lista e valores indisponíveis, sem "em parte"', () => {
+    render(<Ficha {...fichaProps(comNota)} financeiro={{ ok: false, motivo: 'leitura' }} somaLote={null} />)
     expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
     expect(screen.getByText(/valores indisponíveis/)).toBeInTheDocument()
     expect(screen.queryByText(/em parte/)).not.toBeInTheDocument()

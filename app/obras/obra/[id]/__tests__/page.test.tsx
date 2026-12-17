@@ -8,7 +8,10 @@
  * Component como função e confere o que ela faz (lança vs. `notFound()`).
  */
 
+// Os testes do selo renderizam a página: a Triagem chama useRouter() no render, fora de um app router.
 jest.mock('next/navigation', () => ({
+  ...jest.requireActual('next/navigation'),
+  useRouter: () => ({ refresh: jest.fn(), push: jest.fn(), replace: jest.fn() }),
   notFound: jest.fn(() => {
     throw new Error('NOT_FOUND')
   }),
@@ -25,6 +28,7 @@ jest.mock('../_financeiro/dados', () => ({
   lerFinanceiroSpot: jest.fn(async () => ({ ok: false, motivo: 'sem-permissao' })),
 }))
 
+import { render, screen } from '@testing-library/react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { hasSystemAccess } from '@/lib/auth/systemAccess'
@@ -34,6 +38,7 @@ import { lerFinanceiroSpot } from '../_financeiro/dados'
 import Triagem from '../_triagem'
 
 const OK = { data: [], error: null }
+let rpcMock: jest.Mock
 
 /** Uma "obra" completa o bastante para `derivar()` não estourar. */
 function linhaObra(over: Record<string, unknown> = {}) {
@@ -100,6 +105,7 @@ function mockRespostas(respostas: {
   historico?: { data: unknown; error: unknown }
   provas?: { data: unknown; error: unknown }
   ajuste?: { data: unknown; error: unknown }
+  lote?: { data: unknown; error: unknown }
 }) {
   const porTabela: Record<string, { data: unknown; error: unknown }> = {
     obras_obra: respostas.outras ?? OK,
@@ -127,9 +133,11 @@ function mockRespostas(respostas: {
     return chain
   })
 
+  rpcMock = jest.fn(async () => respostas.lote ?? OK)
   ;(createClient as jest.Mock).mockResolvedValue({
     auth: { getUser: jest.fn(async () => ({ data: { user: { email: 'yuri@manfac.com.br' } } })) },
     from: fromMock,
+    rpc: rpcMock,
     storage: { from: jest.fn(() => ({ createSignedUrls: jest.fn(async () => ({ data: [] })) })) },
   })
 }
@@ -292,5 +300,56 @@ describe('FichaDaObraPage — ajuste de valor pela nota', () => {
   it('obra de modalidade obra não lê o ajuste', async () => {
     mockRespostas({ obra: { data: linhaObra({ modalidade: 'obra' }), error: null } })
     expect((await fichaDe()).props.ajusteValor).toBeUndefined()
+  })
+})
+
+describe('FichaDaObraPage — selo da nota pela soma do lote (revisão final I1/I4)', () => {
+  const comNota = { fat_nfse: '0000000001831', valor: 1000 }
+  const lote = (centavos: string) => ({ data: [{ obra_id: 'o1', faturado_centavos: centavos }], error: null })
+
+  it('quem não vê os valores, com a soma do lote em parte, vê "Faturada em parte · falta"', async () => {
+    mockRespostas({ obra: { data: linhaObra(comNota), error: null }, lote: lote('88700') })
+    render((await FichaDaObraPage({ params })) as React.ReactElement)
+    expect(lerFinanceiroSpot).toHaveBeenCalledTimes(1) // continua 'sem-permissao' (mock)
+    expect(rpcMock).toHaveBeenCalledWith('obras_ciclo_faturado_lote', { p_obras: ['o1'] })
+    expect(screen.getByText(/^Faturada em parte · falta R\$\s113,00$/)).toBeInTheDocument()
+    expect(screen.queryByText('Faturada · NF 1831')).not.toBeInTheDocument()
+    // O bloco mostra a NF, o total e a falta pela soma do lote; as linhas por nota, não.
+    const bloco = screen.getByRole('region', { name: 'Nota já emitida' })
+    expect(bloco).toHaveTextContent(/NF 1831 · Total R\$\s887,00 · 88,7% do valor · falta R\$\s113,00/)
+    expect(bloco).not.toHaveTextContent(/NFS-e/)
+  })
+
+  it('erro na leitura do lote: o selo cai na lista (Faturada · NF), sem "em parte"', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    mockRespostas({ obra: { data: linhaObra(comNota), error: null }, lote: { data: null, error: { message: 'timeout' } } })
+    const el = (await FichaDaObraPage({ params })) as React.ReactElement<{ children: React.ReactElement[] }>
+    const ficha = el.props.children.find((c) => c?.type === Ficha) as React.ReactElement<{ somaLote?: unknown }>
+    expect(ficha.props.somaLote).toBeNull()
+    render(el)
+    expect(screen.getAllByText('Faturada · NF 1831').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/em parte/)).not.toBeInTheDocument()
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('OBRA não chama o lote', async () => {
+    mockRespostas({ obra: { data: linhaObra({ ...comNota, modalidade: 'obra' }), error: null }, lote: lote('88700') })
+    await FichaDaObraPage({ params })
+    expect(rpcMock).not.toHaveBeenCalled()
+  })
+
+  it('SPOT sem nota na lista não chama o lote', async () => {
+    mockRespostas({})
+    await FichaDaObraPage({ params })
+    expect(rpcMock).not.toHaveBeenCalled()
+  })
+
+  it('Triagem (definir) com nota mostra o selo ao lado da etapa', async () => {
+    mockRespostas({ obra: { data: linhaObra({ ...comNota, etapa: 'definir' }), error: null }, lote: lote('88700') })
+    const el = (await FichaDaObraPage({ params })) as React.ReactElement<{ children: React.ReactElement[] }>
+    expect(el.props.children.map((c) => c?.type)).toContain(Triagem)
+    render(el)
+    expect(screen.getByText(/^Faturada em parte · falta R\$\s113,00$/)).toBeInTheDocument()
   })
 })

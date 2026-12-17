@@ -51,6 +51,8 @@ import {
   validarIdentificacao,
 } from '../../_lib/ficha-campos'
 import { BadgeDias, EtiquetaEtapa } from '../../base/_etiquetas'
+import { SeloNotaPill } from '../../_ui/selo-nota'
+import type { SeloNota } from '../../_lib/nota-selo'
 import { cancelarObraAction, liberarObraAction, salvarDadosTriagemAction } from './_actions'
 import FaixaCancelar from './_cancelar-obra'
 import { ERRO_DE_REDE } from './_bloco-editavel'
@@ -164,6 +166,7 @@ export default function Triagem({
   equipes,
   analistasCliente,
   hoje,
+  selo = null,
 }: {
   obra: Obra
   responsaveis: readonly string[]
@@ -172,6 +175,8 @@ export default function Triagem({
   analistasCliente: readonly string[]
   /** `AAAA-MM-DD` vindo do servidor — a tela não inventa "hoje". */
   hoje: string
+  /** Selo da nota já emitida (SPOT), calculado na page como na ficha. */
+  selo?: SeloNota | null
 }) {
   const router = useRouter()
   const [t, setT] = useState<Rascunho>({
@@ -285,6 +290,7 @@ export default function Triagem({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <EtiquetaEtapa obra={obra} />
+          <SeloNotaPill selo={selo} />
           <BadgeDias obra={obra} />
         </div>
       </header>

@@ -144,20 +144,33 @@ describe('lerAjustesValorAConferir', () => {
     valor_antes: '397.12',
     valor_depois: '624.15',
     ajustado_em: '2026-12-16T12:00:00Z',
-    obras_obra: { os: 'OS-9', loja: 'Loja 9' },
+    obras_obra: { os: 'OS-9', loja: 'Loja 9', etapa: 'pendFat', valor: '624.15' },
   }
 
-  it('lê os ajustes a conferir', async () => {
+  it('lê os ajustes a conferir, com a etapa e o valor de hoje da OS', async () => {
     const f = fake({ obras_valor_pela_nota: { data: [ajuste], error: null } })
     const r = await lerAjustesValorAConferir(f.sb)
     expect(r).toEqual({
       data: [
-        { id: 'v1', obraId: 'a', os: 'OS-9', loja: 'Loja 9', valorAntes: 397.12, valorDepois: 624.15, nfse: '0000001925', ajustadoEm: '2026-12-16T12:00:00Z' },
+        {
+          id: 'v1', obraId: 'a', os: 'OS-9', loja: 'Loja 9', valorAntes: 397.12, valorDepois: 624.15, nfse: '0000001925',
+          ajustadoEm: '2026-12-16T12:00:00Z', etapa: 'pendFat', valorHoje: 624.15,
+        },
       ],
     })
     expect(f.filtros.obras_valor_pela_nota).toEqual(
-      expect.arrayContaining([['is', 'conferido_em', null], ['order', 'ajustado_em', { ascending: true }]]),
+      expect.arrayContaining([
+        ['select', expect.stringContaining('obras_obra(os, loja, etapa, valor)')],
+        ['is', 'conferido_em', null],
+        ['order', 'ajustado_em', { ascending: true }],
+      ]),
     )
+  })
+
+  it('OS sem valor hoje vira valorHoje null, nunca zero', async () => {
+    const f = fake({ obras_valor_pela_nota: { data: [{ ...ajuste, obras_obra: { ...ajuste.obras_obra, valor: null } }], error: null } })
+    const r = await lerAjustesValorAConferir(f.sb)
+    expect('data' in r && r.data[0].valorHoje).toBeNull()
   })
 
   it('erro de leitura devolve { error }', async () => {

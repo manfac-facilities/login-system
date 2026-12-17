@@ -419,8 +419,9 @@ function Esteira({
 
             {estado === 'feito' ? <FonteEProva passo={k} historico={historico} provas={provas} /> : null}
 
-            {/* Rastro do faturamento: gravado só pelo Financeiro. */}
-            {k === 'faturado' && obra.fat_nfse ? (
+            {/* Rastro do faturamento: gravado só pelo Financeiro. Antes de o passo chegar, a NF
+                já emitida aparece só como "NF 1831 já emitida" (linha abaixo), nunca crua. */}
+            {k === 'faturado' && estado !== 'futuro' && obra.fat_nfse ? (
               <p className="text-[#94a3b8]">
                 {[
                   `NFS-e ${obra.fat_nfse}`,
@@ -624,6 +625,7 @@ export default function Ficha({
   provas = [],
   admin = false,
   financeiro,
+  somaLote,
   ajusteValor,
 }: {
   obra: Obra
@@ -650,6 +652,8 @@ export default function Ficha({
   admin?: boolean
   /** Financeiro da OS SPOT, lido no servidor; ausente = obra não é SPOT. */
   financeiro?: FinanceiroSpot
+  /** Soma do faturado por `obras_ciclo_faturado_lote` (centavos); `null` = a leitura falhou. */
+  somaLote?: number | null
   /** Última linha de `obras_valor_pela_nota` (SPOT); `'erro'` = a leitura falhou. */
   ajusteValor?: AjusteValorFicha | null | 'erro'
 }) {
@@ -657,7 +661,7 @@ export default function Ficha({
   const comFoto = ultimos.filter((d) => !!d.foto_path).length
   const dSemOS = diasSemOS(obra)
   const entrada = entradaDaObra(obra)
-  const nota = notaDaFicha(obra, financeiro)
+  const nota = notaDaFicha(obra, somaLote)
   const textoAjuste = textoDoAjuste(obra, ajusteValor)
 
   return (
@@ -876,7 +880,7 @@ export default function Ficha({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* -------------------- coluna esquerda -------------------- */}
         <div className="flex flex-col gap-4">
-          <NotaEmitida obra={obra} financeiro={financeiro} />
+          <NotaEmitida obra={obra} financeiro={financeiro} somaLote={somaLote} />
 
           {/* ---------- autorização (editável) ---------- */}
           {/* A ORIGEM MORA AQUI, não na Identificação: feedback 14 A do cliente

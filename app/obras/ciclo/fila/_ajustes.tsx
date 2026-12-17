@@ -3,17 +3,31 @@
 /**
  * Seção "Valor ajustado pela nota — conferir": OS cujo valor subiu para o faturado porque a nota
  * veio maior. O botão só marca a conferência; quem valida o valor é o banco.
+ * Cada linha mostra a situação de HOJE da OS (spec §5.2 f): se a nota foi cancelada depois do
+ * ajuste, a OS sai de Faturado e o valor não volta sozinho; o aviso diz isso antes do "Conferido".
  */
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { numerosDaNota } from '../../_lib/nota-selo'
+import { nomeEtapa, type Etapa } from '../../_lib/tipos'
 import { diaBr } from '../../obras/_lib/restricao-pedido'
 import { brl } from '../_lib/formato'
 import type { AjusteValor } from '../_lib/leitura'
 import { conferirValorPelaNotaAction } from './_actions'
 
 const reais = (v: number) => brl(Math.round(v * 100))
+
+/** O que mudou na OS desde o ajuste. Sem a situação de hoje, avisa em vez de calar. */
+function avisosDoAjuste(a: AjusteValor): string[] {
+  if (a.etapa === null) return ['não foi possível ler a situação de hoje da OS']
+  const avisos: string[] = []
+  if (a.etapa !== 'faturado') avisos.push('a OS não está mais em Faturado')
+  if (a.valorHoje === null || Math.round(a.valorHoje * 100) !== Math.round(a.valorDepois * 100)) {
+    avisos.push(`o valor de hoje (${a.valorHoje === null ? 'sem valor' : reais(a.valorHoje)}) não é o do ajuste`)
+  }
+  return avisos
+}
 
 export default function AjustesValor({ ajustes }: { ajustes: AjusteValor[] | { erro: string } }) {
   if (!Array.isArray(ajustes)) {
@@ -41,14 +55,17 @@ function Linha({ a }: { a: AjusteValor }) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const nf = numerosDaNota(a.nfse).join(', ') || a.nfse
+  const avisos = avisosDoAjuste(a)
 
   async function conferir() {
     setEnviando(true)
     setErro(null)
     try {
       const r = await conferirValorPelaNotaAction(a.id)
-      if (!r.ok) setErro(r.erro)
-      router.refresh()
+      // Só relê quando deu certo: a releitura tira a linha e levaria junto a mensagem de erro
+      // (ex.: "Este ajuste já foi conferido por X em …").
+      if (r.ok) router.refresh()
+      else setErro(r.erro)
     } catch {
       setErro('Não deu para conferir. Recarregue a página.')
     } finally {
@@ -66,6 +83,7 @@ function Linha({ a }: { a: AjusteValor }) {
         {reais(a.valorAntes)} → {reais(a.valorDepois)} pela NF {nf}
       </span>
       <span className="text-xs text-[#94a3b8]">{diaBr(a.ajustadoEm).slice(0, 5)}</span>
+      {a.etapa !== null ? <span className="text-xs text-[#94a3b8]">hoje: {nomeEtapa(a.etapa as Etapa)}</span> : null}
       <button
         type="button"
         disabled={enviando}
@@ -74,6 +92,9 @@ function Linha({ a }: { a: AjusteValor }) {
       >
         Conferido
       </button>
+      {avisos.length > 0 ? (
+        <p className="basis-full text-xs font-semibold text-[#ff4d6d]">Atenção: {avisos.join(' · ')}</p>
+      ) : null}
       {erro ? <p role="alert" className="basis-full text-xs text-[#f5a524]">{erro}</p> : null}
     </li>
   )
