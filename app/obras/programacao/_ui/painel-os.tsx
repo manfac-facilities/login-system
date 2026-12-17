@@ -4,6 +4,8 @@ import Link from 'next/link'
 import Dialogo from '../../_ui/dialogo'
 import { Responsavel } from '../../_ui/responsavel'
 import { moeda, nomeEtapa } from '../../_lib/tipos'
+import { SeloNotaPill } from '../../_ui/selo-nota'
+import { seloDaOs } from '../_lib/classificacao'
 import type { MapaResp } from '../../_lib/responsavel'
 import { COLUNAS, obraGrande, type OsSpot } from '../_lib/classificacao'
 import { ddmm, plural } from '../_lib/formato'
@@ -38,7 +40,7 @@ export default function PainelOs(p: { os: OsSpot | null; todas: OsSpot[]; pessoa
     const nomeColuna = COLUNAS.find((c) => c.k === os.coluna)?.nome ?? '—'
     const linhas: [string, React.ReactNode][] = [
       ['Coluna', nomeColuna],
-      ['Etapa', nomeEtapa(os.etapa)],
+      ['Etapa', <>{nomeEtapa(os.etapa)} <SeloNotaPill selo={seloDaOs(os)} /></>],
       ['Equipe', <>
         <EquipeOs os={os} />
         {p.inativas?.includes(os.equipe) ? <span className={`ml-1.5 ${SELO}`}>cadastro: inativa</span> : null}

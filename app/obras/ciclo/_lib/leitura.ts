@@ -4,7 +4,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { lerTodasAsLinhas } from '../../_lib/ler-paginas'
-import type { ClienteConferencia, EtapaDoCiclo, OsCiclo } from './tipos'
+import type { Etapa } from '../../_lib/tipos'
+import type { ClienteConferencia, EtapaDoCiclo, OsCiclo, OsComNota } from './tipos'
 import type { UltimaConferencia } from './painel'
 
 type Resultado<T> = { data: T } | { error: string }
@@ -19,7 +20,7 @@ export type Contato = {
 }
 
 const ETAPAS: EtapaDoCiclo[] = ['relatorio', 'aprovarOS', 'fecharOS', 'pendFat']
-const COLUNAS_OS = 'id, os, loja, cliente, etapa, valor, aprovacao, desde_etapa, analista_cliente, fat_pedido'
+const COLUNAS_OS = 'id, os, loja, cliente, etapa, valor, aprovacao, desde_etapa, analista_cliente, fat_pedido, fat_nfse'
 
 type LinhaOs = {
   id: string
@@ -32,6 +33,7 @@ type LinhaOs = {
   desde_etapa: string | null
   analista_cliente: string | null
   fat_pedido: string | null
+  fat_nfse: string | null
 }
 
 export async function lerOsDoCiclo(sb: SupabaseClient): Promise<Resultado<OsCiclo[]>> {
@@ -62,8 +64,118 @@ export async function lerOsDoCiclo(sb: SupabaseClient): Promise<Resultado<OsCicl
       desdeEtapa: l.desde_etapa,
       analistaCliente: l.analista_cliente,
       fatPedido: l.fat_pedido,
+      fatNfse: l.fat_nfse,
       faturadoCentavos: faturado.get(l.id) ?? 0,
     })),
+  }
+}
+
+/** Etapas fora do ciclo em que uma OS pode já ter nota: antes do Relatório, ou cancelada. */
+const ETAPAS_FORA: Etapa[] = ['definir', 'levantamento', 'andamento', 'paralisado', 'cancelado']
+const COLUNAS_FORA = 'id, os, loja, cliente, etapa, valor, aprovacao, fat_nfse'
+
+type LinhaFora = {
+  id: string
+  os: string | null
+  loja: string | null
+  cliente: string | null
+  etapa: Etapa
+  valor: number | null
+  aprovacao: string | null
+  fat_nfse: string | null
+}
+
+/**
+ * OS SPOT com nota fora do ciclo. Só as que têm soma do faturado > 0. Se a soma
+ * não puder ser lida, devolve erro: esta tela não mostra número sem a soma.
+ */
+export async function lerOsComNotaForaDoCiclo(sb: SupabaseClient): Promise<Resultado<OsComNota[]>> {
+  const { data: linhas, error } = await lerTodasAsLinhas<LinhaFora>((de, ate, estavel) => {
+    const q = sb
+      .from('obras_obra')
+      .select(COLUNAS_FORA)
+      .eq('modalidade', 'spot')
+      .in('etapa', ETAPAS_FORA)
+      .not('fat_nfse', 'is', null)
+    return (estavel ? q.order('id') : q).range(de, ate) as never
+  })
+  if (error || !linhas) return { error: `Falha ao ler as OS com nota fora do ciclo: ${error?.message ?? 'sem dados'}` }
+  if (!linhas.length) return { data: [] }
+
+  const { data, error: erroRpc } = await sb.rpc('obras_ciclo_faturado_lote', { p_obras: linhas.map((l) => l.id) })
+  if (erroRpc) return { error: `Falha ao ler o faturado das OS com nota: ${erroRpc.message}` }
+  const faturado = new Map<string, number>()
+  for (const r of (data ?? []) as { obra_id: string; faturado_centavos: number | string }[]) {
+    faturado.set(r.obra_id, Number(r.faturado_centavos))
+  }
+
+  return {
+    data: linhas
+      .map((l) => ({
+        id: l.id,
+        os: l.os,
+        loja: l.loja,
+        cliente: l.cliente,
+        etapa: l.etapa,
+        valor: l.valor,
+        aprovacao: l.aprovacao,
+        fatNfse: l.fat_nfse,
+        faturadoCentavos: faturado.get(l.id) ?? 0,
+      }))
+      .filter((o) => o.faturadoCentavos > 0),
+  }
+}
+
+export type AjusteValor = {
+  id: string
+  obraId: string
+  os: string | null
+  loja: string | null
+  valorAntes: number
+  valorDepois: number
+  nfse: string
+  ajustadoEm: string
+  /** Situação de HOJE da OS (spec §5.2 f): a nota pode ter sido cancelada depois do ajuste. `null` = não lida. */
+  etapa: string | null
+  valorHoje: number | null
+}
+
+type ObraDoAjuste = { os: string | null; loja: string | null; etapa: string | null; valor: number | string | null }
+
+type LinhaAjuste = {
+  id: string
+  obra_id: string
+  nfse: string
+  valor_antes: number | string
+  valor_depois: number | string
+  ajustado_em: string
+  obras_obra: ObraDoAjuste | ObraDoAjuste[] | null
+}
+
+/** Ajustes de valor pela nota ainda não conferidos, do mais antigo para o mais novo. */
+export async function lerAjustesValorAConferir(sb: SupabaseClient): Promise<Resultado<AjusteValor[]>> {
+  const { data, error } = await sb
+    .from('obras_valor_pela_nota')
+    .select('id, obra_id, nfse, valor_antes, valor_depois, ajustado_em, obras_obra(os, loja, etapa, valor)')
+    .is('conferido_em', null)
+    .order('ajustado_em', { ascending: true })
+  if (error) return { error: `Falha ao ler os ajustes de valor: ${error.message}` }
+  return {
+    data: ((data ?? []) as unknown as LinhaAjuste[]).map((l) => {
+      const ob = Array.isArray(l.obras_obra) ? l.obras_obra[0] : l.obras_obra
+      return {
+        id: l.id,
+        obraId: l.obra_id,
+        os: ob?.os ?? null,
+        loja: ob?.loja ?? null,
+        valorAntes: Number(l.valor_antes),
+        valorDepois: Number(l.valor_depois),
+        nfse: l.nfse,
+        ajustadoEm: l.ajustado_em,
+        etapa: ob?.etapa ?? null,
+        valorHoje: ob?.valor == null ? null : Number(ob.valor),
+      }
+    }),
   }
 }
 

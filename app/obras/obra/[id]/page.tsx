@@ -26,6 +26,8 @@ import {
   type PessoaRow,
   type TarefaRow,
 } from '../../_lib/tipos'
+import { entradaDaFicha, notaDaFicha, type AjusteValorFicha } from './_nota-emitida'
+import { precisaDaSoma } from '../../_lib/nota-selo'
 import Ficha, { type EdicoesPorBloco, type RemarcacaoNaFicha } from './_ficha'
 import Triagem from './_triagem'
 import { lerFinanceiroSpot } from './_financeiro/dados'
@@ -217,6 +219,22 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
     mapaPessoas[p.chave] = { nome: p.nome, iniciais: p.iniciais, area: p.area }
   })
 
+  // Soma do faturado da OS SPOT pela mesma porta e com a mesma leitura da Base
+  // (`obras_ciclo_faturado_lote`, acesso ao Obras), e não por `obras_pode_ver_valores`: o selo e o
+  // total da nota são os mesmos para todo mundo. Erro = `null` (nunca zero): o selo cai na lista.
+  const ehSpot = (obra.modalidade ?? 'spot') === 'spot'
+  let somaLote: number | null | undefined
+  if (ehSpot && precisaDaSoma(entradaDaFicha(obra))) {
+    const { data: linhasSoma, error: erroSoma } = await supabase.rpc('obras_ciclo_faturado_lote', { p_obras: [id] })
+    if (erroSoma) {
+      console.error('Ficha: não consegui ler o faturado da OS com nota', erroSoma)
+      somaLote = null
+    } else {
+      const r = ((linhasSoma ?? []) as { obra_id: string; faturado_centavos: number | string }[]).find((l) => l.obra_id === id)
+      somaLote = r ? Number(r.faturado_centavos) : 0
+    }
+  }
+
   /* ---------- modo Triagem ---------- */
   if (obra.etapa === 'definir') {
     return (
@@ -229,6 +247,7 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
           equipes={equipes}
           analistasCliente={analistasCliente}
           hoje={hojeISO()}
+          selo={notaDaFicha(obra, somaLote).selo}
         />
       </div>
     )
@@ -252,9 +271,28 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
 
   // Financeiro só da OS SPOT (modalidade nula conta como SPOT, como a ficha). Cliente da sessão: as RPCs filtram por quem lê.
   const financeiro =
-    (obra.modalidade ?? 'spot') === 'spot'
+    ehSpot
       ? await lerFinanceiroSpot(supabase, { id: obra.id, valor: obra.valor, etapa: obra.etapa, fat_nfse: obra.fat_nfse ?? null }, hojeISO())
       : undefined
+
+  // Ajuste de valor pela nota (só SPOT): a última linha. Erro nunca vira "sem ajuste".
+  let ajusteValor: AjusteValorFicha | null | 'erro' | undefined
+  if (ehSpot) {
+    const { data: ajustes, error: erroAjuste } = await supabase
+      .from('obras_valor_pela_nota')
+      .select('valor_antes, valor_depois, ajustado_em, conferido_por, conferido_em')
+      .eq('obra_id', id)
+      .order('ajustado_em', { ascending: false })
+      .limit(1)
+    const a = (ajustes ?? [])[0] as
+      | { valor_antes: number | string; valor_depois: number | string; ajustado_em: string; conferido_por: string | null; conferido_em: string | null }
+      | undefined
+    ajusteValor = erroAjuste
+      ? 'erro'
+      : a
+        ? { valorAntes: Number(a.valor_antes), valorDepois: Number(a.valor_depois), ajustadoEm: a.ajustado_em, conferidoPor: a.conferido_por, conferidoEm: a.conferido_em }
+        : null
+  }
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
@@ -276,6 +314,8 @@ export default async function FichaDaObraPage({ params }: { params: Promise<{ id
         provas={erroProvas ? null : ((provas ?? []) as { id: string; marco: string; nome: string; criado_em: string }[])}
         admin={await isAdmin(supabase, user.email)}
         financeiro={financeiro}
+        somaLote={somaLote}
+        ajusteValor={ajusteValor}
       />
     </div>
   )

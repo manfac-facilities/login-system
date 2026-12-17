@@ -364,6 +364,8 @@ async function resumirParaGabriel(admin: SupabaseClient, hoje: string, s: Saida)
   }
 
   const painel = montarPainelCiclo(oss.data, conferencias.data, hoje)
+  // o resumo do Gabriel continua listando as puladas como antes (nota emitida, OS fora de Pendente faturamento)
+  const puladas = oss.data.filter(estaPulada)
   const paradas30 = oss.data
     .filter((o) => !estaPulada(o))
     .map((o) => itemDaOS(o, hoje))
@@ -378,7 +380,7 @@ async function resumirParaGabriel(admin: SupabaseClient, hoje: string, s: Saida)
     hoje,
     mudancas: mudancas.data,
     paradas30,
-    puladas: painel.puladas.map((o) => ({ os: o.os ?? '—', etapa: NOME_ETAPA[o.etapa] })),
+    puladas: puladas.map((o) => ({ os: o.os ?? '—', etapa: NOME_ETAPA[o.etapa] })),
     conferenciasVencidas,
     clientesSemContato,
     ultimoExtrato: extratos.data,
@@ -395,7 +397,7 @@ async function resumirParaGabriel(admin: SupabaseClient, hoje: string, s: Saida)
     totais: {
       mudancas: mudancas.data.length,
       paradas30: paradas30.length,
-      puladas: painel.puladas.length,
+      puladas: puladas.length,
       conferenciasVencidas: conferenciasVencidas.length,
       clientesComFalta: clientesSemContato.length,
     },

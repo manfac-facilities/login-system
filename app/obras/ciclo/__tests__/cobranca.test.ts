@@ -88,7 +88,7 @@ describe('decidirExtrato', () => {
 
 const os = (o: Partial<OsCiclo>): OsCiclo => ({
   id: 'x', os: '1000', loja: 'Loja', cliente: 'D1000', etapa: 'aprovarOS', valor: 100, aprovacao: null,
-  desdeEtapa: '2026-11-27', analistaCliente: null, fatPedido: null, faturadoCentavos: 0, ...o,
+  desdeEtapa: '2026-11-27', analistaCliente: null, fatPedido: null, fatNfse: null, faturadoCentavos: 0, ...o,
 })
 
 describe('itensDoExtrato', () => {

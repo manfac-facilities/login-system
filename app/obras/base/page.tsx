@@ -17,7 +17,7 @@ import { isAdmin } from '@/lib/auth/roles'
 import { EstadoVazio, KPI } from '../_ui/primitivos'
 import { derivar, hojeISO, type ObraRow } from '../_lib/tipos'
 import VisaoBase from './_visao'
-import { kpisDaBase } from './_regras'
+import { idsQuePrecisamDaSoma, kpisDaBase, type Somas } from './_regras'
 import { lerTodasAsLinhas } from '../_lib/ler-paginas'
 
 export const dynamic = 'force-dynamic'
@@ -55,7 +55,23 @@ export default async function BaseDeObrasPage() {
   // todos zero — "0 sem cobertura", "0 paralisadas" — em cima da caixa de erro.
   // Zero lido como dado é pior que indicador nenhum: passa a impressão de base
   // limpa quando na verdade não se sabe nada.
-  const kpis = error ? [] : kpisDaBase(obras)
+  // A soma do faturado só é lida das OS que têm nota e precisam dela, numa chamada só.
+  // Erro na leitura = `null` (nunca zero): o selo cai para a lista de NFs e o indicador avisa.
+  let somas: Somas = {}
+  const ids = error ? [] : idsQuePrecisamDaSoma(obras)
+  if (ids.length > 0) {
+    const { data: linhasSoma, error: erroSoma } = await supabase.rpc('obras_ciclo_faturado_lote', { p_obras: ids })
+    if (erroSoma) {
+      console.error('Base: não consegui ler o faturado das OS com nota', erroSoma)
+      somas = null
+    } else {
+      somas = {}
+      for (const r of (linhasSoma ?? []) as { obra_id: string; faturado_centavos: number | string }[]) {
+        somas[r.obra_id] = Number(r.faturado_centavos)
+      }
+    }
+  }
+  const kpis = error ? [] : kpisDaBase(obras, somas)
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
@@ -76,7 +92,7 @@ export default async function BaseDeObrasPage() {
         ) : null}
       </header>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-9">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5">
         {kpis.map((k) => (
           <KPI key={k.rotulo} rotulo={k.rotulo} valor={k.valor} cor={k.cor} />
         ))}
@@ -91,7 +107,7 @@ export default async function BaseDeObrasPage() {
           Nenhuma obra cadastrada ainda. A carga inicial vem da importação da planilha.
         </EstadoVazio>
       ) : (
-        <VisaoBase obras={obras} pessoas={Object.fromEntries((linhasPessoa ?? []).map((p) => [p.chave, p]))} />
+        <VisaoBase obras={obras} somas={somas} pessoas={Object.fromEntries((linhasPessoa ?? []).map((p) => [p.chave, p]))} />
       )}
     </div>
   )

@@ -80,3 +80,9 @@ it('o painel de OS sem equipe diz que falta escolher quem executa', async () => 
   await user.click(within(coluna('A programar')).getByRole('button', { name: /LOJA SEM EQUIPE/ }))
   expect(screen.getByText('Sem equipe definida: falta escolher quem executa.')).toBeInTheDocument()
 })
+
+it('cartão com selo', () => {
+  const comNota = osDeTeste({ loja: 'LOJA COM NOTA', equipe: 'MANFAC - 23', valor: 800, fat_nfse: '0000001831', faturadoCentavos: 80000 })
+  render(<TelaQuadro oss={[comNota]} pessoas={PESSOAS} hoje={HOJE} filtrosIniciais={FILTROS_VAZIOS} />)
+  expect(screen.getByText('Faturada · NF 1831')).toBeInTheDocument()
+})

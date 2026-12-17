@@ -76,6 +76,7 @@ export default function BlocoAutorizacao({
   rodape,
   salvar,
   somenteLeitura,
+  aprovadaPelaNota = false,
 }: {
   obraId: string
   /** `versaoDoBloco` da obra lida — capturada no Editar, devolvida ao salvar (A1). */
@@ -95,6 +96,8 @@ export default function BlocoAutorizacao({
   salvar: SalvarAutorizacao
   /** Obra cancelada: sem Editar (spec do cancelamento §6.5). */
   somenteLeitura?: boolean
+  /** SPOT com nota emitida e sem data de aprovação: a nota prova a aprovação, a data fica a confirmar. */
+  aprovadaPelaNota?: boolean
 }) {
   const [editando, setEditando] = useState(false)
   const [rascunho, setRascunho] = useState<DadosAutorizacao>(valores)
@@ -187,6 +190,8 @@ export default function BlocoAutorizacao({
         <Campo rotulo="OS do cliente">
           {aprovada ? (
             <>OS aprovada em {br(valores.aprovadaEm)}</>
+          ) : aprovadaPelaNota ? (
+            <span className="font-semibold text-[#f4b73f]">aprovada pela nota · data a confirmar</span>
           ) : (
             <>
               <span className="font-semibold text-[#ff4d6d]">OS ainda não aprovada</span>

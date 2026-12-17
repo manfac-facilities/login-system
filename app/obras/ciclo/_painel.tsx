@@ -1,7 +1,10 @@
 import Link from 'next/link'
 import { Box, BoxB, BoxH, EstadoVazio, Pill } from '../_ui/primitivos'
+import { SeloNotaPill } from '../_ui/selo-nota'
+import { nomeEtapa } from '../_lib/tipos'
+import type { SeloNota } from '../_lib/nota-selo'
 import type { EtapaDoCiclo } from './_lib/tipos'
-import type { Faixa, PainelCiclo } from './_lib/painel'
+import type { Faixa, ItemNota, PainelCiclo } from './_lib/painel'
 import { COR_FAIXA, NOME_ETAPA, NOME_FAIXA, brl } from './_lib/formato'
 
 const ETAPAS: EtapaDoCiclo[] = ['aprovarOS', 'pendFat', 'fecharOS', 'relatorio']
@@ -14,13 +17,42 @@ const VEZ_DA_ETAPA: Record<EtapaDoCiclo, string> = {
 const FAIXAS: Faixa[] = ['ate7', 'de8a30', 'mais30', 'semData']
 
 const fila = (q: Record<string, string>) => '/obras/ciclo/fila?' + new URLSearchParams(q).toString()
+const somaNota = (l: ItemNota[]) => l.reduce((a, i) => a + i.centavosNoQuadro, 0)
+
+/** Uma OS com nota: número (link para a ficha), loja, selo e a etapa em que está. */
+function LinhaNota({ item, tipo }: { item: ItemNota; tipo: SeloNota['tipo'] }) {
+  const selo: SeloNota = {
+    tipo,
+    nfs: item.nfs,
+    faltaCentavos: item.faltaCentavos,
+    maiorCentavos: item.maiorCentavos,
+    somaLida: true,
+  }
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#1e3a5f]/60 py-1.5 last:border-b-0">
+      <Link href={`/obras/obra/${item.id}`} className="font-semibold hover:text-[#f05a28]">
+        {item.os ?? '(sem nº)'}
+      </Link>
+      <span>{item.loja ?? '—'}</span>
+      <SeloNotaPill selo={selo} />
+      <span className="ml-auto text-xs text-[#94a3b8]">{nomeEtapa(item.etapa)}</span>
+    </li>
+  )
+}
 
 export default function PainelCicloView({ painel, erro }: { painel?: PainelCiclo; erro?: string }) {
   if (erro || !painel) {
     return <EstadoVazio>{erro ?? 'Não deu para carregar o painel.'}</EstadoVazio>
   }
-  const { total, porVez, porEtapa, porCliente, faixasPendFat, conferencias, puladas } = painel
+  const { total, porVez, porEtapa, porCliente, faixasPendFat, conferencias, paraOlhar } = painel
   const comData = FAIXAS.reduce((a, f) => a + faixasPendFat[f], 0)
+  const { esperando, emParte, canceladas, naoVirou } = paraOlhar
+  const grupos: [string, ItemNota[]][] = [
+    ['executar', esperando.executar],
+    ['fechar a OS (aprovadas pela nota, data a confirmar)', esperando.aprovadaPelaNota],
+    ['fechar OS', esperando.fechar],
+  ]
+  const qtdEsperando = grupos.reduce((a, [, l]) => a + l.length, 0)
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,22 +98,6 @@ export default function PainelCicloView({ painel, erro }: { painel?: PainelCiclo
         </BoxB>
       </Box>
 
-      {puladas.length > 0 ? (
-        <Box>
-          <BoxH extra={`${puladas.length} OS`}>Para olhar</BoxH>
-          <BoxB>
-            <ul className="flex flex-col gap-1 text-sm text-[#e8eef7]">
-              {puladas.map((o) => (
-                <li key={o.id}>
-                  <b>{o.os ?? '(sem nº)'}</b> · {o.loja ?? '—'} · {NOME_ETAPA[o.etapa]}:{' '}
-                  <span className="text-[#f5a524]">nota emitida, OS fora de pendente faturamento</span>
-                </li>
-              ))}
-            </ul>
-          </BoxB>
-        </Box>
-      ) : null}
-
       <h2 className="text-sm font-semibold text-[#e8eef7]">Onde está parado, etapa por etapa</h2>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {ETAPAS.map((e) => {
@@ -105,6 +121,71 @@ export default function PainelCicloView({ painel, erro }: { painel?: PainelCiclo
           )
         })}
       </div>
+
+      {qtdEsperando > 0 ? (
+        <Box>
+          <BoxH extra={`${qtdEsperando} OS · ${brl(esperando.centavos)}`}>Já faturadas, esperando a etapa</BoxH>
+          <BoxB className="flex flex-col gap-3">
+            {grupos
+              .filter(([, l]) => l.length > 0)
+              .map(([texto, l]) => (
+                <div key={texto}>
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#e8eef7]">
+                    <span className="rounded-full border border-[#3d6db3] px-2 text-xs text-[#a9c9ff]">COP</span>
+                    <span>{texto}</span>
+                    <span className="ml-auto text-xs font-normal text-[#94a3b8]">
+                      {l.length} OS · {brl(somaNota(l))}
+                    </span>
+                  </div>
+                  <ul className="mt-1 flex flex-col text-sm text-[#e8eef7]">
+                    {l.map((i) => (
+                      <LinhaNota key={i.id} item={i} tipo="cheia" />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+          </BoxB>
+        </Box>
+      ) : null}
+
+      {emParte.length > 0 ? (
+        <Box>
+          <BoxH extra="você decide a diferença">Faturadas em parte</BoxH>
+          <BoxB>
+            <ul className="flex flex-col text-sm text-[#e8eef7]">
+              {emParte.map((i) => (
+                <LinhaNota key={i.id} item={i} tipo="parte" />
+              ))}
+            </ul>
+          </BoxB>
+        </Box>
+      ) : null}
+
+      {canceladas.length > 0 ? (
+        <section className="overflow-hidden rounded-lg border border-[#ff4d6d] bg-[#0d2050]">
+          <BoxH extra="alguém precisa decidir">
+            <span className="text-[#ff4d6d]">Canceladas com nota</span>
+          </BoxH>
+          <BoxB>
+            <ul className="flex flex-col text-sm text-[#e8eef7]">
+              {canceladas.map((i) => (
+                <LinhaNota key={i.id} item={i} tipo="cancelada" />
+              ))}
+            </ul>
+          </BoxB>
+        </section>
+      ) : null}
+
+      {naoVirou.length > 0 ? (
+        <section className="rounded-lg border border-[#ff4d6d] bg-[#0d2050] px-4 py-3">
+          <p className="text-sm font-semibold text-[#ff4d6d]">nota cobre o valor, mas a OS não virou Faturado</p>
+          <ul className="mt-1 flex flex-col text-sm text-[#e8eef7]">
+            {naoVirou.map((i) => (
+              <LinhaNota key={i.id} item={i} tipo="cheia" />
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Box>

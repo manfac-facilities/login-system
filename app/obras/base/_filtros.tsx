@@ -14,11 +14,13 @@ import {
   OPCOES_MAU,
   OPCOES_FIELD,
   OPCOES_OS,
+  OPCOES_NOTA,
   opcoesEtapa,
   type Filtros,
   type FiltroMau,
   type FiltroField,
   type FiltroOs,
+  type FiltroNota,
 } from './_regras'
 
 const SELECT =
@@ -28,11 +30,13 @@ export default function FiltrosBase({
   filtros,
   responsaveis,
   pessoas,
+  contagemNotas,
   onChange,
 }: {
   filtros: Filtros
   responsaveis: string[]
   pessoas?: MapaResp
+  contagemNotas: Record<Exclude<FiltroNota, 'todas'>, number>
   onChange: (f: Filtros) => void
 }) {
   const etapas = opcoesEtapa()
@@ -79,7 +83,7 @@ export default function FiltrosBase({
         </span>
       </label>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <label className="min-w-0">
           <span className="mb-1 block text-[11px] uppercase tracking-wide text-[#94a3b8]">
             Responsável da obra
@@ -137,6 +141,24 @@ export default function FiltrosBase({
             {OPCOES_OS.map((o) => (
               <option key={o.v} value={o.v}>
                 {o.t}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="min-w-0">
+          <span className="mb-1 block text-[11px] uppercase tracking-wide text-[#94a3b8]">
+            Nota
+          </span>
+          <select
+            className={SELECT}
+            value={filtros.nota}
+            onChange={(e) => onChange({ ...filtros, nota: e.target.value as FiltroNota })}
+          >
+            <option value="todas">Todas</option>
+            {OPCOES_NOTA.map((o) => (
+              <option key={o.v} value={o.v}>
+                {o.t} ({contagemNotas[o.v]})
               </option>
             ))}
           </select>

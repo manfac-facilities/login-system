@@ -9,9 +9,14 @@ type R = { data: unknown; error: { message: string } | null }
  * aplicados sobre as linhas que têm o campo, como o banco faria. Um cliente por papel (sessão e service role), para
  * provar qual tabela foi lida por qual.
  */
-function fake(tabelas: Record<string, R>) {
+function fake(tabelas: Record<string, R>, rpcResp?: R) {
   const chamadas: Record<string, unknown[][]> = {}
+  const rpcs: unknown[][] = []
   const sb = {
+    rpc(nome: string, args: unknown) {
+      rpcs.push([nome, args])
+      return Promise.resolve(rpcResp ?? { data: [], error: null })
+    },
     from(t: string) {
       const q: Record<string, unknown> = {}
       for (const m of ['select', 'eq', 'neq', 'in', 'not', 'gte', 'lt', 'ilike', 'order', 'range', 'limit']) {
@@ -31,7 +36,7 @@ function fake(tabelas: Record<string, R>) {
       return q
     },
   }
-  return { sb: sb as never, chamadas }
+  return { sb: sb as never, chamadas, rpcs }
 }
 
 const ok = (data: unknown): R => ({ data, error: null })
@@ -50,6 +55,7 @@ const obra = (id: string, over: Record<string, unknown> = {}) => ({
   duracao: 5,
   desde_etapa: '2026-11-30',
   modalidade: 'spot',
+  fat_nfse: null,
   ...over,
 })
 
@@ -68,7 +74,7 @@ describe('lerBaseSpot', () => {
     expect(filtros.obras_obra).toContainEqual(['eq', 'modalidade', 'spot'])
     expect(filtros.obras_obra).toContainEqual(['in', 'etapa', ['definir', 'levantamento', 'andamento', 'paralisado']])
     expect(filtros.obras_obra.filter((f) => f[0] === 'select')).toEqual([['select', COLUNAS_OBRA]])
-    expect(COLUNAS_OBRA).toBe('id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade')
+    expect(COLUNAS_OBRA).toBe('id, os, loja, cliente, etapa, valor, equipe, pcm, inicio_plan, duracao, desde_etapa, modalidade, fat_nfse')
     expect(filtros.obras_remarcacao).toContainEqual(['select', 'obra_id'])
     expect(filtros.obras_pessoa).toEqual(expect.arrayContaining([['select', 'chave, nome, iniciais'], ['eq', 'area', 'Obras']]))
     expect('data' in r && r.data.oss.map((o) => o.id)).toEqual(['a', 'b'])
@@ -103,6 +109,31 @@ describe('lerBaseSpot', () => {
     expect('data' in semPessoas && semPessoas.data.oss.map((o) => o.remarcacoes)).toEqual([2, 0])
     expect(log).toHaveBeenCalledWith('[obras/programacao] falha ao ler obras_pessoa:', 'boom')
     log.mockRestore()
+  })
+})
+
+describe('lerBaseSpot — soma da nota', () => {
+  it('lê a soma das OS com nota: o rpc recebe só os ids com fat_nfse; erro deixa null e a tela segue', async () => {
+    const tabelas = tabelasBase({ obras_obra: ok([obra('a', { fat_nfse: '0000000001831, ,' }), obra('b'), obra('c', { fat_nfse: ' , ' })]) })
+    const { sb, rpcs } = fake(tabelas, ok([{ obra_id: 'a', faturado_centavos: '150050' }]))
+    const r = await lerBaseSpot(sb, 'programacao', HOJE)
+    expect(rpcs).toEqual([['obras_ciclo_faturado_lote', { p_obras: ['a'] }]])
+    expect('data' in r && r.data.oss.map((o) => o.faturadoCentavos)).toEqual([150050, 0, 0])
+    expect('data' in r && r.data.oss[0].fatNfse).toBe('0000000001831, ,')
+
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const f = fake(tabelas, falha)
+    const e = await lerBaseSpot(f.sb, 'programacao', HOJE)
+    expect('data' in e && e.data.oss.map((o) => o.faturadoCentavos)).toEqual([null, 0, 0])
+    expect('error' in e).toBe(false)
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
+  })
+
+  it('sem nota em nenhuma OS não chama o rpc', async () => {
+    const { sb, rpcs } = fake(tabelasBase())
+    await lerBaseSpot(sb, 'programacao', HOJE)
+    expect(rpcs).toEqual([])
   })
 })
 

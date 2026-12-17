@@ -869,3 +869,54 @@ Correção da OS 3318426 (atividade voltou a pendente sem a OS mudar no Field; v
   servidor que a tela não alcança e as fotos "Por atividade". A busca de "Incluir outra atividade" é por trecho do código
   ("2.4" também acha "12.4") e o texto de ajuda ainda diz "número".
 - **Ordem do relatório semanal e "Outro" do plano da semana** seguem como antes (fora do pedido de 10/12).
+
+## 16/12/2026 — Obras: OS faturada antes da etapa (`feat/obras-faturada-antes-da-etapa`), deixado de propósito
+
+- **`marco_faturou` com a data da nota distorce dois relatórios.** Quando a OS chega em Pendente faturamento com nota
+  que cobre o valor, a regra do banco (`obras_faturar_se_coberta`) grava em `marco_faturou` e `desde_etapa` o dia da
+  nota mais recente da soma, que pode ser anterior à ida para Pendente faturamento. Com isso o SLA "Pendente faturamento
+  → NF" do painel dá dias negativos, e o e-mail da diretoria de sexta não conta na semana a OS cuja nota é de uma semana
+  anterior. Motivo: a data da nota é a data do faturamento (spec §5.2 b), e a repescagem do Financeiro já faz isso hoje
+  com as OS que chegam em Pendente faturamento depois da nota (`lib/faturamento/entregar.ts:145` passa `autorizadaEm`);
+  mudar os relatórios fica fora desta entrega. Consequência: SLA negativo e OS fora do e-mail de sexta, como já
+  acontecia com as repescadas.
+- **Não foi identificado o caminho que levou as Petrópolis 5 e 2 (`0826-004428`, `0826-013179`) de "Aguardando
+  definição" a Faturado em 11/11.** A `obras_marcar_faturada` de hoje não faz isso (fora de Pendente faturamento a OS
+  ia para `puladas`). Motivo: a investigação não coube nesta entrega; a correção das duas OS é separada e depende do ok
+  do Jose (spec §7). Consequência: se o caminho existir fora desta função, ele continua aberto e pode repetir o caso.
+- **Nota externa inserida (`obras_nota_externa`) não entra em `fat_nfse`.** O gatilho da nota externa só reavalia a
+  regra de Pendente faturamento (e aí a regra acrescenta o número à lista); fora de Pendente faturamento a lista não
+  muda. Motivo: a nota externa é lançada à mão por administrador e a spec não pede o selo por ela. Consequência: SPOT em
+  etapa antes de Pendente faturamento com nota só externa não mostra o selo até alguém pôr o número na lista.
+- **Soma da Ficha e soma da Base podem divergir.** O selo da Ficha e o total do bloco "Nota já emitida" já leem a soma
+  pelo `obras_ciclo_faturado_lote`, como a Base (revisão final, 16/12). Continuam em `resumoSpot` as linhas por nota desse
+  bloco e o bloco Financeiro da OS, que contam só a parte não nula de cada nota; o lote conta a nota inteira quando a parte
+  é nula. Motivo: já era assim antes desta branch e não foi pedido mexer. Consequência: numa nota com parte nula, a linha
+  da nota e o bloco Financeiro podem mostrar um valor diferente do total e do selo.
+- **Sinais contraditórios na Ficha.** Ela mostra a pílula "sem OS aprovada" e o aviso vermelho "não pode ser encerrada nem
+  faturada" ao lado de "Faturada · NF" e "aprovada pela nota". Motivo: os avisos vêm da etapa, o selo vem da nota, e a
+  nota não move a etapa. Consequência: leitura confusa; levar ao Jose.
+- **"Faturada · NF " sem número e o vermelho "nota cobre o valor, mas a OS não virou Faturado" aparecem sem defeito na OS.**
+  A soma conta a nota assim que ela é autorizada, mas `fat_nfse` só muda quando a entrega do Financeiro chama o marcar
+  (~5 min; 10 min a cada falha). Nesses minutos, a OS em Pendente faturamento que a nota nova cobre aparece no Ciclo em
+  "nota cobre o valor, mas a OS não virou Faturado", e a OS de Relatório a Fechar OS ainda sem lista aparece como
+  "Faturada · NF " sem número. Numa OS cuja única nota é externa, o "sem número" não passa: a nota externa só entra em
+  `fat_nfse` quando a OS chega em Pendente faturamento (item acima). Motivo: o selo lê `fat_nfse` e a soma vem das notas.
+  Consequência: alarme falso por alguns minutos depois de cada nota, e "sem número" permanente nas OS só com nota
+  externa; não é coisa só de antes da carga.
+- **Janela entre o deploy do Financeiro e a carga.** Notas antigas com SPOT pulada antes de pendFat já mostram "selo/feito"
+  na tela de envio antes de `fat_nfse` ser escrito. Motivo: o Financeiro lê a nota, a carga é que preenche `fat_nfse`.
+  Consequência: some assim que a carga roda, logo depois, na ordem de deploy.
+- **Uma RPC a mais sem uso em Batimento, Agenda e Equipes.** Elas chamam `obras_ciclo_faturado_lote` e não usam o resultado.
+  Motivo: carregam o mesmo leitor da Programação. Consequência: um round-trip a mais por abertura.
+- **Nota cancelada numa OS com selo vai para o evento do Financeiro como "de volta a pendente faturamento".**
+  `obras_desmarcar_faturada` põe em `marcadas` a SPOT com selo da qual tirou a NF, e o texto do evento (Financeiro, `026`)
+  diz "N obra(s) de volta a pendente faturamento", embora a etapa não tenha mudado. Motivo: mudar o retorno do desmarcar
+  obrigaria a ensaiar o SQL de novo, e o efeito é só no texto do evento. Consequência: uma linha enganosa na linha do
+  tempo da nota.
+- **OS SPOT em Faturado, com nota e sem data de aprovação, mostra na Ficha o vermelho "OS ainda não aprovada · esperando
+  a aprovação da OS há N dias".** Pela decisão do Jose de 17/12/2026 (`docs/cliente/2026-12-17-faturada-antes-da-etapa-decisoes.md`),
+  "aprovada pela nota · data a confirmar" só aparece até Pendente faturamento, então o bloco Autorização volta ao texto de
+  antes desta branch (é o que a produção mostra hoje; em 16/12 eram 68 OS nessa situação). Motivo: o pedido foi só tirar
+  o "data a confirmar" de Faturado, e o vermelho já existia. Consequência: OS já faturada com aviso de aprovação em
+  vermelho e dias contando; levar ao Jose se ele quer esconder esse aviso em Faturado.

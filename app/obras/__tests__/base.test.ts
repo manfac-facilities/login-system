@@ -21,10 +21,12 @@ import {
   ORDEM_PADRAO,
   alternarOrdem,
   canceladasFora,
+  contarNotas,
   filtrar,
   kpisDaBase,
   opcoesEtapa,
   ordenar,
+  OPCOES_NOTA,
   responsaveisDaBase,
   sufixoDias,
 } from '../base/_regras'
@@ -226,15 +228,15 @@ describe('kpisDaBase', () => {
     obra({ etapa: 'pendFat', desde_etapa: '2026-08-11' }),
   ]
 
-  it('devolve os nove indicadores do mockup, na ordem aprovada', () => {
+  it('devolve os dez indicadores (nove do mockup + faturadas com pendência), na ordem aprovada', () => {
     const k = kpisDaBase(base)
-    expect(k).toHaveLength(9)
+    expect(k).toHaveLength(10)
     expect(k[1].rotulo).toBe('em andamento')
     expect(k[2].rotulo).toBe('paralisadas')
-    expect(k[5].rotulo).toBe('sem OS aprovada no cliente')
-    expect(k[6].rotulo).toBe('sem cobertura — nem OS nem liberação')
-    expect(k[7].rotulo).toBe('aprovadas há mais de 60 dias')
-    expect(k[8].rotulo).toBe('passaram da duração planejada')
+    expect(k[6].rotulo).toBe('sem OS aprovada no cliente')
+    expect(k[7].rotulo).toBe('sem cobertura — nem OS nem liberação')
+    expect(k[8].rotulo).toBe('aprovadas há mais de 60 dias')
+    expect(k[9].rotulo).toBe('passaram da duração planejada')
   })
 
   it('conta aguardando definição com a idade da mais antiga', () => {
@@ -590,5 +592,58 @@ describe('cancelamento na Base (spec do cancelamento §7.1)', () => {
   it('ordenar por etapa usa o nome de tela ("Cancelada")', () => {
     const r = ordenar([obra({ etapa: 'andamento' }), pelaCliente], { col: 'etapa', dir: 1 })
     expect(r[0].etapa).toBe('cancelado') // "Cancelada" < "Em andamento"
+  })
+})
+
+describe('nota antes da etapa na Base', () => {
+  const mk = (over: Partial<ObraRow>) => derivar(linha({ valor: 1000, ...over }), HOJE)
+  const cheia = mk({ etapa: 'andamento', fat_nfse: '1831' })
+  const parte = mk({ etapa: 'pendFat', fat_nfse: '1832' })
+  const canc = mk({ etapa: 'cancelado', fat_nfse: '1710', cancelado_por: 'cliente' })
+  const aprov = mk({ etapa: 'aprovarOS', fat_nfse: '1833', aprovacao: null })
+  const base = [cheia, parte, canc, aprov]
+  const somas = { [cheia.id]: 100000, [parte.id]: 60000, [canc.id]: 100000, [aprov.id]: 100000 }
+
+  describe('filtro Nota', () => {
+    test('pendencia: duas cheias e a em parte, nunca a cancelada', () => {
+      const r = filtrar(base, { ...FILTROS_PADRAO, nota: 'pendencia' }, somas)
+      expect(r.map((o) => o.id).sort()).toEqual([cheia.id, parte.id, aprov.id].sort())
+    })
+    test('canceladas aparece mesmo com Etapa "Todas"', () => {
+      const r = filtrar(base, { ...FILTROS_PADRAO, nota: 'canceladas' }, somas)
+      expect(r.map((o) => o.id)).toEqual([canc.id])
+    })
+    test('aprovacao devolve a aprovarOS sem aprovação', () => {
+      const r = filtrar(base, { ...FILTROS_PADRAO, nota: 'aprovacao' }, somas)
+      expect(r.map((o) => o.id)).toEqual([aprov.id])
+    })
+    test('canceladasFora é 0 com Nota "canceladas": elas já estão na lista', () => {
+      const f = { ...FILTROS_PADRAO, nota: 'canceladas' as const }
+      expect(filtrar(base, f, somas)).toHaveLength(1)
+      expect(canceladasFora(base, f, somas)).toBe(0)
+    })
+    test('rótulo da opção pendencia', () => {
+      expect(OPCOES_NOTA.find((o) => o.v === 'pendencia')!.t).toBe('Faturadas com pendência')
+    })
+    test('contarNotas', () => {
+      expect(contarNotas(base, somas)).toEqual({ pendencia: 3, canceladas: 1, aprovacao: 1 })
+    })
+  })
+
+  describe('indicadores com a nota', () => {
+    test('rótulos e valor', () => {
+      const k = kpisDaBase(base, somas)
+      expect(k[1].rotulo.endsWith('· 1 já faturadas')).toBe(true)
+      const f = k.find((x) => x.rotulo.startsWith('faturadas com pendência'))!
+      expect(f.rotulo).toBe('faturadas com pendência · 1 canceladas com nota')
+      expect(f.valor).toBe(3)
+      expect(k[4].rotulo.startsWith('pendente faturamento')).toBe(true)
+      expect(k[5]).toBe(f)
+    })
+    test('sem a soma: avisa e conta pela lista, não zero', () => {
+      const f = kpisDaBase(base, null).find((x) => x.rotulo.startsWith('faturadas com pendência'))!
+      expect(f.rotulo).toContain('soma indisponível')
+      expect(f.valor).toBe(3)
+    })
   })
 })

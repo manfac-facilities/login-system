@@ -5,9 +5,10 @@ export type Vez = 'gabriel' | 'cop'
 export function vezDaOS(o: OsCiclo): { vez: Vez; destrava: string; atrasada: boolean } {
   switch (o.etapa) {
     case 'aprovarOS':
-      return o.aprovacao
-        ? { vez: 'cop', destrava: 'fechar OS', atrasada: true }
-        : { vez: 'gabriel', destrava: 'aprovação do cliente', atrasada: false }
+      if (o.aprovacao) return { vez: 'cop', destrava: 'fechar OS', atrasada: true }
+      // aprovada pela nota: a data da aprovação fica a confirmar, mas quem age agora é o COP
+      if (o.faturadoCentavos > 0) return { vez: 'cop', destrava: 'fechar a OS (aprovada pela nota)', atrasada: false }
+      return { vez: 'gabriel', destrava: 'aprovação do cliente', atrasada: false }
     case 'fecharOS':
       return { vez: 'cop', destrava: 'fechar a OS no sistema do cliente', atrasada: false }
     case 'pendFat':
@@ -17,9 +18,10 @@ export function vezDaOS(o: OsCiclo): { vez: Vez; destrava: string; atrasada: boo
   }
 }
 
+/** O que ainda não tem nota: a soma do faturado sai em qualquer etapa (mínimo zero). */
 export function naoFaturadoCentavos(o: OsCiclo): number {
   const total = Math.round((o.valor ?? 0) * 100)
-  return o.etapa === 'pendFat' ? Math.max(0, total - o.faturadoCentavos) : total
+  return Math.max(0, total - o.faturadoCentavos)
 }
 
 export function estaPulada(o: OsCiclo): boolean {

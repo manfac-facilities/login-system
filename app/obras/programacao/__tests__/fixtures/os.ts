@@ -6,11 +6,11 @@ export const HOJE = '2026-12-03'
 let seq = 0
 
 export function osDeTeste(
-  over: Partial<LinhaObraSpot> & { remarcacoes?: number } = {},
+  over: Partial<LinhaObraSpot> & { remarcacoes?: number; faturadoCentavos?: number | null } = {},
   pessoas: MapaResp = {},
   hoje: string = HOJE,
 ): OsSpot {
-  const { remarcacoes = 0, ...campos } = over
+  const { remarcacoes = 0, faturadoCentavos, ...campos } = over
   seq += 1
   const linha: LinhaObraSpot = {
     id: `id-${seq}`,
@@ -25,7 +25,9 @@ export function osDeTeste(
     duracao: 1,
     desde_etapa: null,
     modalidade: 'spot',
+    fat_nfse: null,
     ...campos,
   }
-  return montarOsSpot(linha, remarcacoes, pessoas, hoje)
+  const os = montarOsSpot(linha, remarcacoes, pessoas, hoje)
+  return faturadoCentavos === undefined ? os : { ...os, faturadoCentavos }
 }

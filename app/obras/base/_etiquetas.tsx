@@ -22,7 +22,8 @@ import {
   semCobertura,
   type Obra,
 } from '../_lib/tipos'
-import { COR_ETAPA, COR_PRIORIDADE, sufixoDias, temAlertaDeAusenciaField } from './_regras'
+import { SeloNotaPill } from '../_ui/selo-nota'
+import { COR_ETAPA, COR_PRIORIDADE, notaDaBase, sufixoDias, temAlertaDeAusenciaField, type Somas } from './_regras'
 
 /**
  * A pílula da etapa, com a cor da etapa. `pill(mockup:1893)`.
@@ -130,4 +131,17 @@ export function PrazoBarra({ obra }: { obra: Obra }) {
 export function textoDiasSemOS(obra: Obra): string {
   const d = diasSemOS(obra)
   return d === null ? '' : `há ${d} dias`
+}
+
+/** O selo da nota ao lado da etapa e, se a data da aprovação falta, o aviso em cinza. */
+export function NotaNaLinha({ obra, somas }: { obra: Obra; somas: Somas }) {
+  const { selo, aConfirmar } = notaDaBase(obra, somas)
+  return (
+    <>
+      <SeloNotaPill selo={selo} />
+      {aConfirmar ? (
+        <span className="text-[11px] text-[#94a3b8]">aprovada pela nota · data a confirmar</span>
+      ) : null}
+    </>
+  )
 }
