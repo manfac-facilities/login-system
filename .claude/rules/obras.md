@@ -483,8 +483,9 @@ Spec `docs/superpowers/specs/2026-12-16-faturada-antes-da-etapa-design.md`. SQL 
   `tela-envio.ts` e `conferir.ts`.
 - **Regras que mordem:**
   - A nota **nunca move a etapa**. Só **SPOT** ganha o selo; OBRA continua exatamente como antes.
-  - `obras_faturar_se_coberta` é a **única escrita automática de etapa**. Roda por gatilho adiado e **nunca derruba quem
-    chamou**: erro vira linha de histórico "não aplicado".
+  - `obras_faturar_se_coberta` é a **única escrita automática de etapa que esta mudança acrescenta** (a outra, que já
+    existia, é `obras_marcar_faturada`, chamada pela entrega do Financeiro). Roda por gatilho adiado e **nunca derruba
+    quem chamou**: erro vira linha de histórico "não aplicado".
   - Nota maior que o valor sobe o valor **só no caminho do pendFat** e grava em `obras_valor_pela_nota`, para um único "Conferido".
   - No painel do Ciclo, "produzido e não faturado" subtrai a soma das notas em **qualquer etapa**; o quadro soma `min(valor, nota)`.
   - O primeiro e-mail da Diretoria depois do deploy mostra uma queda única, vinda da regra nova.
