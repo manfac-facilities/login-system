@@ -73,7 +73,11 @@ describe('seloDaNota', () => {
 describe('aprovacaoAConfirmar', () => {
   it('aprovação a confirmar', () => {
     expect(aprovacaoAConfirmar(os('aprovarOS', 100, '1', null), 10000)).toBe(true)
-    expect(aprovacaoAConfirmar(os('faturado', 100, '1', null), 10000)).toBe(true)
+    expect(aprovacaoAConfirmar(os('fecharOS', 100, '1', null), 10000)).toBe(true)
+    expect(aprovacaoAConfirmar(os('pendFat', 100, '1', null), 10000)).toBe(true)
+    // Faturado não mostra "data a confirmar" (decisão do Jose, 17/12/2026)
+    expect(aprovacaoAConfirmar(os('faturado', 100, '1', null), 10000)).toBe(false)
+    expect(aprovacaoAConfirmar(os('faturado', 100, '1', null), null)).toBe(false)
     expect(aprovacaoAConfirmar(os('aprovarOS', 100, '1', '2026-12-01'), 10000)).toBe(false)
     expect(aprovacaoAConfirmar(os('andamento', 100, '1', null), 10000)).toBe(false)
     expect(aprovacaoAConfirmar(os('aprovarOS', 100, '1', null), 0)).toBe(false)
@@ -86,7 +90,7 @@ describe('precisaDaSoma e comPendencia', () => {
     expect(precisaDaSoma(os('andamento', 100, '1'))).toBe(true)
     expect(precisaDaSoma(os('andamento', 100, null))).toBe(false)
     expect(precisaDaSoma(os('faturado', 100, '1', '2026-12-01'))).toBe(false)
-    expect(precisaDaSoma(os('faturado', 100, '1', null))).toBe(true)
+    expect(precisaDaSoma(os('faturado', 100, '1', null))).toBe(false)
   })
 
   it('comPendencia', () => {

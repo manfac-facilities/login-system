@@ -28,7 +28,9 @@ export const ETAPAS_ANTES_DE_PENDFAT = [
   'fecharOS',
 ] as const
 
-const ETAPAS_COM_APROVACAO_DEVIDA = ['aprovarOS', 'fecharOS', 'pendFat', 'faturado']
+// Só até Pendente faturamento: OS em Faturado não mostra "data a confirmar" (decisão do Jose,
+// 17/12/2026, docs/cliente/2026-12-17-faturada-antes-da-etapa-decisoes.md).
+const ETAPAS_COM_APROVACAO_DEVIDA = ['aprovarOS', 'fecharOS', 'pendFat']
 
 /** `fat_nfse` vem como lista separada por vírgula, às vezes suja ('0000000001831, ,1874 '). */
 export function numerosDaNota(fatNfse: string | null): string[] {
@@ -89,7 +91,7 @@ export function aprovacaoAConfirmar(o: EntradaNota, faturadoCentavos: number | n
 
 /** Quais OS a tela manda para `obras_ciclo_faturado_lote`. */
 export function precisaDaSoma(o: EntradaNota): boolean {
-  return numerosDaNota(o.fatNfse).length > 0 && (o.etapa !== 'faturado' || !o.aprovacao)
+  return numerosDaNota(o.fatNfse).length > 0 && o.etapa !== 'faturado'
 }
 
 export function comPendencia(s: SeloNota | null): boolean {

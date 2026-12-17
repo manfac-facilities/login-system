@@ -191,9 +191,12 @@ Vale para a OS em `aprovarOS`, com nota e sem `aprovacao`:
   quando a OS não tem e a anda para Fechar OS (`regras-dpsp.ts`, `ACEITA_APROVACAO`); D1000 pela fila, que já pede
   `aprovarOS` sem aprovação (`obras_ciclo_registrar_aprovacao`).
 - O SLA "liberação → OS aprovada" do painel só conta quando a data real chega, como hoje.
-- **"Data a confirmar" acompanha a OS** depois de Pend. aprovação, inclusive em Faturado: OS com nota, sem `aprovacao`,
-  em `aprovarOS` ou etapa posterior. Motivo: a fila da D1000 só aceita `aprovarOS`, e a conferência DPSP não grava em OS
-  Faturado (`obras_ciclo_aplicar_conferencia` recusa; `ACEITA_APROVACAO` não tem `faturado`). Caminhos da data:
+- **"Data a confirmar" acompanha a OS** depois de Pend. aprovação, **até Pendente faturamento**: OS com nota, sem
+  `aprovacao`, em `aprovarOS`, `fecharOS` ou `pendFat`. **Em Faturado não aparece** (decisão do Jose em 17/12/2026,
+  `docs/cliente/2026-12-17-faturada-antes-da-etapa-decisoes.md`; a versão de 16/12 dizia "inclusive em Faturado", e
+  em 16/12 eram 68 OS SPOT em Faturado nessa situação). Motivo de acompanhar depois de `aprovarOS`: a fila da D1000 só
+  aceita `aprovarOS`, e a conferência DPSP não grava em OS Faturado (`obras_ciclo_aplicar_conferencia` recusa;
+  `ACEITA_APROVACAO` não tem `faturado`). Caminhos da data:
   - DPSP: a conferência do desk preenche enquanto a OS não é Faturado (já é assim, também em Fechar OS e `pendFat`). Na
     conferência, o desk "Resolvido" com aprovação anda a OS e grava a data juntos; sem aprovação no desk, a divergência
     segura a OS (já é assim);
