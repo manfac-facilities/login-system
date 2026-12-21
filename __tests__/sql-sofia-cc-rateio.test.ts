@@ -17,10 +17,10 @@ const COLUNAS_ANTIGAS =
   'l.id, l.plataforma, l.codigo_transacao, l.data_uso, l.hora_uso, l.identificador, l.placa, valor, l.servico, l.tipo_movimento, l.litros, l.valor_litro, l.hodometro, l.estabelecimento, l.cidade, l.envio_id, l.recebido_em, lg.equipe_id, equipe_codigo, centro_custo_codigo, centro_custo_nome, motivo_sem_centro_custo'
 
 describe('sdd-sql-sofia-cc-rateio.sql', () => {
-  it('existe, com o teste de comportamento ao lado, e diz NÃO APLICADO no cabeçalho', () => {
+  it('existe, com o teste de comportamento ao lado, e diz no cabeçalho que foi aplicado (16/12/2026)', () => {
     expect(existsSync(arquivo)).toBe(true)
     expect(existsSync(teste)).toBe(true)
-    expect(sql.slice(0, 200)).toMatch(/NÃO APLICADO/)
+    expect(sql.slice(0, 200)).toMatch(/APLICADO EM PRODUÇÃO em 16\/12\/2026/)
   })
 
   it('tudo numa transação, com seção 0 que aborta antes de mexer', () => {
